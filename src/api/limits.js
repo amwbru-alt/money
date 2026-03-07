@@ -3,48 +3,42 @@ import { CONFIG } from '../../config.js';
 
 export async function setLimit(req, res, pool) {
     try {
+        const userId = req.userId;
         const { type, amount } = req.body;
-        
+
         if (!type || !amount) {
             return res.status(400).json({ error: 'Укажите тип и сумму лимита' });
         }
-        
+
         if (type !== 'daily' && type !== 'monthly') {
             return res.status(400).json({ error: 'Тип лимита должен быть daily или monthly' });
         }
-        
+
         const amountNum = parseFloat(amount);
         if (isNaN(amountNum) || amountNum <= 0) {
             return res.status(400).json({ error: 'Введите корректную сумму' });
         }
-        
-        // Деактивируем старые лимиты этого типа
+
         await pool.execute(
-            'UPDATE spending_limits SET is_active = FALSE WHERE limit_type = ? AND is_active = TRUE',
-            [type]
+            'UPDATE spending_limits SET is_active = FALSE WHERE telegram_id = ? AND limit_type = ? AND is_active = TRUE',
+            [userId, type]
         );
-        
-        // Добавляем новый лимит
-        let startDate;
-        if (type === 'daily') {
-            startDate = new Date().toISOString().split('T')[0];
-        } else {
-            startDate = new Date().toISOString().split('T')[0].slice(0, 7) + '-01';
-        }
-        
+
+        const startDate = type === 'daily'
+            ? new Date().toISOString().split('T')[0]
+            : `${new Date().toISOString().split('T')[0].slice(0, 7)}-01`;
+
         await pool.execute(
-            'INSERT INTO spending_limits (limit_type, amount, start_date) VALUES (?, ?, ?)',
-            [type, amountNum, startDate]
+            'INSERT INTO spending_limits (telegram_id, limit_type, amount, start_date) VALUES (?, ?, ?, ?)',
+            [userId, type, amountNum, startDate]
         );
-        
-        // Логируем операцию
+
         await pool.execute(
             'INSERT INTO operations_log (telegram_id, action, details, amount) VALUES (?, ?, ?, ?)',
-            [0, 'limit_set', `Установлен ${type === 'daily' ? 'дневной' : 'месячный'} лимит: ${formatCurrency(amountNum)}`, amountNum]
+            [userId, 'limit_set', `Установлен ${type === 'daily' ? 'дневной' : 'месячный'} лимит: ${formatCurrency(amountNum)}`, amountNum]
         );
-        
+
         res.json({ success: true, message: 'Лимит установлен' });
-        
     } catch (error) {
         console.error('Set Limit API Error:', error);
         res.status(500).json({ success: false, error: error.message });
@@ -53,25 +47,27 @@ export async function setLimit(req, res, pool) {
 
 export async function getLimits(req, res, pool) {
     try {
+        const userId = req.userId;
         const [limits] = await pool.execute(
-            `SELECT * FROM spending_limits 
-             WHERE is_active = TRUE 
-             ORDER BY limit_type, start_date DESC`
+            `SELECT * FROM spending_limits
+             WHERE telegram_id = ? AND is_active = TRUE
+             ORDER BY limit_type, start_date DESC`,
+            [userId]
         );
-        
-        // Расходы за сегодня
+
         const [todayExpenses] = await pool.execute(
-            'SELECT SUM(amount) as total FROM expenses WHERE DATE(expense_date) = CURDATE()'
+            'SELECT SUM(amount) as total FROM expenses WHERE telegram_id = ? AND DATE(expense_date) = CURDATE()',
+            [userId]
         );
-        
-        // Расходы за месяц
+
         const [monthExpenses] = await pool.execute(
-            `SELECT SUM(amount) as total 
-             FROM expenses 
-             WHERE MONTH(expense_date) = MONTH(CURDATE()) 
-             AND YEAR(expense_date) = YEAR(CURDATE())`
+            `SELECT SUM(amount) as total
+             FROM expenses
+             WHERE telegram_id = ? AND MONTH(expense_date) = MONTH(CURDATE())
+             AND YEAR(expense_date) = YEAR(CURDATE())`,
+            [userId]
         );
-        
+
         const response = {
             daily: {
                 limit: CONFIG.DEFAULT_LIMITS.daily,
@@ -88,8 +84,7 @@ export async function getLimits(req, res, pool) {
                 status: 'normal'
             }
         };
-        
-        // Обновляем из БД
+
         limits.forEach(limit => {
             if (limit.limit_type === 'daily') {
                 response.daily.limit = limit.amount;
@@ -99,28 +94,42 @@ export async function getLimits(req, res, pool) {
                 response.monthly.remaining = limit.amount - response.monthly.used;
             }
         });
-        
-        // Рассчитываем проценты и статусы
-        response.daily.usage = response.daily.limit > 0 ? 
-            (response.daily.used / response.daily.limit * 100) : 0;
-        response.monthly.usage = response.monthly.limit > 0 ? 
-            (response.monthly.used / response.monthly.limit * 100) : 0;
-        
+
+        response.daily.usage = response.daily.limit > 0 ? (response.daily.used / response.daily.limit * 100) : 0;
+        response.monthly.usage = response.monthly.limit > 0 ? (response.monthly.used / response.monthly.limit * 100) : 0;
+
         response.daily.status = getLimitStatus(response.daily.usage);
         response.monthly.status = getLimitStatus(response.monthly.usage);
-        
-        res.json({
-            success: true,
-            data: response
-        });
-        
+
+        res.json({ success: true, data: response });
     } catch (error) {
         console.error('Limits API Error:', error);
         res.status(500).json({ success: false, error: error.message });
     }
 }
 
-export default {
-    setLimit,
-    getLimits
-};
+
+export async function getLimitsHistory(req, res, pool) {
+    try {
+        const userId = req.userId;
+        const [rows] = await pool.execute(
+            'SELECT * FROM spending_limits WHERE telegram_id = ? ORDER BY created_at DESC LIMIT 100',
+            [userId]
+        );
+        res.json({ success: true, data: rows });
+    } catch (error) {
+        res.status(500).json({ success: false, error: error.message });
+    }
+}
+
+export async function deleteLimit(req, res, pool) {
+    try {
+        const userId = req.userId;
+        await pool.execute('DELETE FROM spending_limits WHERE id = ? AND telegram_id = ?', [req.params.id, userId]);
+        res.json({ success: true, message: 'Лимит удален' });
+    } catch (error) {
+        res.status(500).json({ success: false, error: error.message });
+    }
+}
+
+export default { setLimit, getLimits, getLimitsHistory, deleteLimit };

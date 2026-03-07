@@ -3,15 +3,16 @@ import { formatCurrency } from '../utils/index.js';
 
 export async function getGoals(req, res, pool) {
     try {
+        const userId = req.userId;
         const { status } = req.query; // 'active', 'completed', or undefined for all
-        
-        let query = 'SELECT * FROM savings_goals';
-        let params = [];
+
+        let query = 'SELECT * FROM savings_goals WHERE telegram_id = ?';
+        let params = [userId];
         
         if (status === 'active') {
-            query += ' WHERE is_completed = FALSE';
+            query += ' AND is_completed = FALSE';
         } else if (status === 'completed') {
-            query += ' WHERE is_completed = TRUE';
+            query += ' AND is_completed = TRUE';
         }
         
         query += ' ORDER BY created_at DESC';
@@ -45,11 +46,12 @@ export async function getCompletedGoals(req, res, pool) {
 
 export async function getGoalById(req, res, pool) {
     try {
+        const userId = req.userId;
         const { id } = req.params;
-        
+
         const [goals] = await pool.execute(
-            'SELECT * FROM savings_goals WHERE id = ?',
-            [id]
+            'SELECT * FROM savings_goals WHERE id = ? AND telegram_id = ?',
+            [id, userId]
         );
         
         if (goals.length === 0) {
@@ -76,6 +78,7 @@ export async function getGoalById(req, res, pool) {
 
 export async function createGoal(req, res, pool) {
     try {
+        const userId = req.userId;
         const { name, target_amount, deadline } = req.body;
         
         if (!name || !target_amount || !deadline) {
@@ -97,14 +100,14 @@ export async function createGoal(req, res, pool) {
         }
         
         const [result] = await pool.execute(
-            'INSERT INTO savings_goals (name, target_amount, deadline, created_by_telegram_id) VALUES (?, ?, ?, ?)',
-            [name, amountNum, deadlineDate.format('YYYY-MM-DD'), 0]
+            'INSERT INTO savings_goals (name, target_amount, deadline, created_by_telegram_id, telegram_id) VALUES (?, ?, ?, ?, ?)',
+            [name, amountNum, deadlineDate.format('YYYY-MM-DD'), userId, userId]
         );
         
         // Логируем
         await pool.execute(
             'INSERT INTO operations_log (telegram_id, action, details, amount) VALUES (?, ?, ?, ?)',
-            [0, 'goal_added', `Цель добавлена: ${name}`, amountNum]
+            [userId, 'goal_added', `Цель добавлена: ${name}`, amountNum]
         );
         
         res.status(201).json({
@@ -121,6 +124,7 @@ export async function createGoal(req, res, pool) {
 export async function fundGoal(req, res, pool) {
     let connection;
     try {
+        const userId = req.userId;
         const { id } = req.params;
         const { amount } = req.body;
         
@@ -138,8 +142,8 @@ export async function fundGoal(req, res, pool) {
         
         // Проверяем цель
         const [goals] = await connection.execute(
-            'SELECT * FROM savings_goals WHERE id = ? FOR UPDATE',
-            [id]
+            'SELECT * FROM savings_goals WHERE id = ? AND telegram_id = ? FOR UPDATE',
+            [id, userId]
         );
         
         if (goals.length === 0) {
@@ -156,7 +160,8 @@ export async function fundGoal(req, res, pool) {
         
         // Проверяем баланс
         const [budget] = await connection.execute(
-            'SELECT current_balance FROM family_budget WHERE id = 1 FOR UPDATE'
+            'SELECT current_balance FROM family_budget WHERE telegram_id = ? FOR UPDATE',
+            [userId]
         );
         
         if (budget[0].current_balance < amountNum) {
@@ -175,8 +180,8 @@ export async function fundGoal(req, res, pool) {
         
         // Списываем с бюджета
         await connection.execute(
-            'UPDATE family_budget SET current_balance = current_balance - ? WHERE id = 1',
-            [amountNum]
+            'UPDATE family_budget SET current_balance = current_balance - ? WHERE telegram_id = ?',
+            [amountNum, userId]
         );
         
         // Пополняем цель
@@ -201,7 +206,7 @@ export async function fundGoal(req, res, pool) {
         // Логируем
         await connection.execute(
             'INSERT INTO operations_log (telegram_id, action, details, amount) VALUES (?, ?, ?, ?)',
-            [0, 'goal_funded', `Пополнение цели "${goal.name}"`, amountNum]
+            [userId, 'goal_funded', `Пополнение цели "${goal.name}"`, amountNum]
         );
         
         await connection.commit();
@@ -221,11 +226,12 @@ export async function fundGoal(req, res, pool) {
 
 export async function completeGoal(req, res, pool) {
     try {
+        const userId = req.userId;
         const { id } = req.params;
-        
+
         const [result] = await pool.execute(
-            'UPDATE savings_goals SET is_completed = TRUE WHERE id = ?',
-            [id]
+            'UPDATE savings_goals SET is_completed = TRUE WHERE id = ? AND telegram_id = ?',
+            [id, userId]
         );
         
         if (result.affectedRows === 0) {
@@ -245,6 +251,7 @@ export async function completeGoal(req, res, pool) {
 export async function updateGoal(req, res, pool) {
     try {
         const { id } = req.params;
+        const userId = req.userId;
         const { name, target_amount, deadline } = req.body;
         
         const updates = [];
@@ -279,8 +286,9 @@ export async function updateGoal(req, res, pool) {
         
         params.push(id);
         
-        const query = `UPDATE savings_goals SET ${updates.join(', ')} WHERE id = ?`;
-        
+        const query = `UPDATE savings_goals SET ${updates.join(', ')} WHERE id = ? AND telegram_id = ?`;
+        params.push(userId);
+
         const [result] = await pool.execute(query, params);
         
         if (result.affectedRows === 0) {
@@ -299,11 +307,12 @@ export async function updateGoal(req, res, pool) {
 
 export async function deleteGoal(req, res, pool) {
     try {
+        const userId = req.userId;
         const { id } = req.params;
-        
+
         const [result] = await pool.execute(
-            'DELETE FROM savings_goals WHERE id = ?',
-            [id]
+            'DELETE FROM savings_goals WHERE id = ? AND telegram_id = ?',
+            [id, userId]
         );
         
         if (result.affectedRows === 0) {

@@ -1,6 +1,42 @@
 // script.js - Полная исправленная версия с защитой от дублирования
 
 // Глобальные переменные
+
+// Telegram Mini App auth helpers
+const telegramWebApp = window.Telegram?.WebApp;
+let telegramAuthReady = false;
+
+function initTelegramAuth() {
+    if (!telegramWebApp) return;
+    telegramWebApp.ready();
+    telegramAuthReady = true;
+}
+
+function getTelegramAuthHeaders() {
+    const headers = {};
+    if (!telegramWebApp) return headers;
+
+    const initData = telegramWebApp.initData || '';
+    if (initData) {
+        headers['x-telegram-init-data'] = initData;
+    }
+
+    const userId = telegramWebApp.initDataUnsafe?.user?.id;
+    if (userId) {
+        headers['x-telegram-user-id'] = String(userId);
+    }
+
+    return headers;
+}
+
+const nativeFetch = window.fetch.bind(window);
+window.fetch = (input, init = {}) => {
+    const headers = new Headers(init.headers || {});
+    const tgHeaders = getTelegramAuthHeaders();
+    Object.entries(tgHeaders).forEach(([k, v]) => headers.set(k, v));
+    return nativeFetch(input, { ...init, headers });
+};
+
 let categoriesChart = null;
 let dailyChart = null;
 let lastUpdate = null;
@@ -1354,6 +1390,7 @@ function initApp() {
     
     // Устанавливаем тему
     document.documentElement.setAttribute('data-bs-theme', 'dark');
+    initTelegramAuth();
     
     // Инициализация форм с защитой от двойного добавления обработчиков
     const expenseForm = document.getElementById('expenseForm');

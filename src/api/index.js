@@ -4,7 +4,15 @@ import expenseRoutes from './expenses.js';
 import budgetRoutes from './budget.js';
 import goalsRoutes from './goals.js';
 import paymentsRoutes from './payments.js';
+import { telegramAuthMiddleware } from './auth.js';
 export function setupApiRoutes(app, pool) {
+    app.use('/api', (req, res, next) => {
+        if (req.path === '/health') {
+            return next();
+        }
+        return telegramAuthMiddleware(req, res, next);
+    });
+
     // ============ СТАТИСТИКА ============
     app.get('/api/stats', (req, res) => statsRoutes.getStats(req, res, pool));
     app.get('/api/stats/period', (req, res) => statsRoutes.getPeriodStats(req, res, pool));

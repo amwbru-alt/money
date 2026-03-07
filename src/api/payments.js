@@ -3,13 +3,14 @@ import { formatCurrency } from '../utils/index.js';
 
 export async function getPayments(req, res, pool) {
     try {
+        const userId = req.userId;
         const { active } = req.query;
-        
-        let query = 'SELECT * FROM payment_schedule';
-        let params = [];
+
+        let query = 'SELECT * FROM payment_schedule WHERE telegram_id = ?';
+        let params = [userId];
         
         if (active !== undefined) {
-            query += ' WHERE is_active = ?';
+            query += ' AND is_active = ?';
             params.push(active === 'true' ? 1 : 0);
         }
         
@@ -38,8 +39,10 @@ export async function getUpcomingPayments(req, res, pool) {
         const lastDayOfMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
         
         // Получаем все активные платежи
+        const userId = req.userId;
         const [payments] = await pool.execute(
-            'SELECT * FROM payment_schedule WHERE is_active = TRUE ORDER BY payment_day'
+            'SELECT * FROM payment_schedule WHERE telegram_id = ? AND is_active = TRUE ORDER BY payment_day',
+            [userId]
         );
         
         // Добавляем информацию о днях до платежа
@@ -72,11 +75,12 @@ export async function getUpcomingPayments(req, res, pool) {
 
 export async function getPaymentById(req, res, pool) {
     try {
+        const userId = req.userId;
         const { id } = req.params;
-        
+
         const [payments] = await pool.execute(
-            'SELECT * FROM payment_schedule WHERE id = ?',
-            [id]
+            'SELECT * FROM payment_schedule WHERE id = ? AND telegram_id = ?',
+            [id, userId]
         );
         
         if (payments.length === 0) {
@@ -95,6 +99,7 @@ export async function getPaymentById(req, res, pool) {
 
 export async function createPayment(req, res, pool) {
     try {
+        const userId = req.userId;
         const { name, amount, payment_day } = req.body;
         
         if (!name || !amount || !payment_day) {
@@ -112,14 +117,14 @@ export async function createPayment(req, res, pool) {
         }
         
         const [result] = await pool.execute(
-            'INSERT INTO payment_schedule (name, amount, payment_day, created_by_telegram_id) VALUES (?, ?, ?, ?)',
-            [name, amountNum, dayNum, 0]
+            'INSERT INTO payment_schedule (name, amount, payment_day, created_by_telegram_id, telegram_id) VALUES (?, ?, ?, ?, ?)',
+            [name, amountNum, dayNum, userId, userId]
         );
         
         // Логируем
         await pool.execute(
             'INSERT INTO operations_log (telegram_id, action, details, amount) VALUES (?, ?, ?, ?)',
-            [0, 'payment_added', `Платеж добавлен: ${name}`, amountNum]
+            [userId, 'payment_added', `Платеж добавлен: ${name}`, amountNum]
         );
         
         res.status(201).json({
@@ -135,6 +140,7 @@ export async function createPayment(req, res, pool) {
 
 export async function updatePayment(req, res, pool) {
     try {
+        const userId = req.userId;
         const { id } = req.params;
         const { name, amount, payment_day, is_active } = req.body;
         
@@ -175,8 +181,9 @@ export async function updatePayment(req, res, pool) {
         
         params.push(id);
         
-        const query = `UPDATE payment_schedule SET ${updates.join(', ')} WHERE id = ?`;
-        
+        const query = `UPDATE payment_schedule SET ${updates.join(', ')} WHERE id = ? AND telegram_id = ?`;
+        params.push(userId);
+
         const [result] = await pool.execute(query, params);
         
         if (result.affectedRows === 0) {
@@ -195,11 +202,12 @@ export async function updatePayment(req, res, pool) {
 
 export async function deletePayment(req, res, pool) {
     try {
+        const userId = req.userId;
         const { id } = req.params;
-        
+
         const [result] = await pool.execute(
-            'DELETE FROM payment_schedule WHERE id = ?',
-            [id]
+            'DELETE FROM payment_schedule WHERE id = ? AND telegram_id = ?',
+            [id, userId]
         );
         
         if (result.affectedRows === 0) {
@@ -218,12 +226,13 @@ export async function deletePayment(req, res, pool) {
 
 export async function togglePayment(req, res, pool) {
     try {
+        const userId = req.userId;
         const { id } = req.params;
-        
+
         // Получаем текущее состояние
         const [payments] = await pool.execute(
-            'SELECT is_active FROM payment_schedule WHERE id = ?',
-            [id]
+            'SELECT is_active FROM payment_schedule WHERE id = ? AND telegram_id = ?',
+            [id, userId]
         );
         
         if (payments.length === 0) {
@@ -233,8 +242,8 @@ export async function togglePayment(req, res, pool) {
         const newState = payments[0].is_active ? 0 : 1;
         
         const [result] = await pool.execute(
-            'UPDATE payment_schedule SET is_active = ? WHERE id = ?',
-            [newState, id]
+            'UPDATE payment_schedule SET is_active = ? WHERE id = ? AND telegram_id = ?',
+            [newState, id, userId]
         );
         
         const statusText = newState ? 'активирован' : 'деактивирован';
