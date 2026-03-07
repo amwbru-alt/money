@@ -1,24 +1,18 @@
-// ============ КОНФИГУРАЦИЯ БОТА ============
 export const CONFIG = {
-    // Телеграм
-    BOT_TOKEN: '8520168439:AAGmpg6GJ6lQU6Y34xO8H8lkA46dQzI6I10',
-    
-    // ID пользователей (получить у @userinfobot)
-    ALLOWED_USERS: [488796147, 11111111], // Замените на реальные ID
-    
-    // База данных
+    BOT_TOKEN: process.env.BOT_TOKEN || '',
+    PORT: Number(process.env.PORT || 3000),
+
     DATABASE: {
-        host: 'localhost',
-        user: 'LifeGold',
-        password: '852456zxC',
-        database: 'family_finance',
-        port: 3306,
+        host: process.env.DB_HOST || 'localhost',
+        user: process.env.DB_USER || 'root',
+        password: process.env.DB_PASSWORD || '',
+        database: process.env.DB_NAME || 'family_finance',
+        port: Number(process.env.DB_PORT || 3306),
         waitForConnections: true,
         connectionLimit: 10,
         queueLimit: 0
     },
-    
-    // Категории расходов
+
     EXPENSE_CATEGORIES: [
         '🍔 Еда',
         '🚗 Транспорт',
@@ -36,26 +30,14 @@ export const CONFIG = {
         '🏛️ Кредиты',
         '📦 Прочее'
     ],
-    
-    // Настройки уведомлений
-    NOTIFICATIONS: {
-        time: '09:00', // Время отправки уведомлений
-        daysBefore: [7, 3] // За сколько дней уведомлять
-    },
-	// Лимиты по умолчанию
+
     DEFAULT_LIMITS: {
-        daily: 5000,
-        monthly: 50000
+        daily: Number(process.env.DEFAULT_DAILY_LIMIT || 5000),
+        monthly: Number(process.env.DEFAULT_MONTHLY_LIMIT || 50000)
     }
 };
 
-// Проверка конфигурации
-if (!CONFIG.BOT_TOKEN || CONFIG.BOT_TOKEN === 'ВАШ_ТОКЕН_БОТА') {
-    console.error('❌ Установите BOT_TOKEN в config.js');
-    process.exit(1);
-}
-
-if (CONFIG.ALLOWED_USERS.length !== 2) {
-    console.error('❌ Укажите ровно два ID пользователей в ALLOWED_USERS');
+if (!CONFIG.BOT_TOKEN) {
+    console.error('❌ Укажите BOT_TOKEN в переменных окружения для Telegram Mini App авторизации');
     process.exit(1);
 }

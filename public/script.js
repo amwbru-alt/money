@@ -21,10 +21,6 @@ function getTelegramAuthHeaders() {
         headers['x-telegram-init-data'] = initData;
     }
 
-    const userId = telegramWebApp.initDataUnsafe?.user?.id;
-    if (userId) {
-        headers['x-telegram-user-id'] = String(userId);
-    }
 
     return headers;
 }

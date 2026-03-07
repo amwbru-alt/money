@@ -19,15 +19,20 @@ function verifyTelegramInitData(initData) {
         .map(([key, value]) => `${key}=${value}`)
         .join('\n');
 
-    const secretKey = crypto.createHmac('sha256', 'WebAppData')
+    const secretKey = crypto
+        .createHmac('sha256', 'WebAppData')
         .update(CONFIG.BOT_TOKEN)
         .digest();
 
-    const expectedHash = crypto.createHmac('sha256', secretKey)
+    const expectedHash = crypto
+        .createHmac('sha256', secretKey)
         .update(dataCheckString)
-        .digest('hex');
+        .digest();
 
-    if (expectedHash !== hash) return null;
+    const providedHash = Buffer.from(hash, 'hex');
+    if (providedHash.length !== expectedHash.length || !crypto.timingSafeEqual(expectedHash, providedHash)) {
+        return null;
+    }
 
     const authDate = Number(params.get('auth_date') || 0);
     const maxAgeSeconds = 60 * 60 * 24;
@@ -45,14 +50,7 @@ function verifyTelegramInitData(initData) {
 export async function telegramAuthMiddleware(req, res, next) {
     try {
         const initData = req.get('x-telegram-init-data');
-        let telegramUserId = verifyTelegramInitData(initData);
-
-        if (!telegramUserId) {
-            const fallbackUserId = Number(req.get('x-telegram-user-id'));
-            if (!Number.isNaN(fallbackUserId) && fallbackUserId > 0) {
-                telegramUserId = fallbackUserId;
-            }
-        }
+        const telegramUserId = verifyTelegramInitData(initData);
 
         if (!telegramUserId) {
             return res.status(401).json({
