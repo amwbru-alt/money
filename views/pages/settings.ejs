@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ru" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= pageTitle %></title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body data-page="<%= pageId %>">
+<div class="container py-4">
+    <nav class="nav nav-pills mb-4 gap-2 flex-wrap">
+        <a class="nav-link" href="/">Главная</a>
+        <a class="nav-link" href="/payments">Платежи</a>
+        <a class="nav-link" href="/income">Доходы</a>
+        <a class="nav-link" href="/history">История</a>
+        <a class="nav-link active" href="/settings">Настройки</a>
+    </nav>
+
+    <h3 class="mb-3">Настройки</h3>
+    <div class="card p-3 mb-3">
+        <h6>Интервал автообновления (сек)</h6>
+        <div class="d-flex gap-2">
+            <input id="autoRefreshSec" type="number" class="form-control" min="10" step="10">
+            <button id="saveSettings" class="btn btn-primary">Сохранить</button>
+        </div>
+        <small class="text-muted mt-2">Используется страницами, которые поддерживают автообновление.</small>
+    </div>
+
+    <div class="card p-3">
+        <h6>Что еще стоит добавить</h6>
+        <ul class="mb-0">
+            <li>Страница расходов с фильтрами/поиском и массовым редактированием.</li>
+            <li>Страница целей накоплений с пополнением и прогнозом даты достижения.</li>
+            <li>Страница аналитики с периодами, трендами и экспортом.</li>
+            <li>Центр уведомлений и системный журнал ошибок синхронизации.</li>
+        </ul>
+    </div>
+</div>
+<div id="notificationArea" class="notification-area"></div>
+<script src="/js/core/telegram-auth.js"></script>
+<script src="/js/core/notifications.js"></script>
+<script src="/js/core/app-core.js"></script>
+<script src="/js/core/api-client.js"></script>
+<script src="/js/pages/settings.js"></script>
+<script>window.AppCore?.runCurrentPageModule?.();</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

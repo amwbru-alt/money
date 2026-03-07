@@ -20,3 +20,11 @@
 - Новая функциональность добавляется модульно: отдельный API + отдельный UI-модуль.
 - Уведомления только через `showNotification` (внутри использует `AppCore.notifications`).
 - Страницы маршрутизируются декларативно через `pages.config.js`, а не через разрозненные `app.get(...)`.
+
+
+## Новые страницы
+- `views/pages/dashboard.ejs` — главная (виджеты, баланс, лимиты, ближайшие платежи).
+- `views/pages/payments.ejs` + `public/js/pages/payments.js` — график/CRUD платежей.
+- `views/pages/income.ejs` + `public/js/pages/income.js` — доходы, снятие, баланс.
+- `views/pages/history.ejs` + `public/js/pages/history.js` — история операций.
+- `views/pages/settings.ejs` + `public/js/pages/settings.js` — пользовательские настройки UI.
