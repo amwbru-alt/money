@@ -99,7 +99,8 @@ function getActionDisplayName(action, details = '') {
         'goal_funded': { icon: '🎯', default: 'Пополнение цели' },
         'payment_added': { icon: '📅', default: 'Новый платеж' },
         'expense_deleted': { icon: '↩️', default: 'Возврат расхода' },
-        'limit_set': { icon: '🎚️', default: 'Установлен лимит' }
+        'limit_set': { icon: '🎚️', default: 'Установлен лимит' },
+        'limit_deleted': { icon: '🗑️', default: 'Лимит удален' }
     };
     
     const config = actionConfig[action] || { icon: '⚙️', default: 'Операция' };
@@ -1250,8 +1251,80 @@ async function showSetLimitModal() {
     if (limitTypeSelect.value) {
         updateLimitInfo();
     }
-    
+
+    await loadLimitsHistory();
     modal.show();
+}
+
+async function loadLimitsHistory() {
+    const container = document.getElementById('limitsHistoryList');
+    if (!container) return;
+
+    container.innerHTML = '<div class="text-muted">Загрузка...</div>';
+
+    try {
+        const response = await fetch('/api/limits/history');
+        const result = await response.json();
+
+        if (!result.success) {
+            container.innerHTML = '<div class="text-danger">Не удалось загрузить историю лимитов</div>';
+            return;
+        }
+
+        const rows = (result.data || []).slice(0, 12);
+        if (rows.length === 0) {
+            container.innerHTML = '<div class="text-muted">Лимиты еще не задавались</div>';
+            return;
+        }
+
+        container.innerHTML = rows.map((limit) => {
+            const typeLabel = limit.limit_type === 'daily' ? 'Дневной' : 'Месячный';
+            const statusLabel = Number(limit.is_active) ? 'Активен' : 'Архив';
+            const statusClass = Number(limit.is_active) ? 'text-success' : 'text-secondary';
+            const createdAt = formatDate(limit.created_at);
+            const deleteButton = Number(limit.is_active)
+                ? `<button class="btn btn-sm btn-outline-danger" onclick="deleteLimitRecord(${limit.id})">Удалить</button>`
+                : '';
+
+            return `
+                <div class="d-flex justify-content-between align-items-center border border-secondary rounded p-2 mb-2">
+                    <div>
+                        <div class="fw-semibold">${typeLabel}: ${formatCurrency(limit.amount)}</div>
+                        <div class="text-muted">${createdAt} · <span class="${statusClass}">${statusLabel}</span></div>
+                    </div>
+                    ${deleteButton}
+                </div>
+            `;
+        }).join('');
+    } catch (error) {
+        console.error('Ошибка загрузки истории лимитов:', error);
+        container.innerHTML = '<div class="text-danger">Ошибка загрузки истории лимитов</div>';
+    }
+}
+
+async function deleteLimitRecord(id) {
+    if (!confirm('Удалить выбранный лимит?')) {
+        return;
+    }
+
+    try {
+        const response = await fetch(`/api/limits/${id}`, {
+            method: 'DELETE'
+        });
+
+        const result = await response.json();
+        if (!result.success) {
+            showNotification(result.error || 'Не удалось удалить лимит', 'error');
+            return;
+        }
+
+        showNotification('Лимит удален', 'success');
+        await loadLimitsHistory();
+        await loadStats();
+    } catch (error) {
+        console.error('Ошибка удаления лимита:', error);
+        showNotification('Ошибка удаления лимита', 'error');
+    }
 }
 
 // Установка лимита
@@ -1305,7 +1378,8 @@ async function setLimit(event) {
         if (result.success) {
             showNotification('Лимит успешно установлен!', 'success');
             form.reset();
-            
+            await loadLimitsHistory();
+
             // Закрываем модальное окно
             const modal = bootstrap.Modal.getInstance(document.getElementById('setLimitModal'));
             if (modal) {
@@ -1463,5 +1537,7 @@ window.showAddExpenseModal = showAddExpenseModal;
 window.showSetLimitModal = showSetLimitModal;
 window.addExpense = addExpense;
 window.setLimit = setLimit;
+window.loadLimitsHistory = loadLimitsHistory;
+window.deleteLimitRecord = deleteLimitRecord;
 window.exportData = exportData;
 window.cleanupEventListeners = cleanupEventListeners;

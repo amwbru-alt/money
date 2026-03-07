@@ -125,7 +125,34 @@ export async function getLimitsHistory(req, res, pool) {
 export async function deleteLimit(req, res, pool) {
     try {
         const userId = req.userId;
-        await pool.execute('DELETE FROM spending_limits WHERE id = ? AND telegram_id = ?', [req.params.id, userId]);
+        const limitId = Number(req.params.id);
+
+        if (!limitId) {
+            return res.status(400).json({ success: false, error: 'Некорректный id лимита' });
+        }
+
+        const [rows] = await pool.execute(
+            'SELECT id, limit_type, amount FROM spending_limits WHERE id = ? AND telegram_id = ?',
+            [limitId, userId]
+        );
+
+        if (rows.length === 0) {
+            return res.status(404).json({ success: false, error: 'Лимит не найден' });
+        }
+
+        const limit = rows[0];
+
+        await pool.execute('DELETE FROM spending_limits WHERE id = ? AND telegram_id = ?', [limitId, userId]);
+        await pool.execute(
+            'INSERT INTO operations_log (telegram_id, action, details, amount) VALUES (?, ?, ?, ?)',
+            [
+                userId,
+                'limit_deleted',
+                `Удален ${limit.limit_type === 'daily' ? 'дневной' : 'месячный'} лимит: ${formatCurrency(limit.amount)}`,
+                limit.amount
+            ]
+        );
+
         res.json({ success: true, message: 'Лимит удален' });
     } catch (error) {
         res.status(500).json({ success: false, error: error.message });
