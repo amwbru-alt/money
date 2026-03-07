@@ -1,7 +1,12 @@
+import { WEB_PAGES } from './pages.config.js';
+
 export function setupWebRoutes(app) {
-    app.get('/', (req, res) => {
-        res.render('pages/dashboard', {
-            pageTitle: '💰 Семейные Финансы | Telegram Mini App'
+    WEB_PAGES.forEach((page) => {
+        app.get(page.path, (req, res) => {
+            res.render(page.view, {
+                pageTitle: page.title,
+                pageId: page.id
+            });
         });
     });
 }

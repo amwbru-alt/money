@@ -160,42 +160,25 @@ function getOperationClass(action) {
     return '';
 }
 
-// Показать уведомление
+// Показать уведомление (единая система уведомлений через AppCore)
 function showNotification(message, type = 'info') {
-    const alertClass = {
-        'success': 'alert-success',
-        'error': 'alert-danger',
-        'info': 'alert-info',
-        'warning': 'alert-warning'
-    }[type] || 'alert-info';
-
     const iconMap = {
-        'success': 'check-circle',
-        'error': 'exclamation-triangle',
-        'info': 'info-circle',
-        'warning': 'exclamation-circle'
+        success: 'check-circle',
+        error: 'exclamation-triangle',
+        info: 'info-circle',
+        warning: 'exclamation-circle'
     };
 
-    const notification = document.createElement('div');
-    notification.className = `alert ${alertClass} alert-dismissible fade show`;
-    notification.innerHTML = `
-        <i class="fas fa-${iconMap[type]} me-2"></i>
-        ${message}
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    `;
-    
-    const container = document.getElementById('notificationArea');
-    if (container) {
-        container.insertBefore(notification, container.firstChild);
-        
-        // Автоматически скрываем через 5 секунд
-        setTimeout(() => {
-            if (notification.parentNode === container) {
-                const bsAlert = new bootstrap.Alert(notification);
-                bsAlert.close();
-            }
-        }, 5000);
+    const icon = iconMap[type] || iconMap.info;
+    const htmlMessage = `<i class="fas fa-${icon} me-2"></i>${message}`;
+
+    if (window.AppCore?.notifications) {
+        window.AppCore.notifications.notify(htmlMessage, type);
+        return;
     }
+
+    console.warn('AppCore.notifications не инициализирован, fallback на alert');
+    alert(message);
 }
 
 // Показать загрузку
@@ -1524,9 +1507,21 @@ function cleanupEventListeners() {
     console.log('Очистка завершена');
 }
 
-// Запуск приложения
+// Запуск приложения через регистр модулей страниц
 document.addEventListener('DOMContentLoaded', function() {
-    console.log('DOM загружен, запуск приложения');
+    console.log('DOM загружен, регистрация модулей');
+
+    if (window.AppCore?.registerPageModule) {
+        window.AppCore.registerPageModule('dashboard', () => {
+            cleanupEventListeners();
+            initApp();
+        });
+
+        window.AppCore.runCurrentPageModule();
+        return;
+    }
+
+    console.warn('AppCore недоступен, fallback на прямой запуск dashboard');
     cleanupEventListeners();
     initApp();
 });
