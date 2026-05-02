@@ -51,7 +51,7 @@
         <div class="nrp-card">
             <h3>Добавить вручную</h3>
             <div class="nrp-grid">
-                <input id="placeName" placeholder="PlaceName"><input id="displayNumber" placeholder="DisplayNumber"><input id="status" placeholder="Status"><input id="reason" placeholder="Причина">
+                <input id="placeName" placeholder="Название"><input id="displayNumber" placeholder="DisplayNumber"><input id="address" placeholder="Адрес"><input id="reason" placeholder="Причина">
             </div>
             <div class="nrp-actions"><button class="nrp-btn" onclick="addManual()">Добавить</button></div>
         </div>
@@ -89,9 +89,9 @@
                 <div class="nrp-card">
                     <h3>Ручное добавление</h3>
                     <div class="nrp-grid">
-                        <input id="placeNameDesktop" placeholder="PlaceName">
+                        <input id="placeNameDesktop" placeholder="Название">
                         <input id="displayNumberDesktop" placeholder="Номер аппарата">
-                        <input id="statusDesktop" placeholder="Status">
+                        <input id="addressDesktop" placeholder="Адрес">
                         <input id="reasonDesktop" placeholder="Причина">
                     </div>
                     <div class="nrp-actions"><button class="nrp-btn" onclick="addManualDesktop()">Добавить запись</button></div>
@@ -172,7 +172,7 @@ async function addManual(){
   await fetch('/api/nrp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
     placeName: document.getElementById('placeName').value,
     displayNumber: document.getElementById('displayNumber').value,
-    status: document.getElementById('status').value,
+    address: document.getElementById('address').value,
     reason: document.getElementById('reason').value
   })});
   await renderTables();
@@ -181,7 +181,7 @@ async function addManualDesktop(){
   await fetch('/api/nrp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
     placeName: document.getElementById('placeNameDesktop').value,
     displayNumber: document.getElementById('displayNumberDesktop').value,
-    status: document.getElementById('statusDesktop').value,
+    address: document.getElementById('addressDesktop').value,
     reason: document.getElementById('reasonDesktop').value
   })});
   await renderTables();
@@ -193,6 +193,8 @@ async function editRow(displayNumber){
   if (!row) return;
   const placeName = prompt('PlaceName', row.placeName || '');
   if (placeName === null) return;
+  const address = prompt('Адрес', row.address || '');
+  if (address === null) return;
   const reason = prompt('Причина', row.reason || '');
   if (reason === null) return;
   const tracker = prompt('Трекер', row.tracker || '');
@@ -200,7 +202,7 @@ async function editRow(displayNumber){
   await fetch(`/api/nrp/${encodeURIComponent(displayNumber)}`, {
     method:'PUT',
     headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({ placeName, reason, tracker })
+    body: JSON.stringify({ placeName, address, reason, tracker })
   });
   await renderTables();
 }

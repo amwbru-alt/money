@@ -39,6 +39,7 @@ function saveBaseRecords(records) {
 function normalizeRecord(record) {
     return {
         placeName: (record.placeName || '').trim(),
+        address: (record.address || '').trim(),
         displayNumber: (record.displayNumber || '').toString().trim(),
         vendingType: (record.vendingType || '').trim(),
         cellsTotal: (record.cellsTotal || '').toString().trim(),
@@ -176,6 +177,7 @@ function parseFlexibleBuffer(buffer) {
 
         return normalizeRecord({
         placeName: placeName,
+        address: pick(cols, idx.address, -1),
         displayNumber: pick(cols, idx.displayNumber, 1),
         vendingType: pick(cols, idx.vendingType, 2),
         cellsTotal: pick(cols, idx.cellsTotal, 3),
