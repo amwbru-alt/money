@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NRP мониторинг</title>
+    <link rel="stylesheet" href="/style.css">
+    <style>
+        .nrp-wrap { padding: 20px 32px; }
+        .nrp-card { background: #fff; border: 1px solid var(--border-color); border-radius: 16px; padding: 16px; margin-bottom: 16px; }
+        .nrp-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+        .nrp-grid input { padding: 8px; border: 1px solid var(--border-color); border-radius: 8px; }
+        .nrp-actions { display: flex; gap: 10px; margin-top: 10px; align-items: center; flex-wrap: wrap; }
+        .nrp-btn { background: var(--yellow); border: none; border-radius: 20px; padding: 8px 14px; cursor: pointer; font-weight: 600; }
+        .nrp-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .nrp-table th,.nrp-table td { border-bottom: 1px solid var(--border-color); padding: 8px; text-align: left; }
+        .st-ok { color: #1f7a1f; font-weight: 600; }
+        .st-nr { color: #c62828; font-weight: 600; }
+    </style>
+</head>
+<body>
+<div class="nrp-wrap">
+    <h1 style="margin-bottom:12px;">NRP</h1>
+    <div class="nrp-card">
+        <h3>Загрузка файла NRP (TSV/CSV c табами)</h3>
+        <div class="nrp-actions">
+            <input type="file" id="nrpFile" accept=".csv,.txt">
+            <button class="nrp-btn" onclick="uploadNrp()">Загрузить файл</button>
+            <span id="uploadInfo"></span>
+        </div>
+    </div>
+
+    <div class="nrp-card">
+        <h3>Добавить NRP вручную</h3>
+        <div class="nrp-grid">
+            <input id="placeName" placeholder="PlaceName">
+            <input id="displayNumber" placeholder="DisplayNumber">
+            <input id="status" placeholder="Status (ok/not_responding)">
+            <input id="reason" placeholder="Причина">
+        </div>
+        <div class="nrp-actions">
+            <button class="nrp-btn" onclick="addManual()">Добавить</button>
+        </div>
+    </div>
+
+    <div class="nrp-card">
+        <h3>Список NRP</h3>
+        <table class="nrp-table" id="nrpTable"></table>
+    </div>
+</div>
+<script>
+async function loadNrp() {
+    const res = await fetch('/api/nrp');
+    const data = await res.json();
+    const rows = data.map(r => `<tr>
+        <td>${r.placeName || ''}</td><td>${r.displayNumber || ''}</td><td>${r.daysOffline || ''}</td>
+        <td class="${r.status === 'ok' ? 'st-ok' : 'st-nr'}">${r.status || ''}</td>
+        <td>${r.reason || ''}</td><td>${r.tracker || ''}</td>
+    </tr>`).join('');
+    document.getElementById('nrpTable').innerHTML = `
+        <thead><tr><th>Place</th><th>Display</th><th>DaysOffline</th><th>Status</th><th>Причина</th><th>Трекер</th></tr></thead>
+        <tbody>${rows}</tbody>`;
+}
+
+async function uploadNrp() {
+    const file = document.getElementById('nrpFile').files[0];
+    if (!file) return;
+    const form = new FormData();
+    form.append('file', file);
+    const res = await fetch('/api/nrp/upload', { method: 'POST', body: form });
+    const json = await res.json();
+    document.getElementById('uploadInfo').textContent = `Загружено: ${json.count || 0}`;
+    await loadNrp();
+}
+
+async function addManual() {
+    const payload = {
+        placeName: document.getElementById('placeName').value,
+        displayNumber: document.getElementById('displayNumber').value,
+        status: document.getElementById('status').value,
+        reason: document.getElementById('reason').value
+    };
+    await fetch('/api/nrp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+    });
+    await loadNrp();
+}
+loadNrp();
+</script>
+</body>
+</html>

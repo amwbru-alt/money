@@ -25,6 +25,10 @@ app.get('/engineers', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'engineers.html'));
 });
 
+app.get('/nrp', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'nrp.html'));
+});
+
 // Запуск сервера
 app.listen(PORT, () => {
     console.log(`\n🚀 Сервер запущен на http://localhost:${PORT}`);
