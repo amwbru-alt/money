@@ -119,13 +119,20 @@ document.getElementById('mobileMenuBtnNrp')?.addEventListener('click',()=>{docum
 document.getElementById('closeSidebarNrp')?.addEventListener('click',()=>{document.getElementById('mobileSidebarNrp').classList.remove('open');document.getElementById('mobileSidebarOverlayNrp').classList.remove('open');});
 
 async function renderTables() {
-  const data = await (await fetch('/api/nrp')).json();
+  const response = await fetch('/api/nrp');
+  if (!response.ok) throw new Error('Не удалось загрузить NRP');
+  const data = await response.json();
   const query = (document.getElementById('searchDisplayDesktop')?.value || document.getElementById('searchDisplayMobile')?.value || '').trim();
   const filtered = query ? data.filter(r => (r.displayNumber || '').includes(query)) : data;
-  const rows = filtered.map(r=>`<tr class="${r.isNew?'needs-action':''}"><td>${r.displayNumber||''}</td><td>${r.placeName||''}</td><td>${r.reason||''}</td><td>${r.tracker||''}</td><td><button class="nrp-btn" onclick="editRow('${(r.displayNumber||'').replace(/'/g, \"\\\\'\")}')">Редактировать</button></td></tr>`).join('');
+  const rows = filtered.map(r=>`<tr class="${r.isNew?'needs-action':''}"><td>${r.displayNumber||''}</td><td>${r.placeName||''}</td><td>${r.reason||''}</td><td>${r.tracker||''}</td><td><button class="nrp-btn edit-row-btn" data-display="${encodeURIComponent(r.displayNumber || '')}">Редактировать</button></td></tr>`).join('');
   const html = `<thead><tr><th>Номер аппарата</th><th>PlaceName</th><th>Причина</th><th>Трекер</th><th>Действия</th></tr></thead><tbody>${rows}</tbody>`;
   document.getElementById('nrpTable').innerHTML = html;
   document.getElementById('nrpTableDesktop').innerHTML = html;
+  document.querySelectorAll('.edit-row-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      editRow(decodeURIComponent(btn.getAttribute('data-display') || ''));
+    });
+  });
 }
 async function uploadNrpWithInput(inputId){
   const file = document.getElementById(inputId).files[0]; if(!file) return;
@@ -175,7 +182,14 @@ async function editRow(displayNumber){
   });
   await renderTables();
 }
-renderTables();
+renderTables().catch((e) => {
+  console.error(e);
+  const fallback = '<tbody><tr><td colspan="5">Ошибка загрузки таблицы NRP</td></tr></tbody>';
+  const t1 = document.getElementById('nrpTable');
+  const t2 = document.getElementById('nrpTableDesktop');
+  if (t1) t1.innerHTML = fallback;
+  if (t2) t2.innerHTML = fallback;
+});
 </script>
 </body>
 </html>
