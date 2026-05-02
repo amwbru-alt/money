@@ -94,7 +94,7 @@ async function loadBookedZones(date) {
                     <td>
                         <div class="desktop-status">
                             <div class="status-dot"></div>
-                            <span>Запланирован</span>
+                            <span>${escapeHtml(booking.status || 'Запланирован')}</span>
                         </div>
                     </td>
                     <td>
@@ -129,7 +129,7 @@ async function loadBookedZones(date) {
                 <div class="list-item">
                     <div class="item-left">
                         <div class="status-dot"></div>
-                        <div class="status-text">Запланирован</div>
+                        <div class="status-text">${escapeHtml(booking.status || 'Запланирован')}</div>
                     </div>
                     <div class="item-right">
                         <div class="exec-name">${escapeHtml(booking.fullname)}</div>

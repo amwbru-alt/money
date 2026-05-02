@@ -14,7 +14,8 @@ router.get('/:date', async (req, res) => {
             zone: b.zone,
             zoneFull: b.zoneFull,
             date: b.date,
-            role: b.role
+            role: b.role,
+            status: b.status
         }));
         res.json(result);
     } catch (error) {
