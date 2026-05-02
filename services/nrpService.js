@@ -148,8 +148,9 @@ function parseFlexibleBuffer(buffer) {
     const headers = rows[0];
 
     const idx = {
-        placeName: findHeaderIndex(headers, ['placename', 'place name', 'адрес локации', 'адрес', 'название локации', 'place']),
-        displayNumber: findHeaderIndex(headers, ['displaynumber', 'display number', 'номер аппарата', 'номер']),
+        placeName: findHeaderIndex(headers, ['placename', 'place name', 'локация', 'адрес локации', 'адрес', 'название локации', 'place']),
+        address: findHeaderIndex(headers, ['адрес']),
+        displayNumber: findHeaderIndex(headers, ['аппарат', 'displaynumber', 'display number', 'номер аппарата', 'номер']),
         vendingType: findHeaderIndex(headers, ['vendingtype', 'vending type']),
         cellsTotal: findHeaderIndex(headers, ['cellstotal', 'cells total']),
         lastDisconnection: findHeaderIndex(headers, ['lastdisconnection', 'last disconnection']),
@@ -169,8 +170,13 @@ function parseFlexibleBuffer(buffer) {
         return cols[fallbackIndex];
     };
 
-    return rows.slice(1).map((cols) => normalizeRecord({
-        placeName: pick(cols, idx.placeName, 0),
+    return rows.slice(1).map((cols) => {
+        const place = pick(cols, idx.placeName, 0);
+        const addr = pick(cols, idx.address, -1);
+        const placeName = [place, addr].filter(Boolean).join(' — ');
+
+        return normalizeRecord({
+        placeName: placeName,
         displayNumber: pick(cols, idx.displayNumber, 1),
         vendingType: pick(cols, idx.vendingType, 2),
         cellsTotal: pick(cols, idx.cellsTotal, 3),
@@ -182,7 +188,8 @@ function parseFlexibleBuffer(buffer) {
         tracker: pick(cols, idx.tracker, 9),
         status: pick(cols, idx.status, 10),
         reportDate: pick(cols, idx.reportDate, 11)
-    })).filter(item => item.placeName || item.displayNumber);
+    });
+    }).filter(item => item.placeName || item.displayNumber);
 }
 
 function mergeByDisplayNumber(existingRecords, incomingRecords) {
