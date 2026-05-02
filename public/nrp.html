@@ -35,6 +35,11 @@
         .actions-menu.open { display: block; }
         .menu-btn { width: 100%; text-align: left; padding: 8px; border: 0; background: transparent; border-radius: 8px; cursor: pointer; }
         .menu-btn:hover { background: var(--bg-hover); }
+
+        .nrp-legend { display:flex; flex-wrap:wrap; gap:8px; margin: 10px 0 12px; }
+        .nrp-legend-item { display:inline-flex; align-items:center; gap:6px; font-size:12px; color:#333; }
+        .nrp-legend-dot { width:12px; height:12px; border-radius:4px; border:1px solid var(--border-color); }
+
     </style>
 </head>
 <body>
@@ -73,7 +78,14 @@
             </div>
             <div class="nrp-actions"><button class="nrp-btn" id="addBtnMobile">Добавить</button></div>
         </div>
-        <div class="nrp-card"><h3>Список NRP</h3><table class="nrp-table" id="nrpTable"></table></div>
+        <div class="nrp-card"><h3>Список NRP</h3>
+                <div class="nrp-legend">
+                    <span class="nrp-legend-item"><span class="nrp-legend-dot" style="background:#ffe9e9"></span>Нужно действие</span>
+                    <span class="nrp-legend-item"><span class="nrp-legend-dot" style="background:#e7f8eb"></span>Есть трекер</span>
+                    <span class="nrp-legend-item"><span class="nrp-legend-dot" style="background:#fff6cc"></span>Трекер-задача</span>
+                    <span class="nrp-legend-item"><span class="nrp-legend-dot" style="background:#f3e8ff"></span>Наблюдение</span>
+                </div>
+<table class="nrp-table" id="nrpTable"></table></div>
         <div class="nrp-card">
             <label>Поиск по номеру аппарата:</label>
             <input id="searchDisplayMobile" placeholder="Введите номер аппарата" oninput="renderTables()" style="margin-top:8px;padding:8px;border:1px solid var(--border-color);border-radius:8px;width:100%;">
@@ -118,7 +130,14 @@
                     <label>Поиск по номеру аппарата:</label>
                     <input id="searchDisplayDesktop" placeholder="Введите номер аппарата" oninput="renderTables()" style="margin-top:8px;padding:8px;border:1px solid var(--border-color);border-radius:8px;width:320px;">
                 </div>
-                <div class="nrp-card"><h3>Список NRP</h3><table class="nrp-table" id="nrpTableDesktop"></table></div>
+                <div class="nrp-card"><h3>Список NRP</h3>
+                <div class="nrp-legend">
+                    <span class="nrp-legend-item"><span class="nrp-legend-dot" style="background:#ffe9e9"></span>Нужно действие</span>
+                    <span class="nrp-legend-item"><span class="nrp-legend-dot" style="background:#e7f8eb"></span>Есть трекер</span>
+                    <span class="nrp-legend-item"><span class="nrp-legend-dot" style="background:#fff6cc"></span>Трекер-задача</span>
+                    <span class="nrp-legend-item"><span class="nrp-legend-dot" style="background:#f3e8ff"></span>Наблюдение</span>
+                </div>
+<table class="nrp-table" id="nrpTableDesktop"></table></div>
             </div>
         </main>
     </div>
