@@ -1027,3 +1027,23 @@ body {
 .file-type-select:focus {
     border-color: var(--yellow);
 }
+.zone-badge.overlap {
+    background: #FFECEC;
+    border-left-color: #FF6B6B;
+}
+
+.desktop-table tr.overlap-row {
+    background: #FFF1F1;
+}
+
+.desktop-table tr.overlap-row:hover {
+    background: #FFE6E6;
+}
+
+.list-item.overlap-item {
+    background: #FFF1F1;
+}
+
+.list-item.overlap-item .status-dot {
+    background: #FF6B6B;
+}

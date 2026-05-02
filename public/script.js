@@ -47,6 +47,24 @@ function updatePageTitle() {
     if (pageTitle) pageTitle.textContent = title;
 }
 
+
+function getOverlappingZones(bookings) {
+    const zoneCounts = new Map();
+
+    bookings.forEach((booking) => {
+        const zone = (booking.zone || '').trim();
+        if (!zone) return;
+        zoneCounts.set(zone, (zoneCounts.get(zone) || 0) + 1);
+    });
+
+    const overlaps = new Set();
+    zoneCounts.forEach((count, zone) => {
+        if (count > 1) overlaps.add(zone);
+    });
+
+    return overlaps;
+}
+
 async function loadBookedZones(date) {
     try {
         const response = await fetch(`${API_BASE}/api/bookings/${date}`);
@@ -60,13 +78,15 @@ async function loadBookedZones(date) {
             filteredBookings = bookings.filter(b => b.role === 'Инженер МСК' || b.role === 'Мувер МСК' || b.role === 'Инженер' || b.role === 'Мувер');
         }
         
+        const overlappingZones = getOverlappingZones(filteredBookings);
+
         // Desktop Booked List
         const containerDesktop = document.getElementById('bookedListDesktop');
         if (filteredBookings.length === 0) {
             containerDesktop.innerHTML = '<div class="empty-state">✨ На этот день нет бронирований</div>';
         } else {
             containerDesktop.innerHTML = filteredBookings.map(booking => `
-                <div class="zone-badge ${isMskZone(booking.zone) ? 'msk' : ''}" 
+                <div class="zone-badge ${isMskZone(booking.zone) ? 'msk' : ''} ${overlappingZones.has(booking.zone) ? 'overlap' : ''}" 
                      onclick="${isMskZone(booking.zone) ? 'openTelegram()' : 'return false'}">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/>
@@ -90,7 +110,7 @@ async function loadBookedZones(date) {
             tableBody.innerHTML = '<tr><td colspan="4" class="empty-state">✨ На этот день нет бронирований</td></tr>';
         } else {
             tableBody.innerHTML = filteredBookings.map(booking => `
-                <tr>
+                <tr class="${overlappingZones.has(booking.zone) ? 'overlap-row' : ''}">
                     <td>
                         <div class="desktop-status">
                             <div class="status-dot"></div>
@@ -126,7 +146,7 @@ async function loadBookedZones(date) {
             mobileContainer.innerHTML = '<div class="empty-state">✨ На этот день нет бронирований</div>';
         } else {
             mobileContainer.innerHTML = filteredBookings.map(booking => `
-                <div class="list-item">
+                <div class="list-item ${overlappingZones.has(booking.zone) ? 'overlap-item' : ''}">
                     <div class="item-left">
                         <div class="status-dot"></div>
                         <div class="status-text">${escapeHtml(booking.status || 'Запланирован')}</div>
