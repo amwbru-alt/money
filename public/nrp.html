@@ -25,6 +25,15 @@
             display: inline-flex; align-items: center; justify-content: center; margin-right: 6px;
         }
         .action-btn svg { width: 16px; height: 16px; }
+        .actions-wrap { position: relative; display: inline-block; }
+        .actions-menu {
+            display: none; position: absolute; right: 0; top: 36px; min-width: 170px; z-index: 30;
+            background: #fff; border: 1px solid var(--border-color); border-radius: 10px; box-shadow: var(--shadow-md);
+            padding: 6px;
+        }
+        .actions-menu.open { display: block; }
+        .menu-btn { width: 100%; text-align: left; padding: 8px; border: 0; background: transparent; border-radius: 8px; cursor: pointer; }
+        .menu-btn:hover { background: var(--bg-hover); }
     </style>
 </head>
 <body>
@@ -156,20 +165,31 @@ async function renderTables() {
       ? 'tracker-task'
       : ((r.tracker || '').trim() ? 'has-tracker' : ((r.isNew || r.isImportant) ? 'needs-action' : ''));
     return `<tr class="${rowClass}"><td>${r.displayNumber||''}</td><td>${r.placeName||''}</td><td>${r.address||''}</td><td>${r.reason||''}</td><td>${r.tracker||''}</td><td>
-      <button type="button" class="action-btn edit-row-btn" title="Редактировать" data-display="${encodeURIComponent(r.displayNumber || '')}">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
-      </button>
-      <button type="button" class="action-btn important-row-btn" title="${r.isImportant ? 'Снять важность' : 'Важная'}" data-display="${encodeURIComponent(r.displayNumber || '')}" data-important="${r.isImportant ? '1' : '0'}">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l2.9 6.3L22 9.3l-5 4.9L18.2 22 12 18.4 5.8 22 7 14.2l-5-4.9 7.1-1z"/></svg>
-      </button>
-      <button type="button" class="action-btn tracker-task-btn" title="${r.isTrackerTask ? 'Снять оформление трекера' : 'Оформить трекер'}" data-display="${encodeURIComponent(r.displayNumber || '')}" data-tracker-task="${r.isTrackerTask ? '1' : '0'}">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h5"/></svg>
-      </button>
+      <div class="actions-wrap">
+        <button type="button" class="action-btn menu-toggle-btn" data-display="${encodeURIComponent(r.displayNumber || '')}" title="Действия">
+          <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+        </button>
+        <div class="actions-menu" id="menu-${encodeURIComponent(r.displayNumber || '')}">
+          <button class="menu-btn edit-row-btn" data-display="${encodeURIComponent(r.displayNumber || '')}">Редактировать</button>
+          <button class="menu-btn important-row-btn" data-display="${encodeURIComponent(r.displayNumber || '')}" data-important="${r.isImportant ? '1' : '0'}">${r.isImportant ? 'Снять важность' : 'Важная'}</button>
+          <button class="menu-btn tracker-task-btn" data-display="${encodeURIComponent(r.displayNumber || '')}" data-tracker-task="${r.isTrackerTask ? '1' : '0'}">${r.isTrackerTask ? 'Снять оформление трекера' : 'Оформить трекер'}</button>
+          <button class="menu-btn delete-row-btn" data-display="${encodeURIComponent(r.displayNumber || '')}">Удалить строку</button>
+        </div>
+      </div>
     </td></tr>`;
   }).join('');
   const html = `<thead><tr><th>Номер аппарата</th><th>PlaceName</th><th>Адрес</th><th>Причина</th><th>Трекер</th><th>Действия</th></tr></thead><tbody>${rows}</tbody>`;
   if (t1) t1.innerHTML = html;
   if (t2) t2.innerHTML = html;
+  document.querySelectorAll('.menu-toggle-btn').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = btn.getAttribute('data-display') || '';
+      document.querySelectorAll('.actions-menu').forEach(m => m.classList.remove('open'));
+      const menu = document.getElementById(`menu-${id}`);
+      if (menu) menu.classList.toggle('open');
+    });
+  });
   document.querySelectorAll('.edit-row-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       editRow(decodeURIComponent(btn.getAttribute('data-display') || ''));
@@ -187,6 +207,13 @@ async function renderTables() {
       const display = decodeURIComponent(btn.getAttribute('data-display') || '');
       const active = btn.getAttribute('data-tracker-task') === '1';
       toggleTrackerTask(display, !active);
+    });
+  });
+  document.querySelectorAll('.delete-row-btn').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const display = decodeURIComponent(btn.getAttribute('data-display') || '');
+      if (!confirm(`Удалить запись ${display}?`)) return;
+      await deleteRow(display);
     });
   });
   } catch (e) {
@@ -283,7 +310,14 @@ async function toggleTrackerTask(displayNumber, value){
   });
   await renderTables();
 }
+async function deleteRow(displayNumber){
+  await fetch(`/api/nrp/${encodeURIComponent(displayNumber)}`, { method:'DELETE' });
+  await renderTables();
+}
 renderTables();
+document.addEventListener('click', () => {
+  document.querySelectorAll('.actions-menu').forEach(m => m.classList.remove('open'));
+});
 
 document.getElementById('uploadBtnMobile')?.addEventListener('click', uploadNrp);
 document.getElementById('downloadBtnMobile')?.addEventListener('click', downloadNrp);

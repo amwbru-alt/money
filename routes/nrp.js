@@ -40,6 +40,17 @@ router.put('/:displayNumber', (req, res) => {
     res.json({ success: true });
 });
 
+router.delete('/:displayNumber', (req, res) => {
+    const displayNumber = (req.params.displayNumber || '').trim();
+    const records = readNrpRecords();
+    const next = records.filter(r => (r.displayNumber || '').trim() !== displayNumber);
+    if (next.length === records.length) {
+        return res.status(404).json({ error: 'Запись не найдена' });
+    }
+    saveNrpRecords(next);
+    res.json({ success: true });
+});
+
 router.post('/upload', upload.single('file'), (req, res) => {
     if (!req.file) {
         return res.status(400).json({ error: 'Файл не загружен' });
