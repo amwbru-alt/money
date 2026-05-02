@@ -150,19 +150,7 @@ async function renderTables() {
     if (!response.ok) throw new Error(`Не удалось загрузить NRP (${response.status})`);
   const data = await response.json();
   const query = (document.getElementById('searchDisplayDesktop')?.value || document.getElementById('searchDisplayMobile')?.value || '').trim();
-  const filtered = (query ? data.filter(r => (r.displayNumber || '').includes(query)) : data)
-    .sort((a, b) => {
-      const aTracker = (a.tracker || '').trim();
-      const bTracker = (b.tracker || '').trim();
-      const aReason = (a.reason || '').trim();
-      const bReason = (b.reason || '').trim();
-
-      const aPriority = aTracker ? 0 : (aReason ? 1 : 2);
-      const bPriority = bTracker ? 0 : (bReason ? 1 : 2);
-      if (aPriority !== bPriority) return aPriority - bPriority;
-
-      return (a.displayNumber || '').localeCompare((b.displayNumber || ''), 'ru');
-    });
+  const filtered = query ? data.filter(r => (r.displayNumber || '').includes(query)) : data;
   const rows = filtered.map(r=>{
     const rowClass = r.isTrackerTask
       ? 'tracker-task'

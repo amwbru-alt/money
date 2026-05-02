@@ -247,6 +247,25 @@ function replaceWithIncomingByDisplayNumber(existingRecords, incomingRecords) {
     return { records: nextRecords, addedCount };
 }
 
+function sortNrpRecords(records) {
+    return [...records].sort((a, b) => {
+        const aRed = Boolean(a.isNew || a.isImportant);
+        const bRed = Boolean(b.isNew || b.isImportant);
+        if (aRed !== bRed) return aRed ? 1 : -1; // красные внизу
+
+        const aTracker = (a.tracker || '').trim();
+        const bTracker = (b.tracker || '').trim();
+        const aReason = (a.reason || '').trim();
+        const bReason = (b.reason || '').trim();
+
+        const aPriority = aTracker ? 0 : (aReason ? 1 : 2);
+        const bPriority = bTracker ? 0 : (bReason ? 1 : 2);
+        if (aPriority !== bPriority) return aPriority - bPriority;
+
+        return (a.displayNumber || '').localeCompare((b.displayNumber || ''), 'ru');
+    });
+}
+
 module.exports = {
     readNrpRecords,
     saveNrpRecords,
@@ -257,5 +276,6 @@ module.exports = {
     toCsv,
     parseFlexibleBuffer,
     mergeByDisplayNumber,
-    replaceWithIncomingByDisplayNumber
+    replaceWithIncomingByDisplayNumber,
+    sortNrpRecords
 };
