@@ -171,9 +171,7 @@ function parseFlexibleBuffer(buffer) {
     };
 
     return rows.slice(1).map((cols) => {
-        const place = pick(cols, idx.placeName, 0);
-        const addr = pick(cols, idx.address, -1);
-        const placeName = [place, addr].filter(Boolean).join(' — ');
+        const placeName = pick(cols, idx.placeName, 0);
 
         return normalizeRecord({
         placeName: placeName,

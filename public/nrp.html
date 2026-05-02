@@ -87,6 +87,16 @@
                     </div>
                 </div>
                 <div class="nrp-card">
+                    <h3>Ручное добавление</h3>
+                    <div class="nrp-grid">
+                        <input id="placeNameDesktop" placeholder="PlaceName">
+                        <input id="displayNumberDesktop" placeholder="Номер аппарата">
+                        <input id="statusDesktop" placeholder="Status">
+                        <input id="reasonDesktop" placeholder="Причина">
+                    </div>
+                    <div class="nrp-actions"><button class="nrp-btn" onclick="addManualDesktop()">Добавить запись</button></div>
+                </div>
+                <div class="nrp-card">
                     <label>Поиск по номеру аппарата:</label>
                     <input id="searchDisplayDesktop" placeholder="Введите номер аппарата" oninput="renderTables()" style="margin-top:8px;padding:8px;border:1px solid var(--border-color);border-radius:8px;width:320px;">
                 </div>
@@ -135,6 +145,15 @@ async function addManual(){
     displayNumber: document.getElementById('displayNumber').value,
     status: document.getElementById('status').value,
     reason: document.getElementById('reason').value
+  })});
+  await renderTables();
+}
+async function addManualDesktop(){
+  await fetch('/api/nrp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+    placeName: document.getElementById('placeNameDesktop').value,
+    displayNumber: document.getElementById('displayNumberDesktop').value,
+    status: document.getElementById('statusDesktop').value,
+    reason: document.getElementById('reasonDesktop').value
   })});
   await renderTables();
 }
