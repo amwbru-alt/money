@@ -19,6 +19,7 @@
         .nrp-table tr.needs-action td { background:#ffe9e9; }
         .nrp-table tr.has-tracker td { background:#e7f8eb; }
         .nrp-table tr.tracker-task td { background:#fff6cc; }
+        .nrp-table tr.observed td { background:#f3e8ff; }
         .action-btn {
             width: 32px; height: 32px; border-radius: 50%;
             border: 1px solid var(--border-color); background: #fff; cursor: pointer;
@@ -161,9 +162,11 @@ async function renderTables() {
   const query = (document.getElementById('searchDisplayDesktop')?.value || document.getElementById('searchDisplayMobile')?.value || '').trim();
   const filtered = query ? data.filter(r => (r.displayNumber || '').includes(query)) : data;
   const rows = filtered.map(r=>{
-    const rowClass = r.isTrackerTask
-      ? 'tracker-task'
-      : ((r.tracker || '').trim() ? 'has-tracker' : ((r.isNew || r.isImportant) ? 'needs-action' : ''));
+    const rowClass = r.isObserved
+      ? 'observed'
+      : (r.isTrackerTask
+        ? 'tracker-task'
+        : ((r.tracker || '').trim() ? 'has-tracker' : ((r.isNew || r.isImportant) ? 'needs-action' : '')));
     return `<tr class="${rowClass}"><td>${r.displayNumber||''}</td><td>${r.placeName||''}</td><td>${r.address||''}</td><td>${r.reason||''}</td><td>${r.tracker||''}</td><td>
       <div class="actions-wrap">
         <button type="button" class="action-btn menu-toggle-btn" data-display="${encodeURIComponent(r.displayNumber || '')}" title="Действия">
@@ -173,6 +176,7 @@ async function renderTables() {
           <button class="menu-btn edit-row-btn" data-display="${encodeURIComponent(r.displayNumber || '')}">Редактировать</button>
           <button class="menu-btn important-row-btn" data-display="${encodeURIComponent(r.displayNumber || '')}" data-important="${r.isImportant ? '1' : '0'}">${r.isImportant ? 'Снять важность' : 'Важная'}</button>
           <button class="menu-btn tracker-task-btn" data-display="${encodeURIComponent(r.displayNumber || '')}" data-tracker-task="${r.isTrackerTask ? '1' : '0'}">${r.isTrackerTask ? 'Снять оформление трекера' : 'Оформить трекер'}</button>
+          <button class="menu-btn observe-row-btn" data-display="${encodeURIComponent(r.displayNumber || '')}" data-observed="${r.isObserved ? '1' : '0'}">${r.isObserved ? 'Снять наблюдение' : 'Наблюдать'}</button>
           <button class="menu-btn delete-row-btn" data-display="${encodeURIComponent(r.displayNumber || '')}">Удалить строку</button>
         </div>
       </div>
@@ -206,6 +210,13 @@ async function renderTables() {
       const display = decodeURIComponent(btn.getAttribute('data-display') || '');
       const active = btn.getAttribute('data-tracker-task') === '1';
       toggleTrackerTask(display, !active);
+    });
+  });
+  document.querySelectorAll('.observe-row-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const display = decodeURIComponent(btn.getAttribute('data-display') || '');
+      const observed = btn.getAttribute('data-observed') === '1';
+      toggleObserve(display, !observed);
     });
   });
   document.querySelectorAll('.delete-row-btn').forEach((btn) => {
@@ -306,6 +317,14 @@ async function toggleTrackerTask(displayNumber, value){
     method:'PUT',
     headers:{'Content-Type':'application/json'},
     body: JSON.stringify({ isTrackerTask: value })
+  });
+  await renderTables();
+}
+async function toggleObserve(displayNumber, value){
+  await fetch(`/api/nrp/${encodeURIComponent(displayNumber)}`, {
+    method:'PUT',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ isObserved: value })
   });
   await renderTables();
 }

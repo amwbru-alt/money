@@ -53,7 +53,8 @@ function normalizeRecord(record) {
         reportDate: (record.reportDate || '').trim(),
         isNew: Boolean(record.isNew),
         isImportant: Boolean(record.isImportant),
-        isTrackerTask: Boolean(record.isTrackerTask)
+        isTrackerTask: Boolean(record.isTrackerTask),
+        isObserved: Boolean(record.isObserved)
     };
 }
 
@@ -240,7 +241,9 @@ function replaceWithIncomingByDisplayNumber(existingRecords, incomingRecords) {
         nextRecords.push({
             ...incoming,
             isImportant: Boolean(current.isImportant),
-            isNew: Boolean(current.isNew)
+            isNew: Boolean(current.isNew),
+            isObserved: Boolean(current.isObserved),
+            isTrackerTask: Boolean(current.isTrackerTask)
         });
     });
 
