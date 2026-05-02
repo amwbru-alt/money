@@ -9,11 +9,46 @@ const PORT = parseInt(process.env.PORT || '443', 10);
 const DOMAIN = process.env.DOMAIN || 'sv-bz.ru';
 const HOST = process.env.HOST || '0.0.0.0';
 
+
+const BASIC_AUTH_USERS = [
+    { login: 'LifeGold', password: '0666101600zxC' }
+];
+
+function basicAuth(req, res, next) {
+    const header = req.headers.authorization || '';
+    if (!header.startsWith('Basic ')) {
+        res.setHeader('WWW-Authenticate', 'Basic realm="Restricted Area"');
+        return res.status(401).send('Требуется авторизация');
+    }
+
+    const encoded = header.slice(6);
+    let decoded = '';
+    try {
+        decoded = Buffer.from(encoded, 'base64').toString('utf8');
+    } catch (e) {
+        res.setHeader('WWW-Authenticate', 'Basic realm="Restricted Area"');
+        return res.status(401).send('Некорректные учетные данные');
+    }
+
+    const separatorIndex = decoded.indexOf(':');
+    const login = separatorIndex >= 0 ? decoded.slice(0, separatorIndex) : '';
+    const password = separatorIndex >= 0 ? decoded.slice(separatorIndex + 1) : '';
+
+    const isValid = BASIC_AUTH_USERS.some((user) => user.login === login && user.password === password);
+    if (!isValid) {
+        res.setHeader('WWW-Authenticate', 'Basic realm="Restricted Area"');
+        return res.status(401).send('Неверный логин или пароль');
+    }
+
+    next();
+}
+
 // Настройка путей
 app.locals.csvPath = path.join(__dirname, 'data', 'bookings.csv');
 
 // Middleware
 app.use(express.json());
+app.use(basicAuth);
 app.use(express.static('public'));
 
 // Маршруты
