@@ -114,6 +114,15 @@ function splitDelimitedLine(line, delimiter) {
     return values.map(v => v.replace(/^"(.*)"$/s, '$1').trim());
 }
 
+function findHeaderIndex(headers, variants) {
+    const normalized = headers.map(h => (h || '').toString().trim().toLowerCase());
+    for (let i = 0; i < normalized.length; i++) {
+        const header = normalized[i];
+        if (variants.some(v => header === v || header.includes(v))) return i;
+    }
+    return -1;
+}
+
 function toCsv(records) {
     const headers = [
         'PlaceName', 'DisplayNumber', 'VendingType', 'CellsTotal', 'LastDisconnection',
@@ -136,19 +145,43 @@ function parseFlexibleBuffer(buffer) {
     if (lines.length < 2) return [];
     const delimiter = detectDelimiter(lines[0]);
     const rows = lines.map(line => splitDelimitedLine(line, delimiter));
+    const headers = rows[0];
+
+    const idx = {
+        placeName: findHeaderIndex(headers, ['placename', 'place name', 'адрес', 'place']),
+        displayNumber: findHeaderIndex(headers, ['displaynumber', 'display number', 'номер аппарата', 'номер']),
+        vendingType: findHeaderIndex(headers, ['vendingtype', 'vending type']),
+        cellsTotal: findHeaderIndex(headers, ['cellstotal', 'cells total']),
+        lastDisconnection: findHeaderIndex(headers, ['lastdisconnection', 'last disconnection']),
+        daysOffline: findHeaderIndex(headers, ['daysoffline', 'days offline']),
+        franchiseeName: findHeaderIndex(headers, ['franchiseename', 'franchisee name']),
+        b2b: findHeaderIndex(headers, ['b2b']),
+        reason: findHeaderIndex(headers, ['причина', 'reason']),
+        tracker: findHeaderIndex(headers, ['трекер', 'tracker']),
+        status: findHeaderIndex(headers, ['status']),
+        reportDate: findHeaderIndex(headers, ['28.04', 'reportdate', 'report date'])
+    };
+
+    const hasHeaderMapping = Object.values(idx).some(v => v >= 0);
+    const pick = (cols, index, fallbackIndex) => {
+        if (index >= 0) return cols[index];
+        if (hasHeaderMapping) return '';
+        return cols[fallbackIndex];
+    };
+
     return rows.slice(1).map((cols) => normalizeRecord({
-        placeName: cols[0],
-        displayNumber: cols[1],
-        vendingType: cols[2],
-        cellsTotal: cols[3],
-        lastDisconnection: cols[4],
-        daysOffline: cols[5],
-        franchiseeName: cols[6],
-        b2b: cols[7],
-        reason: cols[8],
-        tracker: cols[9],
-        status: cols[10],
-        reportDate: cols[11]
+        placeName: pick(cols, idx.placeName, 0),
+        displayNumber: pick(cols, idx.displayNumber, 1),
+        vendingType: pick(cols, idx.vendingType, 2),
+        cellsTotal: pick(cols, idx.cellsTotal, 3),
+        lastDisconnection: pick(cols, idx.lastDisconnection, 4),
+        daysOffline: pick(cols, idx.daysOffline, 5),
+        franchiseeName: pick(cols, idx.franchiseeName, 6),
+        b2b: pick(cols, idx.b2b, 7),
+        reason: pick(cols, idx.reason, 8),
+        tracker: pick(cols, idx.tracker, 9),
+        status: pick(cols, idx.status, 10),
+        reportDate: pick(cols, idx.reportDate, 11)
     })).filter(item => item.placeName || item.displayNumber);
 }
 
