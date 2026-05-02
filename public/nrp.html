@@ -17,6 +17,7 @@
         .nrp-table th,.nrp-table td { border-bottom:1px solid var(--border-color); padding:8px; text-align:left; }
         .st-ok { color:#1f7a1f; font-weight:600; } .st-nr { color:#c62828; font-weight:600; }
         .nrp-table tr.needs-action td { background:#ffe9e9; }
+        .nrp-table tr.has-tracker td { background:#e7f8eb; }
     </style>
 </head>
 <body>
@@ -143,7 +144,10 @@ async function renderTables() {
     const data = await response.json();
   const query = (document.getElementById('searchDisplayDesktop')?.value || document.getElementById('searchDisplayMobile')?.value || '').trim();
   const filtered = query ? data.filter(r => (r.displayNumber || '').includes(query)) : data;
-  const rows = filtered.map(r=>`<tr class="${(r.isNew || r.isImportant)?'needs-action':''}"><td>${r.displayNumber||''}</td><td>${r.placeName||''}</td><td>${r.address||''}</td><td>${r.reason||''}</td><td>${r.tracker||''}</td><td><button type="button" class="nrp-btn edit-row-btn" data-display="${encodeURIComponent(r.displayNumber || '')}">Редактировать</button> <button type="button" class="nrp-btn important-row-btn" data-display="${encodeURIComponent(r.displayNumber || '')}" data-important="${r.isImportant ? '1' : '0'}">${r.isImportant ? 'Снять важность' : 'Важная'}</button></td></tr>`).join('');
+  const rows = filtered.map(r=>{
+    const rowClass = (r.tracker || '').trim() ? 'has-tracker' : ((r.isNew || r.isImportant) ? 'needs-action' : '');
+    return `<tr class="${rowClass}"><td>${r.displayNumber||''}</td><td>${r.placeName||''}</td><td>${r.address||''}</td><td>${r.reason||''}</td><td>${r.tracker||''}</td><td><button type="button" class="nrp-btn edit-row-btn" data-display="${encodeURIComponent(r.displayNumber || '')}">Редактировать</button> <button type="button" class="nrp-btn important-row-btn" data-display="${encodeURIComponent(r.displayNumber || '')}" data-important="${r.isImportant ? '1' : '0'}">${r.isImportant ? 'Снять важность' : 'Важная'}</button></td></tr>`;
+  }).join('');
   const html = `<thead><tr><th>Номер аппарата</th><th>PlaceName</th><th>Адрес</th><th>Причина</th><th>Трекер</th><th>Действия</th></tr></thead><tbody>${rows}</tbody>`;
   if (t1) t1.innerHTML = html;
   if (t2) t2.innerHTML = html;
