@@ -82,6 +82,38 @@ function detectDelimiter(headerLine = '') {
     return ',';
 }
 
+function splitDelimitedLine(line, delimiter) {
+    const values = [];
+    let current = '';
+    let inQuotes = false;
+
+    for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        const next = line[i + 1];
+
+        if (ch === '"') {
+            if (inQuotes && next === '"') {
+                current += '"';
+                i += 1;
+            } else {
+                inQuotes = !inQuotes;
+            }
+            continue;
+        }
+
+        if (ch === delimiter && !inQuotes) {
+            values.push(current.trim());
+            current = '';
+            continue;
+        }
+
+        current += ch;
+    }
+
+    values.push(current.trim());
+    return values.map(v => v.replace(/^"(.*)"$/s, '$1').trim());
+}
+
 function toCsv(records) {
     const headers = [
         'PlaceName', 'DisplayNumber', 'VendingType', 'CellsTotal', 'LastDisconnection',
@@ -103,7 +135,7 @@ function parseFlexibleBuffer(buffer) {
     const lines = raw.split(/\r?\n/).filter(line => line.trim());
     if (lines.length < 2) return [];
     const delimiter = detectDelimiter(lines[0]);
-    const rows = lines.map(line => line.split(delimiter));
+    const rows = lines.map(line => splitDelimitedLine(line, delimiter));
     return rows.slice(1).map((cols) => normalizeRecord({
         placeName: cols[0],
         displayNumber: cols[1],
