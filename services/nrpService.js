@@ -216,6 +216,36 @@ function mergeByDisplayNumber(existingRecords, incomingRecords) {
     };
 }
 
+function replaceWithIncomingByDisplayNumber(existingRecords, incomingRecords) {
+    const existingMap = new Map();
+    existingRecords.forEach((r) => {
+        const key = (r.displayNumber || '').trim();
+        if (key) existingMap.set(key, r);
+    });
+
+    let addedCount = 0;
+    const nextRecords = [];
+
+    incomingRecords.forEach((incoming) => {
+        const key = (incoming.displayNumber || '').trim();
+        if (!key) return;
+        const current = existingMap.get(key);
+        if (!current) {
+            nextRecords.push({ ...incoming, isNew: true });
+            addedCount += 1;
+            return;
+        }
+
+        nextRecords.push({
+            ...incoming,
+            isImportant: Boolean(current.isImportant),
+            isNew: Boolean(current.isNew)
+        });
+    });
+
+    return { records: nextRecords, addedCount };
+}
+
 module.exports = {
     readNrpRecords,
     saveNrpRecords,
@@ -225,5 +255,6 @@ module.exports = {
     normalizeRecord,
     toCsv,
     parseFlexibleBuffer,
-    mergeByDisplayNumber
+    mergeByDisplayNumber,
+    replaceWithIncomingByDisplayNumber
 };

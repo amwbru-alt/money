@@ -1,6 +1,6 @@
 const express = require('express');
 const multer = require('multer');
-const { readNrpRecords, saveNrpRecords, parseFlexibleBuffer, normalizeRecord, toCsv, mergeByDisplayNumber, readBaseRecords, saveBaseRecords } = require('../services/nrpService');
+const { readNrpRecords, saveNrpRecords, parseFlexibleBuffer, normalizeRecord, toCsv, readBaseRecords, saveBaseRecords, replaceWithIncomingByDisplayNumber } = require('../services/nrpService');
 
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage() });
@@ -55,12 +55,12 @@ router.post('/upload', upload.single('file'), (req, res) => {
         return res.json({ success: true, uploaded: parsed.length, added: 0, total: baseRecords.length, baselineCreated: true });
     }
 
-    const { records, addedCount } = mergeByDisplayNumber(existing, parsed);
+    const { records, addedCount } = replaceWithIncomingByDisplayNumber(existing, parsed);
     saveNrpRecords(records);
     if (readBaseRecords().length === 0) {
         saveBaseRecords(existing);
     }
-    res.json({ success: true, uploaded: parsed.length, added: addedCount, total: records.length });
+    res.json({ success: true, uploaded: parsed.length, added: addedCount, total: records.length, removed: Math.max(existing.length - (records.length - addedCount), 0) });
 });
 
 router.get('/download', (req, res) => {

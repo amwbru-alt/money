@@ -195,7 +195,7 @@ async function uploadNrpWithInput(inputId){
   const json = await response.json();
   const info = json.baselineCreated
     ? `Базовый файл сохранен: ${json.total || 0} записей`
-    : `В файле: ${json.uploaded||0}, добавлено новых: ${json.added||0}, всего: ${json.total||0}`;
+    : `В файле: ${json.uploaded||0}, добавлено новых: ${json.added||0}, удалено: ${json.removed||0}, всего: ${json.total||0}`;
   const infoEl = document.getElementById('uploadInfo'); if (infoEl) infoEl.textContent = info;
   if (input) input.value = '';
   await renderTables();
