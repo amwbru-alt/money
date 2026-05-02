@@ -1,5 +1,7 @@
 const express = require('express');
 const path = require('path');
+const fs = require('fs');
+const https = require('https');
 const routes = require('./routes');
 
 const app = express();
@@ -29,10 +31,35 @@ app.get('/nrp', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'nrp.html'));
 });
 
-// Запуск сервера
-app.listen(PORT, () => {
+function startServer() {
+    const sslKeyPath = path.join(__dirname, 'ssl.key');
+    const sslCertPath = path.join(__dirname, 'ssl.crt');
+    const hasSslFiles = fs.existsSync(sslKeyPath) && fs.existsSync(sslCertPath);
+
+    if (hasSslFiles) {
+        const credentials = {
+            key: fs.readFileSync(sslKeyPath, 'utf8'),
+            cert: fs.readFileSync(sslCertPath, 'utf8')
+        };
+
+        https.createServer(credentials, app).listen(PORT, () => {
+            console.log(`\n🔐 HTTPS сервер запущен на https://localhost:${PORT}`);
+            console.log(`📋 Слоты: https://localhost:${PORT}`);
+            console.log(`💰 Зарплата: https://localhost:${PORT}/salary`);
+            console.log(`📊 NRP: https://localhost:${PORT}/nrp`);
+            console.log(`📁 SSL key: ${sslKeyPath}`);
+            console.log(`📁 SSL cert: ${sslCertPath}\n`);
+        });
+        return;
+    }
+
+    app.listen(PORT, () => {
     console.log(`\n🚀 Сервер запущен на http://localhost:${PORT}`);
     console.log(`📋 Слоты: http://localhost:${PORT}`);
     console.log(`💰 Зарплата: http://localhost:${PORT}/salary`);
+    console.log(`📊 NRP: http://localhost:${PORT}/nrp`);
     console.log(`📁 CSV файл ожидается: ${app.locals.csvPath}\n`);
-});
+    });
+}
+
+startServer();
