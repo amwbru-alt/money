@@ -101,7 +101,7 @@
                     <input id="searchDisplayDesktop" placeholder="Введите номер аппарата" oninput="renderTables()" style="margin-top:8px;padding:8px;border:1px solid var(--border-color);border-radius:8px;width:320px;">
                 </div>
                 <div class="nrp-card"><h3>Список NRP</h3><table class="nrp-table" id="nrpTableDesktop"></table></div>
-                <div class="nrp-card" id="editFormCard" style="display:none;">
+                <div class="nrp-card" id="editFormCardDesktop" style="display:none;">
                     <h3>Редактирование записи</h3>
                     <div class="nrp-grid">
                         <input id="editDisplayNumber" placeholder="Номер аппарата" disabled>
@@ -119,6 +119,22 @@
         </main>
     </div>
 </div>
+
+<div class="nrp-card" id="editFormCard" style="display:none; position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 10001; width:min(760px, 94vw); box-shadow: var(--shadow-lg);">
+    <h3>Редактирование записи</h3>
+    <div class="nrp-grid">
+        <input id="editDisplayNumber" placeholder="Номер аппарата" disabled>
+        <input id="editPlaceName" placeholder="Название">
+        <input id="editAddress" placeholder="Адрес">
+        <input id="editReason" placeholder="Причина">
+    </div>
+    <div class="nrp-actions">
+        <input id="editTracker" placeholder="Трекер" style="padding:8px;border:1px solid var(--border-color);border-radius:8px;">
+        <button type="button" class="nrp-btn" id="saveEditBtn">Сохранить</button>
+        <button type="button" class="nrp-btn" id="cancelEditBtn">Отмена</button>
+    </div>
+</div>
+<div id="editOverlay" style="display:none; position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 10000;"></div>
 
 <script>
 function go(path){ window.location.href = path; }
@@ -208,6 +224,8 @@ async function editRow(displayNumber){
   const row = data.find(r => (r.displayNumber||'') === displayNumber);
   if (!row) return;
   document.getElementById('editFormCard').style.display = 'block';
+  const overlay = document.getElementById('editOverlay');
+  if (overlay) overlay.style.display = 'block';
   document.getElementById('editDisplayNumber').value = row.displayNumber || '';
   document.getElementById('editPlaceName').value = row.placeName || '';
   document.getElementById('editAddress').value = row.address || '';
@@ -230,6 +248,8 @@ async function saveEditForm(){
 }
 function cancelEditForm() {
   document.getElementById('editFormCard').style.display = 'none';
+  const overlay = document.getElementById('editOverlay');
+  if (overlay) overlay.style.display = 'none';
 }
 async function markImportant(displayNumber, value){
   await fetch(`/api/nrp/${encodeURIComponent(displayNumber)}`, {
@@ -249,6 +269,7 @@ document.getElementById('downloadBtnDesktop')?.addEventListener('click', downloa
 document.getElementById('addBtnDesktop')?.addEventListener('click', addManualDesktop);
 document.getElementById('saveEditBtn')?.addEventListener('click', saveEditForm);
 document.getElementById('cancelEditBtn')?.addEventListener('click', cancelEditForm);
+document.getElementById('editOverlay')?.addEventListener('click', cancelEditForm);
 </script>
 </body>
 </html>
