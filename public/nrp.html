@@ -114,17 +114,13 @@
             <div class="nrp-container nrp-shell">
                 <div class="ap-header">
                     <h2 class="ap-title">Аппараты NRP</h2>
-                    <button class="ap-plus" type="button" onclick="document.getElementById('displayNumberDesktop')?.focus()">+</button>
+                    <button class="ap-plus" type="button" id="openUploadModalBtn">+</button>
                     <input class="ap-search" id="searchDisplayDesktop" placeholder="Поиск по дисплейному, серийному, модемному номеру аппарата" oninput="renderTables()">
                 </div>
                 <div class="ap-stats" id="apStats"><span>Всего <b>0</b></span><span>С трекером <b>0</b></span><span>Без трекера <b>0</b></span></div>
-                <div class="nrp-card">
-                    <h3>Загрузка файла NRP</h3>
-                    <div class="nrp-actions">
-                        <input type="file" id="nrpFileDesktop" accept=".csv,.txt">
-                        <button class="nrp-btn" id="uploadBtnDesktop">Загрузить файл</button>
-                        <button class="nrp-btn" id="downloadBtnDesktop">Скачать CSV</button>
-                    </div>
+                <div class="nrp-card" style="display:flex;justify-content:space-between;align-items:center;">
+                    <h3 style="margin:0;">Файлы NRP</h3>
+                    <button class="nrp-btn" id="downloadBtnDesktop">Скачать CSV</button>
                 </div>
                 <div class="nrp-card">
                     <h3>Ручное добавление</h3>
@@ -148,6 +144,27 @@
             </div>
         </main>
     </div>
+</div>
+
+
+<div id="uploadOverlay" style="display:none; position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 10000;"></div>
+<div class="nrp-card" id="uploadModalCard" style="display:none; position: fixed; right: 0; top: 0; bottom: 0; z-index:10001; width:min(360px, 96vw); border-radius:16px 0 0 16px; box-shadow: var(--shadow-lg);">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h3 style="margin:0;font-size:32px;">Новый слот</h3>
+        <button type="button" class="nrp-btn" id="closeUploadModalBtn" style="background:transparent; font-size:22px; padding:2px 10px;">✕</button>
+    </div>
+    <div style="display:flex; background:#f0f0f0; border-radius:12px; padding:4px; margin-bottom:14px;">
+      <button class="nrp-btn" style="flex:1; background:#fff;">Массовое</button>
+      <button class="nrp-btn" style="flex:1; background:transparent;">Одиночное</button>
+    </div>
+    <h3 style="margin-bottom:8px;">Список слотов</h3>
+    <div style="border:2px dashed var(--border-color); border-radius:14px; padding:16px; margin-bottom:8px; text-align:center;">
+      <input type="file" id="nrpFileDesktop" accept=".csv,.txt" style="display:block; width:100%; margin-bottom:10px;">
+      <button class="nrp-btn" id="uploadBtnDesktop" style="width:100%;">📎 Файл</button>
+      <div style="text-align:right; margin-top:8px;"><a href="#" style="color:#888; font-size:12px;">Пример файла</a></div>
+    </div>
+    <div id="uploadInfoDesktop" style="min-height:20px; font-size:12px; color:#666;"></div>
+    <button class="nrp-btn" id="uploadCreateBtn" style="position:absolute; left:16px; right:16px; bottom:16px; border-radius:18px; padding:14px; font-size:24px;">Создать слоты</button>
 </div>
 
 <div class="nrp-card" id="editFormCard" style="display:none; position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 10001; width:min(760px, 94vw); box-shadow: var(--shadow-lg);">
@@ -175,6 +192,12 @@ document.getElementById('mobileSalaryNrp')?.addEventListener('click',()=>go('/sa
 
 document.getElementById('mobileMenuBtnNrp')?.addEventListener('click',()=>{document.getElementById('mobileSidebarNrp').classList.add('open');document.getElementById('mobileSidebarOverlayNrp').classList.add('open');});
 document.getElementById('closeSidebarNrp')?.addEventListener('click',()=>{document.getElementById('mobileSidebarNrp').classList.remove('open');document.getElementById('mobileSidebarOverlayNrp').classList.remove('open');});
+
+function openUploadModal(){document.getElementById('uploadModalCard').style.display='block';document.getElementById('uploadOverlay').style.display='block';}
+function closeUploadModal(){document.getElementById('uploadModalCard').style.display='none';document.getElementById('uploadOverlay').style.display='none';}
+document.getElementById('openUploadModalBtn')?.addEventListener('click', openUploadModal);
+document.getElementById('closeUploadModalBtn')?.addEventListener('click', closeUploadModal);
+document.getElementById('uploadOverlay')?.addEventListener('click', closeUploadModal);
 
 async function renderTables() {
   const t1 = document.getElementById('nrpTable');
@@ -274,7 +297,8 @@ async function uploadNrpWithInput(inputId){
   const info = json.baselineCreated
     ? `Базовый файл сохранен: ${json.total || 0} записей`
     : `В файле: ${json.uploaded||0}, добавлено новых: ${json.added||0}, удалено: ${json.removed||0}, всего: ${json.total||0}`;
-  const infoEl = document.getElementById('uploadInfo'); if (infoEl) infoEl.textContent = info;
+  const infoEl = document.getElementById(inputId === 'nrpFileDesktop' ? 'uploadInfoDesktop' : 'uploadInfo'); if (infoEl) infoEl.textContent = info;
+  if (inputId === 'nrpFileDesktop') closeUploadModal();
   if (input) input.value = '';
   await renderTables();
 }
@@ -368,6 +392,7 @@ document.getElementById('uploadBtnMobile')?.addEventListener('click', uploadNrp)
 document.getElementById('downloadBtnMobile')?.addEventListener('click', downloadNrp);
 document.getElementById('addBtnMobile')?.addEventListener('click', addManual);
 document.getElementById('uploadBtnDesktop')?.addEventListener('click', uploadNrpDesktop);
+document.getElementById('uploadCreateBtn')?.addEventListener('click', uploadNrpDesktop);
 document.getElementById('downloadBtnDesktop')?.addEventListener('click', downloadNrp);
 document.getElementById('addBtnDesktop')?.addEventListener('click', addManualDesktop);
 document.getElementById('saveEditBtn')?.addEventListener('click', saveEditForm);
