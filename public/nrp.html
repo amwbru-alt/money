@@ -40,6 +40,20 @@
         .nrp-legend-item { display:inline-flex; align-items:center; gap:6px; font-size:12px; color:#333; }
         .nrp-legend-dot { width:12px; height:12px; border-radius:4px; border:1px solid var(--border-color); }
 
+    
+        body { background:#efefef; }
+        .nrp-shell { background:#efefef; border-radius:18px; }
+        .ap-header { display:flex; align-items:center; gap:10px; margin-bottom:14px; }
+        .ap-title { font-size:40px; font-weight:700; margin:0; }
+        .ap-plus { width:44px; height:44px; border-radius:14px; border:0; background:#ffe100; font-size:30px; line-height:1; cursor:pointer; }
+        .ap-search { flex:1; background:#ddd; border-radius:18px; padding:10px 14px; border:1px solid #d2d2d2; font-size:24px; }
+        .ap-stats { display:flex; justify-content:center; gap:70px; font-size:32px; margin:18px 0 14px; color:#666; }
+        .ap-stats b { color:#222; }
+        .ap-toolbar { display:flex; justify-content:space-between; align-items:center; margin:10px 0 12px; }
+        .chip-btn { border:0; background:#ddd; border-radius:16px; padding:8px 16px; font-size:20px; cursor:pointer; }
+        .nrp-table-wrap { background:#fff; border-radius:18px; padding:14px 18px; }
+        .nrp-table th,.nrp-table td { padding:14px 10px; font-size:22px; }
+
     </style>
 </head>
 <body>
@@ -61,7 +75,7 @@
         </div>
     </div>
     <div class="mobile-sidebar-overlay" id="mobileSidebarOverlayNrp"></div>
-    <div class="nrp-container">
+    <div class="nrp-container nrp-shell">
         <div class="nrp-card">
             <h3>Загрузка файла NRP</h3>
             <div class="nrp-actions">
@@ -78,7 +92,7 @@
             </div>
             <div class="nrp-actions"><button class="nrp-btn" id="addBtnMobile">Добавить</button></div>
         </div>
-        <div class="nrp-card"><h3>Список NRP</h3>
+        <div class="nrp-card nrp-table-wrap"><h3>Список NRP</h3>
                 <div class="nrp-legend">
                     <span class="nrp-legend-item"><span class="nrp-legend-dot" style="background:#ffe9e9"></span>Нужно действие</span>
                     <span class="nrp-legend-item"><span class="nrp-legend-dot" style="background:#e7f8eb"></span>Есть трекер</span>
@@ -107,7 +121,14 @@
         </aside>
         <main class="desktop-main">
             <div class="desktop-header"><h1 class="desktop-title">NRP</h1></div>
-            <div class="nrp-container">
+            <div class="nrp-container nrp-shell">
+                <div class="ap-header">
+                    <h2 class="ap-title">Аппараты</h2>
+                    <button class="ap-plus" type="button" onclick="document.getElementById('displayNumberDesktop')?.focus()">+</button>
+                    <input class="ap-search" id="searchDisplayDesktop" placeholder="Поиск по дисплейному, серийному, модемному номеру аппарата" oninput="renderTables()">
+                </div>
+                <div class="ap-stats" id="apStats"><span>Всего <b>0</b></span><span>С трекером <b>0</b></span><span>Без трекера <b>0</b></span></div>
+                <div class="ap-toolbar"><button class="chip-btn" type="button">+ Фильтры</button><button class="chip-btn" type="button">✎ Массовые операции</button></div>
                 <div class="nrp-card">
                     <h3>Загрузка файла NRP</h3>
                     <div class="nrp-actions">
@@ -126,11 +147,8 @@
                     </div>
                     <div class="nrp-actions"><button class="nrp-btn" id="addBtnDesktop">Добавить запись</button></div>
                 </div>
-                <div class="nrp-card">
-                    <label>Поиск по номеру аппарата:</label>
-                    <input id="searchDisplayDesktop" placeholder="Введите номер аппарата" oninput="renderTables()" style="margin-top:8px;padding:8px;border:1px solid var(--border-color);border-radius:8px;width:320px;">
-                </div>
-                <div class="nrp-card"><h3>Список NRP</h3>
+                
+                <div class="nrp-card nrp-table-wrap"><h3>Список NRP</h3>
                 <div class="nrp-legend">
                     <span class="nrp-legend-item"><span class="nrp-legend-dot" style="background:#ffe9e9"></span>Нужно действие</span>
                     <span class="nrp-legend-item"><span class="nrp-legend-dot" style="background:#e7f8eb"></span>Есть трекер</span>
@@ -180,6 +198,9 @@ async function renderTables() {
   const data = await response.json();
   const query = (document.getElementById('searchDisplayDesktop')?.value || document.getElementById('searchDisplayMobile')?.value || '').trim();
   const filtered = query ? data.filter(r => (r.displayNumber || '').includes(query)) : data;
+  const withTracker = filtered.filter(r => (r.tracker || '').trim()).length;
+  const stats = document.getElementById('apStats');
+  if (stats) stats.innerHTML = `<span>Всего <b>${filtered.length}</b></span><span>С трекером <b>${withTracker}</b></span><span>Без трекера <b>${filtered.length - withTracker}</b></span>`;
   const rows = filtered.map(r=>{
     const rowClass = r.isObserved
       ? 'observed'
