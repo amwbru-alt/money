@@ -26,6 +26,7 @@
         <div class="nrp-actions">
             <input type="file" id="nrpFile" accept=".csv,.txt">
             <button class="nrp-btn" onclick="uploadNrp()">Загрузить файл</button>
+            <button class="nrp-btn" onclick="downloadNrp()">Скачать CSV</button>
             <span id="uploadInfo"></span>
         </div>
     </div>
@@ -86,6 +87,10 @@ async function addManual() {
         body: JSON.stringify(payload)
     });
     await loadNrp();
+}
+
+function downloadNrp() {
+    window.location.href = '/api/nrp/download';
 }
 loadNrp();
 </script>

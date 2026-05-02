@@ -1,6 +1,6 @@
 const express = require('express');
 const multer = require('multer');
-const { readNrpRecords, saveNrpRecords, parseNrpBuffer, normalizeRecord } = require('../services/nrpService');
+const { readNrpRecords, saveNrpRecords, parseFlexibleBuffer, normalizeRecord, toCsv } = require('../services/nrpService');
 
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage() });
@@ -25,9 +25,17 @@ router.post('/upload', upload.single('file'), (req, res) => {
     if (!req.file) {
         return res.status(400).json({ error: 'Файл не загружен' });
     }
-    const parsed = parseNrpBuffer(req.file.buffer);
+    const parsed = parseFlexibleBuffer(req.file.buffer);
     saveNrpRecords(parsed);
     res.json({ success: true, count: parsed.length });
+});
+
+router.get('/download', (req, res) => {
+    const records = readNrpRecords();
+    const csv = toCsv(records);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="nrp_export.csv"');
+    res.send(csv);
 });
 
 module.exports = router;

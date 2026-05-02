@@ -58,9 +58,55 @@ function parseNrpBuffer(buffer) {
     })).filter(item => item.placeName || item.displayNumber);
 }
 
+function detectDelimiter(headerLine = '') {
+    if (headerLine.includes('\t')) return '\t';
+    if (headerLine.includes(';')) return ';';
+    return ',';
+}
+
+function toCsv(records) {
+    const headers = [
+        'PlaceName', 'DisplayNumber', 'VendingType', 'CellsTotal', 'LastDisconnection',
+        'DaysOffline', 'FranchiseeName', 'B2B', 'Причина', 'Трекер', 'Status', 'reportDate'
+    ];
+    const escape = (val) => `"${String(val || '').replace(/"/g, '""')}"`;
+    const lines = [headers.join(',')];
+    records.forEach((r) => {
+        lines.push([
+            r.placeName, r.displayNumber, r.vendingType, r.cellsTotal, r.lastDisconnection,
+            r.daysOffline, r.franchiseeName, r.b2b, r.reason, r.tracker, r.status, r.reportDate
+        ].map(escape).join(','));
+    });
+    return `\uFEFF${lines.join('\n')}`;
+}
+
+function parseFlexibleBuffer(buffer) {
+    const raw = buffer.toString('utf8').replace(/^\uFEFF/, '');
+    const lines = raw.split(/\r?\n/).filter(line => line.trim());
+    if (lines.length < 2) return [];
+    const delimiter = detectDelimiter(lines[0]);
+    const rows = lines.map(line => line.split(delimiter));
+    return rows.slice(1).map((cols) => normalizeRecord({
+        placeName: cols[0],
+        displayNumber: cols[1],
+        vendingType: cols[2],
+        cellsTotal: cols[3],
+        lastDisconnection: cols[4],
+        daysOffline: cols[5],
+        franchiseeName: cols[6],
+        b2b: cols[7],
+        reason: cols[8],
+        tracker: cols[9],
+        status: cols[10],
+        reportDate: cols[11]
+    })).filter(item => item.placeName || item.displayNumber);
+}
+
 module.exports = {
     readNrpRecords,
     saveNrpRecords,
     parseNrpBuffer,
-    normalizeRecord
+    normalizeRecord,
+    toCsv,
+    parseFlexibleBuffer
 };
