@@ -345,6 +345,14 @@ body {
     border-radius: 50%;
 }
 
+.status-dot.status-completed {
+    background: #40A9FF;
+}
+
+.status-dot.status-in-progress {
+    background: #4CAF50;
+}
+
 .status-text {
     font-size: 15px;
 }

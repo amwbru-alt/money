@@ -42,17 +42,23 @@ function isMskZone(zoneName) {
 }
 
 function updatePageTitle() {
-    const title = currentRole === 'courier' ? 'Расписание курьеров САО' : 'Расписание мувыров/инженеров САО';
+    const title = currentRole === 'courier' ? 'Расписание курьеров САО' : 'Расписание муверов/инженеров САО';
     const pageTitle = document.getElementById('pageTitle');
     if (pageTitle) pageTitle.textContent = title;
 }
 
+function getStatusClass(status) {
+    const normalized = (status || '').trim().toLowerCase();
+    if (normalized === 'завершён' || normalized === 'завершен') return 'status-completed';
+    if (normalized === 'в работе' || normalized === 'в процессе') return 'status-in-progress';
+    return '';
+}
 
 function getOverlappingZones(bookings) {
     const zoneCounts = new Map();
 
     bookings.forEach((booking) => {
-        const zone = (booking.zone || '').trim();
+        const zone = (booking.zoneFull || booking.zone || '').trim();
         if (!zone) return;
         zoneCounts.set(zone, (zoneCounts.get(zone) || 0) + 1);
     });
@@ -86,7 +92,7 @@ async function loadBookedZones(date) {
             containerDesktop.innerHTML = '<div class="empty-state">✨ На этот день нет бронирований</div>';
         } else {
             containerDesktop.innerHTML = filteredBookings.map(booking => `
-                <div class="zone-badge ${isMskZone(booking.zone) ? 'msk' : ''} ${overlappingZones.has(booking.zone) ? 'overlap' : ''}" 
+                <div class="zone-badge ${isMskZone(booking.zone) ? 'msk' : ''} ${overlappingZones.has(booking.zoneFull || booking.zone) ? 'overlap' : ''}" 
                      onclick="${isMskZone(booking.zone) ? 'openTelegram()' : 'return false'}">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/>
@@ -110,10 +116,10 @@ async function loadBookedZones(date) {
             tableBody.innerHTML = '<tr><td colspan="4" class="empty-state">✨ На этот день нет бронирований</td></tr>';
         } else {
             tableBody.innerHTML = filteredBookings.map(booking => `
-                <tr class="${overlappingZones.has(booking.zone) ? 'overlap-row' : ''}">
+                <tr class="${overlappingZones.has(booking.zoneFull || booking.zone) ? 'overlap-row' : ''}">
                     <td>
-                        <div class="desktop-status">
-                            <div class="status-dot"></div>
+                        <div class="desktop-status ${currentRole === 'engineer' ? getStatusClass(booking.status) : ''}">
+                            <div class="status-dot ${currentRole === 'engineer' ? getStatusClass(booking.status) : ''}"></div>
                             <span>${escapeHtml(booking.status || 'Запланирован')}</span>
                         </div>
                     </td>
@@ -146,9 +152,9 @@ async function loadBookedZones(date) {
             mobileContainer.innerHTML = '<div class="empty-state">✨ На этот день нет бронирований</div>';
         } else {
             mobileContainer.innerHTML = filteredBookings.map(booking => `
-                <div class="list-item ${overlappingZones.has(booking.zone) ? 'overlap-item' : ''}">
+                <div class="list-item ${overlappingZones.has(booking.zoneFull || booking.zone) ? 'overlap-item' : ''}">
                     <div class="item-left">
-                        <div class="status-dot"></div>
+                        <div class="status-dot ${currentRole === 'engineer' ? getStatusClass(booking.status) : ''}"></div>
                         <div class="status-text">${escapeHtml(booking.status || 'Запланирован')}</div>
                     </div>
                     <div class="item-right">
