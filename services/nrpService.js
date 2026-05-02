@@ -52,7 +52,8 @@ function normalizeRecord(record) {
         status: (record.status || '').trim().toLowerCase(),
         reportDate: (record.reportDate || '').trim(),
         isNew: Boolean(record.isNew),
-        isImportant: Boolean(record.isImportant)
+        isImportant: Boolean(record.isImportant),
+        isTrackerTask: Boolean(record.isTrackerTask)
     };
 }
 
