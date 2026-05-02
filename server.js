@@ -14,11 +14,10 @@ const BASIC_AUTH_USERS = [
     { login: 'LifeGold', password: '0666101600zxC' }
 ];
 
-function basicAuth(req, res, next) {
+function hasValidBasicAuth(req) {
     const header = req.headers.authorization || '';
     if (!header.startsWith('Basic ')) {
-        res.setHeader('WWW-Authenticate', 'Basic realm="Restricted Area"');
-        return res.status(401).send('Требуется авторизация');
+        return false;
     }
 
     const encoded = header.slice(6);
@@ -26,21 +25,24 @@ function basicAuth(req, res, next) {
     try {
         decoded = Buffer.from(encoded, 'base64').toString('utf8');
     } catch (e) {
-        res.setHeader('WWW-Authenticate', 'Basic realm="Restricted Area"');
-        return res.status(401).send('Некорректные учетные данные');
+        return false;
     }
 
     const separatorIndex = decoded.indexOf(':');
     const login = separatorIndex >= 0 ? decoded.slice(0, separatorIndex) : '';
     const password = separatorIndex >= 0 ? decoded.slice(separatorIndex + 1) : '';
 
-    const isValid = BASIC_AUTH_USERS.some((user) => user.login === login && user.password === password);
-    if (!isValid) {
-        res.setHeader('WWW-Authenticate', 'Basic realm="Restricted Area"');
-        return res.status(401).send('Неверный логин или пароль');
-    }
+    return BASIC_AUTH_USERS.some((user) => user.login === login && user.password === password);
+}
 
-    next();
+function requireAuthForActions(req, res, next) {
+    const isReadOnlyMethod = req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS';
+    if (isReadOnlyMethod) return next();
+
+    if (hasValidBasicAuth(req)) return next();
+
+    res.setHeader('WWW-Authenticate', 'Basic realm="Restricted Area"');
+    return res.status(401).json({ error: 'Требуется авторизация для изменения данных' });
 }
 
 // Настройка путей
@@ -48,8 +50,8 @@ app.locals.csvPath = path.join(__dirname, 'data', 'bookings.csv');
 
 // Middleware
 app.use(express.json());
-app.use(basicAuth);
 app.use(express.static('public'));
+app.use('/api', requireAuthForActions);
 
 // Маршруты
 app.use('/', routes);
