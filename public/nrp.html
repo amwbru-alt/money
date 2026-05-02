@@ -101,6 +101,20 @@
                     <input id="searchDisplayDesktop" placeholder="Введите номер аппарата" oninput="renderTables()" style="margin-top:8px;padding:8px;border:1px solid var(--border-color);border-radius:8px;width:320px;">
                 </div>
                 <div class="nrp-card"><h3>Список NRP</h3><table class="nrp-table" id="nrpTableDesktop"></table></div>
+                <div class="nrp-card" id="editFormCard" style="display:none;">
+                    <h3>Редактирование записи</h3>
+                    <div class="nrp-grid">
+                        <input id="editDisplayNumber" placeholder="Номер аппарата" disabled>
+                        <input id="editPlaceName" placeholder="Название">
+                        <input id="editAddress" placeholder="Адрес">
+                        <input id="editReason" placeholder="Причина">
+                    </div>
+                    <div class="nrp-actions">
+                        <input id="editTracker" placeholder="Трекер" style="padding:8px;border:1px solid var(--border-color);border-radius:8px;">
+                        <button class="nrp-btn" onclick="saveEditForm()">Сохранить</button>
+                        <button class="nrp-btn" onclick="cancelEditForm()">Отмена</button>
+                    </div>
+                </div>
             </div>
         </main>
     </div>
@@ -191,20 +205,29 @@ async function editRow(displayNumber){
   const data = await (await fetch('/api/nrp')).json();
   const row = data.find(r => (r.displayNumber||'') === displayNumber);
   if (!row) return;
-  const placeName = prompt('PlaceName', row.placeName || '');
-  if (placeName === null) return;
-  const address = prompt('Адрес', row.address || '');
-  if (address === null) return;
-  const reason = prompt('Причина', row.reason || '');
-  if (reason === null) return;
-  const tracker = prompt('Трекер', row.tracker || '');
-  if (tracker === null) return;
+  document.getElementById('editFormCard').style.display = 'block';
+  document.getElementById('editDisplayNumber').value = row.displayNumber || '';
+  document.getElementById('editPlaceName').value = row.placeName || '';
+  document.getElementById('editAddress').value = row.address || '';
+  document.getElementById('editReason').value = row.reason || '';
+  document.getElementById('editTracker').value = row.tracker || '';
+}
+async function saveEditForm(){
+  const displayNumber = document.getElementById('editDisplayNumber').value;
+  const placeName = document.getElementById('editPlaceName').value;
+  const address = document.getElementById('editAddress').value;
+  const reason = document.getElementById('editReason').value;
+  const tracker = document.getElementById('editTracker').value;
   await fetch(`/api/nrp/${encodeURIComponent(displayNumber)}`, {
     method:'PUT',
     headers:{'Content-Type':'application/json'},
     body: JSON.stringify({ placeName, address, reason, tracker })
   });
+  cancelEditForm();
   await renderTables();
+}
+function cancelEditForm() {
+  document.getElementById('editFormCard').style.display = 'none';
 }
 async function markImportant(displayNumber){
   await fetch(`/api/nrp/${encodeURIComponent(displayNumber)}`, {
