@@ -22,7 +22,7 @@ function saveNrpRecords(records) {
 function normalizeRecord(record) {
     return {
         placeName: (record.placeName || '').trim(),
-        displayNumber: (record.displayNumber || '').trim(),
+        displayNumber: (record.displayNumber || '').toString().trim(),
         vendingType: (record.vendingType || '').trim(),
         cellsTotal: (record.cellsTotal || '').toString().trim(),
         lastDisconnection: (record.lastDisconnection || '').trim(),
@@ -32,7 +32,8 @@ function normalizeRecord(record) {
         reason: (record.reason || '').trim(),
         tracker: (record.tracker || '').trim(),
         status: (record.status || '').trim().toLowerCase(),
-        reportDate: (record.reportDate || '').trim()
+        reportDate: (record.reportDate || '').trim(),
+        isNew: Boolean(record.isNew)
     };
 }
 
@@ -102,11 +103,35 @@ function parseFlexibleBuffer(buffer) {
     })).filter(item => item.placeName || item.displayNumber);
 }
 
+function mergeByDisplayNumber(existingRecords, incomingRecords) {
+    const existingMap = new Map();
+    existingRecords.forEach((r) => {
+        const key = (r.displayNumber || '').trim();
+        if (key) existingMap.set(key, r);
+    });
+
+    let addedCount = 0;
+    incomingRecords.forEach((r) => {
+        const key = (r.displayNumber || '').trim();
+        if (!key) return;
+        if (!existingMap.has(key)) {
+            existingMap.set(key, { ...r, isNew: true });
+            addedCount += 1;
+        }
+    });
+
+    return {
+        records: Array.from(existingMap.values()),
+        addedCount
+    };
+}
+
 module.exports = {
     readNrpRecords,
     saveNrpRecords,
     parseNrpBuffer,
     normalizeRecord,
     toCsv,
-    parseFlexibleBuffer
+    parseFlexibleBuffer,
+    mergeByDisplayNumber
 };

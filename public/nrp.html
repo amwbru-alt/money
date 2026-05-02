@@ -16,6 +16,7 @@
         .nrp-table th,.nrp-table td { border-bottom: 1px solid var(--border-color); padding: 8px; text-align: left; }
         .st-ok { color: #1f7a1f; font-weight: 600; }
         .st-nr { color: #c62828; font-weight: 600; }
+        .nrp-table tr.needs-action td { background: #ffe9e9; }
     </style>
 </head>
 <body>
@@ -53,7 +54,7 @@
 async function loadNrp() {
     const res = await fetch('/api/nrp');
     const data = await res.json();
-    const rows = data.map(r => `<tr>
+    const rows = data.map(r => `<tr class="${r.isNew ? 'needs-action' : ''}">
         <td>${r.placeName || ''}</td><td>${r.displayNumber || ''}</td><td>${r.daysOffline || ''}</td>
         <td class="${r.status === 'ok' ? 'st-ok' : 'st-nr'}">${r.status || ''}</td>
         <td>${r.reason || ''}</td><td>${r.tracker || ''}</td>
@@ -70,7 +71,7 @@ async function uploadNrp() {
     form.append('file', file);
     const res = await fetch('/api/nrp/upload', { method: 'POST', body: form });
     const json = await res.json();
-    document.getElementById('uploadInfo').textContent = `Загружено: ${json.count || 0}`;
+    document.getElementById('uploadInfo').textContent = `В файле: ${json.uploaded || 0}, добавлено новых: ${json.added || 0}, всего: ${json.total || 0}`;
     await loadNrp();
 }
 
