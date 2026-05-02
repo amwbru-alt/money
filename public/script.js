@@ -35,6 +35,9 @@ function openTelegram() {
 function goToSalary() {
     window.location.href = '/salary';
 }
+function goToNrp() {
+    window.location.href = '/nrp';
+}
 
 function isMskZone(zoneName) {
     const mskZones = ['Кузнецкий', 'Окружная', 'Сухаревская', 'Тверская', 'Тимирязевская', 'Медведково', 'Свиблово', 'Ховрино'];
@@ -408,11 +411,15 @@ const sidebarTelegram = document.getElementById('sidebarTelegram');
 const mobileTelegram = document.getElementById('mobileTelegram');
 const navSalary = document.getElementById('navSalary');
 const mobileSalary = document.getElementById('mobileSalary');
+const navNrp = document.getElementById('navNrp');
+const mobileNrp = document.getElementById('mobileNrp');
 
 if (navTelegram) navTelegram.addEventListener('click', openTelegram);
 if (sidebarTelegram) sidebarTelegram.addEventListener('click', openTelegram);
 if (navSalary) navSalary.addEventListener('click', goToSalary);
 if (mobileSalary) mobileSalary.addEventListener('click', goToSalary);
+if (navNrp) navNrp.addEventListener('click', goToNrp);
+if (mobileNrp) mobileNrp.addEventListener('click', goToNrp);
 if (mobileTelegram) {
     mobileTelegram.addEventListener('click', () => {
         openTelegram();
