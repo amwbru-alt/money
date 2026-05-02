@@ -1,5 +1,5 @@
 let currentDate = getCurrentDate();
-let currentRole = 'courier';
+let currentRole = window.APP_ROLE === 'engineer' ? 'engineer' : 'courier';
 
 // API базовый URL
 const API_BASE = window.location.origin;
@@ -167,7 +167,7 @@ async function loadFreeZones() {
     
     try {
         // Сегодня
-        const responseToday = await fetch(`${API_BASE}/api/bookings/free-zones/${today}`);
+        const responseToday = await fetch(`${API_BASE}/api/bookings/free-zones/${today}?roleType=${currentRole}`);
         const freeToday = await responseToday.json();
         
         const desktopFreeTodayCount = document.getElementById('freeTodayCount');
@@ -200,7 +200,7 @@ async function loadFreeZones() {
         }
         
         // Завтра
-        const responseTomorrow = await fetch(`${API_BASE}/api/bookings/free-zones/${tomorrow}`);
+        const responseTomorrow = await fetch(`${API_BASE}/api/bookings/free-zones/${tomorrow}?roleType=${currentRole}`);
         const freeTomorrow = await responseTomorrow.json();
         
         const desktopFreeTomorrowCount = document.getElementById('freeTomorrowCount');

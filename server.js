@@ -20,6 +20,11 @@ app.get('/salary', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'salary.html'));
 });
 
+// Страница муверов/инженеров
+app.get('/engineers', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'engineers.html'));
+});
+
 // Запуск сервера
 app.listen(PORT, () => {
     console.log(`\n🚀 Сервер запущен на http://localhost:${PORT}`);
