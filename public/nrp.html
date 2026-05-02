@@ -43,8 +43,8 @@
             <h3>Загрузка файла NRP</h3>
             <div class="nrp-actions">
                 <input type="file" id="nrpFile" accept=".csv,.txt">
-                <button class="nrp-btn" onclick="uploadNrp()">Загрузить файл</button>
-                <button class="nrp-btn" onclick="downloadNrp()">Скачать CSV</button>
+                <button class="nrp-btn" id="uploadBtnMobile">Загрузить файл</button>
+                <button class="nrp-btn" id="downloadBtnMobile">Скачать CSV</button>
                 <span id="uploadInfo"></span>
             </div>
         </div>
@@ -53,7 +53,7 @@
             <div class="nrp-grid">
                 <input id="placeName" placeholder="Название"><input id="displayNumber" placeholder="DisplayNumber"><input id="address" placeholder="Адрес"><input id="reason" placeholder="Причина">
             </div>
-            <div class="nrp-actions"><button class="nrp-btn" onclick="addManual()">Добавить</button></div>
+            <div class="nrp-actions"><button class="nrp-btn" id="addBtnMobile">Добавить</button></div>
         </div>
         <div class="nrp-card"><h3>Список NRP</h3><table class="nrp-table" id="nrpTable"></table></div>
         <div class="nrp-card">
@@ -82,8 +82,8 @@
                     <h3>Загрузка файла NRP</h3>
                     <div class="nrp-actions">
                         <input type="file" id="nrpFileDesktop" accept=".csv,.txt">
-                        <button class="nrp-btn" onclick="uploadNrpDesktop()">Загрузить файл</button>
-                        <button class="nrp-btn" onclick="downloadNrp()">Скачать CSV</button>
+                        <button class="nrp-btn" id="uploadBtnDesktop">Загрузить файл</button>
+                        <button class="nrp-btn" id="downloadBtnDesktop">Скачать CSV</button>
                     </div>
                 </div>
                 <div class="nrp-card">
@@ -94,7 +94,7 @@
                         <input id="addressDesktop" placeholder="Адрес">
                         <input id="reasonDesktop" placeholder="Причина">
                     </div>
-                    <div class="nrp-actions"><button class="nrp-btn" onclick="addManualDesktop()">Добавить запись</button></div>
+                    <div class="nrp-actions"><button class="nrp-btn" id="addBtnDesktop">Добавить запись</button></div>
                 </div>
                 <div class="nrp-card">
                     <label>Поиск по номеру аппарата:</label>
@@ -111,8 +111,8 @@
                     </div>
                     <div class="nrp-actions">
                         <input id="editTracker" placeholder="Трекер" style="padding:8px;border:1px solid var(--border-color);border-radius:8px;">
-                        <button class="nrp-btn" onclick="saveEditForm()">Сохранить</button>
-                        <button class="nrp-btn" onclick="cancelEditForm()">Отмена</button>
+                        <button class="nrp-btn" id="saveEditBtn">Сохранить</button>
+                        <button class="nrp-btn" id="cancelEditBtn">Отмена</button>
                     </div>
                 </div>
             </div>
@@ -238,6 +238,15 @@ async function markImportant(displayNumber){
   await renderTables();
 }
 renderTables();
+
+document.getElementById('uploadBtnMobile')?.addEventListener('click', uploadNrp);
+document.getElementById('downloadBtnMobile')?.addEventListener('click', downloadNrp);
+document.getElementById('addBtnMobile')?.addEventListener('click', addManual);
+document.getElementById('uploadBtnDesktop')?.addEventListener('click', uploadNrpDesktop);
+document.getElementById('downloadBtnDesktop')?.addEventListener('click', downloadNrp);
+document.getElementById('addBtnDesktop')?.addEventListener('click', addManualDesktop);
+document.getElementById('saveEditBtn')?.addEventListener('click', saveEditForm);
+document.getElementById('cancelEditBtn')?.addEventListener('click', cancelEditForm);
 </script>
 </body>
 </html>
