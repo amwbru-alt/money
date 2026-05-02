@@ -148,17 +148,17 @@ function parseFlexibleBuffer(buffer) {
     const headers = rows[0];
 
     const idx = {
-        placeName: findHeaderIndex(headers, ['placename', 'place name', 'адрес', 'place']),
+        placeName: findHeaderIndex(headers, ['placename', 'place name', 'адрес локации', 'адрес', 'название локации', 'place']),
         displayNumber: findHeaderIndex(headers, ['displaynumber', 'display number', 'номер аппарата', 'номер']),
         vendingType: findHeaderIndex(headers, ['vendingtype', 'vending type']),
         cellsTotal: findHeaderIndex(headers, ['cellstotal', 'cells total']),
         lastDisconnection: findHeaderIndex(headers, ['lastdisconnection', 'last disconnection']),
-        daysOffline: findHeaderIndex(headers, ['daysoffline', 'days offline']),
-        franchiseeName: findHeaderIndex(headers, ['franchiseename', 'franchisee name']),
+        daysOffline: findHeaderIndex(headers, ['daysoffline', 'days offline', 'дней оффлайн']),
+        franchiseeName: findHeaderIndex(headers, ['franchiseename', 'franchisee name', 'название парка']),
         b2b: findHeaderIndex(headers, ['b2b']),
-        reason: findHeaderIndex(headers, ['причина', 'reason']),
+        reason: findHeaderIndex(headers, ['причина', 'reason', 'название локации']),
         tracker: findHeaderIndex(headers, ['трекер', 'tracker']),
-        status: findHeaderIndex(headers, ['status']),
+        status: findHeaderIndex(headers, ['status', 'статус']),
         reportDate: findHeaderIndex(headers, ['28.04', 'reportdate', 'report date'])
     };
 
