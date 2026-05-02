@@ -169,7 +169,7 @@ async function renderTables() {
         <button type="button" class="action-btn menu-toggle-btn" data-display="${encodeURIComponent(r.displayNumber || '')}" title="Действия">
           <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
         </button>
-        <div class="actions-menu" id="menu-${encodeURIComponent(r.displayNumber || '')}">
+        <div class="actions-menu">
           <button class="menu-btn edit-row-btn" data-display="${encodeURIComponent(r.displayNumber || '')}">Редактировать</button>
           <button class="menu-btn important-row-btn" data-display="${encodeURIComponent(r.displayNumber || '')}" data-important="${r.isImportant ? '1' : '0'}">${r.isImportant ? 'Снять важность' : 'Важная'}</button>
           <button class="menu-btn tracker-task-btn" data-display="${encodeURIComponent(r.displayNumber || '')}" data-tracker-task="${r.isTrackerTask ? '1' : '0'}">${r.isTrackerTask ? 'Снять оформление трекера' : 'Оформить трекер'}</button>
@@ -184,9 +184,8 @@ async function renderTables() {
   document.querySelectorAll('.menu-toggle-btn').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      const id = btn.getAttribute('data-display') || '';
       document.querySelectorAll('.actions-menu').forEach(m => m.classList.remove('open'));
-      const menu = document.getElementById(`menu-${id}`);
+      const menu = btn.closest('.actions-wrap')?.querySelector('.actions-menu');
       if (menu) menu.classList.toggle('open');
     });
   });
