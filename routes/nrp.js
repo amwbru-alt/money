@@ -21,6 +21,25 @@ router.post('/', (req, res) => {
     res.json({ success: true });
 });
 
+router.put('/:displayNumber', (req, res) => {
+    const displayNumber = (req.params.displayNumber || '').trim();
+    const records = readNrpRecords();
+    const idx = records.findIndex(r => (r.displayNumber || '').trim() === displayNumber);
+    if (idx === -1) {
+        return res.status(404).json({ error: 'Запись не найдена' });
+    }
+
+    const current = records[idx];
+    const updated = normalizeRecord({
+        ...current,
+        ...req.body,
+        displayNumber: current.displayNumber
+    });
+    records[idx] = updated;
+    saveNrpRecords(records);
+    res.json({ success: true });
+});
+
 router.post('/upload', upload.single('file'), (req, res) => {
     if (!req.file) {
         return res.status(400).json({ error: 'Файл не загружен' });
