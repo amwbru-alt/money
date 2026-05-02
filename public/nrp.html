@@ -102,8 +102,8 @@ document.getElementById('closeSidebarNrp')?.addEventListener('click',()=>{docume
 
 async function renderTables() {
   const data = await (await fetch('/api/nrp')).json();
-  const rows = data.map(r=>`<tr class="${r.isNew?'needs-action':''}"><td>${r.placeName||''}</td><td>${r.displayNumber||''}</td><td>${r.daysOffline||''}</td><td class="${r.status==='ok'?'st-ok':'st-nr'}">${r.status||''}</td><td>${r.reason||''}</td><td>${r.tracker||''}</td></tr>`).join('');
-  const html = `<thead><tr><th>PlaceName</th><th>DisplayNumber</th><th>DaysOffline</th><th>Status</th><th>Причина</th><th>Трекер</th></tr></thead><tbody>${rows}</tbody>`;
+  const rows = data.map(r=>`<tr class="${r.isNew?'needs-action':''}"><td>${r.displayNumber||''}</td><td>${r.placeName||''}</td><td>${r.reason||''}</td><td>${r.tracker||''}</td></tr>`).join('');
+  const html = `<thead><tr><th>Номер аппарата</th><th>PlaceName</th><th>Причина</th><th>Трекер</th></tr></thead><tbody>${rows}</tbody>`;
   document.getElementById('nrpTable').innerHTML = html;
   document.getElementById('nrpTableDesktop').innerHTML = html;
 }
