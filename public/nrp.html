@@ -141,9 +141,21 @@ async function renderTables() {
   try {
     const response = await fetch('/api/nrp');
     if (!response.ok) throw new Error(`Не удалось загрузить NRP (${response.status})`);
-    const data = await response.json();
+  const data = await response.json();
   const query = (document.getElementById('searchDisplayDesktop')?.value || document.getElementById('searchDisplayMobile')?.value || '').trim();
-  const filtered = query ? data.filter(r => (r.displayNumber || '').includes(query)) : data;
+  const filtered = (query ? data.filter(r => (r.displayNumber || '').includes(query)) : data)
+    .sort((a, b) => {
+      const aTracker = (a.tracker || '').trim();
+      const bTracker = (b.tracker || '').trim();
+      const aReason = (a.reason || '').trim();
+      const bReason = (b.reason || '').trim();
+
+      const aPriority = aTracker ? 0 : (aReason ? 1 : 2);
+      const bPriority = bTracker ? 0 : (bReason ? 1 : 2);
+      if (aPriority !== bPriority) return aPriority - bPriority;
+
+      return (a.displayNumber || '').localeCompare((b.displayNumber || ''), 'ru');
+    });
   const rows = filtered.map(r=>{
     const rowClass = (r.tracker || '').trim() ? 'has-tracker' : ((r.isNew || r.isImportant) ? 'needs-action' : '');
     return `<tr class="${rowClass}"><td>${r.displayNumber||''}</td><td>${r.placeName||''}</td><td>${r.address||''}</td><td>${r.reason||''}</td><td>${r.tracker||''}</td><td><button type="button" class="nrp-btn edit-row-btn" data-display="${encodeURIComponent(r.displayNumber || '')}">Редактировать</button> <button type="button" class="nrp-btn important-row-btn" data-display="${encodeURIComponent(r.displayNumber || '')}" data-important="${r.isImportant ? '1' : '0'}">${r.isImportant ? 'Снять важность' : 'Важная'}</button></td></tr>`;
