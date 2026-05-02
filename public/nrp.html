@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>NRP - Слоты САО</title>
+    <link rel="icon" type="image/png" href="https://yastatic.net/s3/fleet/brand/FaviconYandexTaxi.png">
+    <link rel="stylesheet" href="/style.css">
+    <style>
+        .nrp-container { padding: 20px 32px; }
+        .nrp-card { background:#fff; border:1px solid var(--border-color); border-radius:16px; padding:16px; margin-bottom:16px; }
+        .nrp-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+        .nrp-grid input { padding:8px; border:1px solid var(--border-color); border-radius:8px; }
+        .nrp-actions { display:flex; gap:10px; margin-top:10px; align-items:center; flex-wrap:wrap; }
+        .nrp-btn { background:var(--yellow); border:none; border-radius:20px; padding:8px 14px; cursor:pointer; font-weight:600; }
+        .nrp-table { width:100%; border-collapse:collapse; font-size:13px; }
+        .nrp-table th,.nrp-table td { border-bottom:1px solid var(--border-color); padding:8px; text-align:left; }
+        .st-ok { color:#1f7a1f; font-weight:600; } .st-nr { color:#c62828; font-weight:600; }
+        .nrp-table tr.needs-action td { background:#ffe9e9; }
+    </style>
+</head>
+<body>
+<div class="mobile-container">
+    <div class="mobile-header">
+        <div class="mobile-header-left">
+            <button class="menu-btn" id="mobileMenuBtnNrp">☰</button>
+            <img src="https://yastatic.net/s3/fleet/brand/FaviconYandexTaxi.png" alt="logo" class="logo-img">
+            <h1 class="page-title">NRP</h1>
+        </div>
+    </div>
+    <div class="mobile-sidebar" id="mobileSidebarNrp">
+        <div class="mobile-sidebar-header"><img src="https://yastatic.net/s3/fleet/brand/FaviconYandexTaxi.png" class="logo-img"><div class="app-name">YANDEX GO</div><button class="close-sidebar" id="closeSidebarNrp">✕</button></div>
+        <div class="mobile-nav-section">
+            <div class="mobile-nav-item" id="mobileSlotsNrp"><span class="nav-label">Слоты</span></div>
+            <div class="mobile-nav-item" id="mobileEngineersNrp"><span class="nav-label">Мувыры/Инженеры</span></div>
+            <div class="mobile-nav-item" id="mobileSalaryNrp"><span class="nav-label">Зарплата</span></div>
+            <div class="mobile-nav-item"><span class="nav-label">NRP</span></div>
+        </div>
+    </div>
+    <div class="mobile-sidebar-overlay" id="mobileSidebarOverlayNrp"></div>
+    <div class="nrp-container">
+        <div class="nrp-card">
+            <h3>Загрузка файла NRP</h3>
+            <div class="nrp-actions">
+                <input type="file" id="nrpFile" accept=".csv,.txt">
+                <button class="nrp-btn" onclick="uploadNrp()">Загрузить файл</button>
+                <button class="nrp-btn" onclick="downloadNrp()">Скачать CSV</button>
+                <span id="uploadInfo"></span>
+            </div>
+        </div>
+        <div class="nrp-card">
+            <h3>Добавить вручную</h3>
+            <div class="nrp-grid">
+                <input id="placeName" placeholder="PlaceName"><input id="displayNumber" placeholder="DisplayNumber"><input id="status" placeholder="Status"><input id="reason" placeholder="Причина">
+            </div>
+            <div class="nrp-actions"><button class="nrp-btn" onclick="addManual()">Добавить</button></div>
+        </div>
+        <div class="nrp-card"><h3>Список NRP</h3><table class="nrp-table" id="nrpTable"></table></div>
+        <div class="nrp-card">
+            <label>Поиск по номеру аппарата:</label>
+            <input id="searchDisplayMobile" placeholder="Введите номер аппарата" oninput="renderTables()" style="margin-top:8px;padding:8px;border:1px solid var(--border-color);border-radius:8px;width:100%;">
+        </div>
+    </div>
+</div>
+
+<div class="desktop-container">
+    <div class="desktop-wrapper">
+        <aside class="desktop-sidebar">
+            <div class="sidebar-header"><img src="https://yastatic.net/s3/fleet/brand/FaviconYandexTaxi.png" class="logo-img"><div class="app-name">YANDEX GO</div></div>
+            <div class="nav-section">
+                <div class="nav-title">Основное</div>
+                <div class="nav-item" id="navSlotsNrp"><span class="nav-label">Слоты</span></div>
+                <div class="nav-item" id="navEngineersNrp"><span class="nav-label">Мувыры/Инженеры</span></div>
+                <div class="nav-item" id="navSalaryNrp"><span class="nav-label">Зарплата</span></div>
+                <div class="nav-item active"><span class="nav-label">NRP</span></div>
+            </div>
+        </aside>
+        <main class="desktop-main">
+            <div class="desktop-header"><h1 class="desktop-title">NRP</h1></div>
+            <div class="nrp-container">
+                <div class="nrp-card">
+                    <h3>Загрузка файла NRP</h3>
+                    <div class="nrp-actions">
+                        <input type="file" id="nrpFileDesktop" accept=".csv,.txt">
+                        <button class="nrp-btn" onclick="uploadNrpDesktop()">Загрузить файл</button>
+                        <button class="nrp-btn" onclick="downloadNrp()">Скачать CSV</button>
+                    </div>
+                </div>
+                <div class="nrp-card">
+                    <h3>Ручное добавление</h3>
+                    <div class="nrp-grid">
+                        <input id="placeNameDesktop" placeholder="PlaceName">
+                        <input id="displayNumberDesktop" placeholder="Номер аппарата">
+                        <input id="statusDesktop" placeholder="Status">
+                        <input id="reasonDesktop" placeholder="Причина">
+                    </div>
+                    <div class="nrp-actions"><button class="nrp-btn" onclick="addManualDesktop()">Добавить запись</button></div>
+                </div>
+                <div class="nrp-card">
+                    <label>Поиск по номеру аппарата:</label>
+                    <input id="searchDisplayDesktop" placeholder="Введите номер аппарата" oninput="renderTables()" style="margin-top:8px;padding:8px;border:1px solid var(--border-color);border-radius:8px;width:320px;">
+                </div>
+                <div class="nrp-card"><h3>Список NRP</h3><table class="nrp-table" id="nrpTableDesktop"></table></div>
+            </div>
+        </main>
+    </div>
+</div>
+
+<script>
+function go(path){ window.location.href = path; }
+document.getElementById('navSlotsNrp')?.addEventListener('click',()=>go('/'));
+document.getElementById('navEngineersNrp')?.addEventListener('click',()=>go('/engineers'));
+document.getElementById('navSalaryNrp')?.addEventListener('click',()=>go('/salary'));
+document.getElementById('mobileSlotsNrp')?.addEventListener('click',()=>go('/'));
+document.getElementById('mobileEngineersNrp')?.addEventListener('click',()=>go('/engineers'));
+document.getElementById('mobileSalaryNrp')?.addEventListener('click',()=>go('/salary'));
+
+document.getElementById('mobileMenuBtnNrp')?.addEventListener('click',()=>{document.getElementById('mobileSidebarNrp').classList.add('open');document.getElementById('mobileSidebarOverlayNrp').classList.add('open');});
+document.getElementById('closeSidebarNrp')?.addEventListener('click',()=>{document.getElementById('mobileSidebarNrp').classList.remove('open');document.getElementById('mobileSidebarOverlayNrp').classList.remove('open');});
+
+async function renderTables() {
+  const t1 = document.getElementById('nrpTable');
+  const t2 = document.getElementById('nrpTableDesktop');
+  try {
+    const response = await fetch('/api/nrp');
+    if (!response.ok) throw new Error(`Не удалось загрузить NRP (${response.status})`);
+    const data = await response.json();
+  const query = (document.getElementById('searchDisplayDesktop')?.value || document.getElementById('searchDisplayMobile')?.value || '').trim();
+  const filtered = query ? data.filter(r => (r.displayNumber || '').includes(query)) : data;
+  const rows = filtered.map(r=>`<tr class="${(r.isNew || r.isImportant)?'needs-action':''}"><td>${r.displayNumber||''}</td><td>${r.placeName||''}</td><td>${r.reason||''}</td><td>${r.tracker||''}</td><td><button class="nrp-btn edit-row-btn" data-display="${encodeURIComponent(r.displayNumber || '')}">Редактировать</button> <button class="nrp-btn important-row-btn" data-display="${encodeURIComponent(r.displayNumber || '')}">Важная</button></td></tr>`).join('');
+  const html = `<thead><tr><th>Номер аппарата</th><th>PlaceName</th><th>Причина</th><th>Трекер</th><th>Действия</th></tr></thead><tbody>${rows}</tbody>`;
+  if (t1) t1.innerHTML = html;
+  if (t2) t2.innerHTML = html;
+  document.querySelectorAll('.edit-row-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      editRow(decodeURIComponent(btn.getAttribute('data-display') || ''));
+    });
+  });
+  document.querySelectorAll('.important-row-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      markImportant(decodeURIComponent(btn.getAttribute('data-display') || ''));
+    });
+  });
+  } catch (e) {
+    console.error(e);
+    const fallback = '<tbody><tr><td colspan="5">Ошибка загрузки таблицы NRP</td></tr></tbody>';
+    if (t1) t1.innerHTML = fallback;
+    if (t2) t2.innerHTML = fallback;
+  }
+}
+async function uploadNrpWithInput(inputId){
+  const input = document.getElementById(inputId);
+  const file = input?.files?.[0];
+  if(!file) { alert('Выберите файл для загрузки'); return; }
+  const form = new FormData(); form.append('file', file);
+  const response = await fetch('/api/nrp/upload',{method:'POST',body:form});
+  if (!response.ok) {
+    const err = await response.text();
+    throw new Error(`Ошибка загрузки файла: ${err}`);
+  }
+  const json = await response.json();
+  const info = json.baselineCreated
+    ? `Базовый файл сохранен: ${json.total || 0} записей`
+    : `В файле: ${json.uploaded||0}, добавлено новых: ${json.added||0}, всего: ${json.total||0}`;
+  const infoEl = document.getElementById('uploadInfo'); if (infoEl) infoEl.textContent = info;
+  if (input) input.value = '';
+  await renderTables();
+}
+function uploadNrp(){ return uploadNrpWithInput('nrpFile').catch(e => { console.error(e); alert(e.message); }); }
+function uploadNrpDesktop(){ return uploadNrpWithInput('nrpFileDesktop').catch(e => { console.error(e); alert(e.message); }); }
+async function addManual(){
+  await fetch('/api/nrp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+    placeName: document.getElementById('placeName').value,
+    displayNumber: document.getElementById('displayNumber').value,
+    status: document.getElementById('status').value,
+    reason: document.getElementById('reason').value
+  })});
+  await renderTables();
+}
+async function addManualDesktop(){
+  await fetch('/api/nrp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+    placeName: document.getElementById('placeNameDesktop').value,
+    displayNumber: document.getElementById('displayNumberDesktop').value,
+    status: document.getElementById('statusDesktop').value,
+    reason: document.getElementById('reasonDesktop').value
+  })});
+  await renderTables();
+}
+function downloadNrp(){ window.location.href='/api/nrp/download'; }
+async function editRow(displayNumber){
+  const data = await (await fetch('/api/nrp')).json();
+  const row = data.find(r => (r.displayNumber||'') === displayNumber);
+  if (!row) return;
+  const placeName = prompt('PlaceName', row.placeName || '');
+  if (placeName === null) return;
+  const reason = prompt('Причина', row.reason || '');
+  if (reason === null) return;
+  const tracker = prompt('Трекер', row.tracker || '');
+  if (tracker === null) return;
+  await fetch(`/api/nrp/${encodeURIComponent(displayNumber)}`, {
+    method:'PUT',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ placeName, reason, tracker })
+  });
+  await renderTables();
+}
+async function markImportant(displayNumber){
+  await fetch(`/api/nrp/${encodeURIComponent(displayNumber)}`, {
+    method:'PUT',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ isImportant: true })
+  });
+  await renderTables();
+}
+renderTables();
+</script>
+</body>
+</html>

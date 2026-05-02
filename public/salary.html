@@ -453,6 +453,12 @@
                 </svg>
                 <span class="nav-label">Telegram</span>
             </div>
+            <div class="mobile-nav-item" id="mobileNrpSalary">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                    <path d="M9 12h6M9 16h6M9 8h6M5 4h14v16H5z"/>
+                </svg>
+                <span class="nav-label">NRP</span>
+            </div>
         </div>
         <div class="mobile-sidebar-footer">
             <div class="user-avatar">
@@ -547,6 +553,12 @@
                     </svg>
                     <span class="nav-label">Telegram</span>
                 </div>
+                <div class="nav-item" id="desktopNrpSalary">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2">
+                        <path d="M9 12h6M9 16h6M9 8h6M5 4h14v16H5z"/>
+                    </svg>
+                    <span class="nav-label">NRP</span>
+                </div>
             </div>
 
             <div class="sidebar-footer" id="sidebarTelegramSalary">
@@ -621,6 +633,10 @@
             localStorage.setItem('selectedRole', role);
         }
         window.location.href = '/';
+    }
+
+    function goToNrp() {
+        window.location.href = '/nrp';
     }
 
     function handleFile(file, calculateBtn, uploadArea) {
@@ -973,6 +989,7 @@
     const desktopSlotCourier = document.getElementById('desktopSlotCourierSalary');
     const desktopSlotEngineer = document.getElementById('desktopSlotEngineerSalary');
     const desktopTelegram = document.getElementById('desktopTelegramSalary');
+    const desktopNrp = document.getElementById('desktopNrpSalary');
     const sidebarTelegram = document.getElementById('sidebarTelegramSalary');
     
     if (desktopSlotsMenu) {
@@ -991,6 +1008,7 @@
     }
     
     if (desktopTelegram) desktopTelegram.addEventListener('click', openTelegram);
+    if (desktopNrp) desktopNrp.addEventListener('click', goToNrp);
     if (sidebarTelegram) sidebarTelegram.addEventListener('click', openTelegram);
     
     // Mobile navigation
@@ -998,6 +1016,7 @@
     const mobileSlotCourier = document.getElementById('mobileSlotCourierSalary');
     const mobileSlotEngineer = document.getElementById('mobileSlotEngineerSalary');
     const mobileTelegram = document.getElementById('mobileTelegramSalary');
+    const mobileNrp = document.getElementById('mobileNrpSalary');
     const mobileMenuBtn = document.getElementById('mobileMenuBtnSalary');
     const mobileSidebar = document.getElementById('mobileSidebarSalary');
     const mobileOverlay = document.getElementById('mobileSidebarOverlaySalary');
@@ -1019,6 +1038,7 @@
     }
     
     if (mobileTelegram) mobileTelegram.addEventListener('click', openTelegram);
+    if (mobileNrp) mobileNrp.addEventListener('click', goToNrp);
     
     if (mobileMenuBtn) {
         mobileMenuBtn.addEventListener('click', () => {
