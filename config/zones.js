@@ -38,10 +38,18 @@ function isAllowedZone(zone) {
 function getShortZoneName(fullZone) {
     if (!fullZone) return '';
 
-    let short = fullZone
+    const normalized = normalizeZone(fullZone);
+
+    if (/^МУВ_МСК\s+Корецкий\s+/i.test(normalized)) {
+        return `Мувер — ${normalized.replace(/^МУВ_МСК\s+Корецкий\s+/i, '').trim()}`;
+    }
+
+    if (/^ИНЖ_МСК\s+Корецкий\s+/i.test(normalized)) {
+        return `Инженер — ${normalized.replace(/^ИНЖ_МСК\s+Корецкий\s+/i, '').trim()}`;
+    }
+
+    let short = normalized
         .replace(/МСК\s+Белов\s*/i, '')
-        .replace(/МУВ_МСК\s+Корецкий\s*/i, '')
-        .replace(/ИНЖ_МСК\s+Корецкий\s*/i, '')
         .replace(/МСК\s*/i, '')
         .trim();
 
