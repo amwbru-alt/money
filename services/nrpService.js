@@ -2,10 +2,17 @@ const fs = require('fs');
 const path = require('path');
 
 const NRP_FILE = path.join(__dirname, '../data/nrp.json');
+const NRP_BASE_FILE = path.join(__dirname, '../data/nrp_base.json');
 
 function ensureNrpFile() {
     if (!fs.existsSync(NRP_FILE)) {
         fs.writeFileSync(NRP_FILE, JSON.stringify([], null, 2), 'utf8');
+    }
+}
+
+function ensureBaseFile() {
+    if (!fs.existsSync(NRP_BASE_FILE)) {
+        fs.writeFileSync(NRP_BASE_FILE, JSON.stringify([], null, 2), 'utf8');
     }
 }
 
@@ -17,6 +24,16 @@ function readNrpRecords() {
 
 function saveNrpRecords(records) {
     fs.writeFileSync(NRP_FILE, JSON.stringify(records, null, 2), 'utf8');
+}
+
+function readBaseRecords() {
+    ensureBaseFile();
+    const raw = fs.readFileSync(NRP_BASE_FILE, 'utf8');
+    return JSON.parse(raw);
+}
+
+function saveBaseRecords(records) {
+    fs.writeFileSync(NRP_BASE_FILE, JSON.stringify(records, null, 2), 'utf8');
 }
 
 function normalizeRecord(record) {
@@ -129,6 +146,8 @@ function mergeByDisplayNumber(existingRecords, incomingRecords) {
 module.exports = {
     readNrpRecords,
     saveNrpRecords,
+    readBaseRecords,
+    saveBaseRecords,
     parseNrpBuffer,
     normalizeRecord,
     toCsv,

@@ -111,7 +111,9 @@ async function uploadNrpWithInput(inputId){
   const file = document.getElementById(inputId).files[0]; if(!file) return;
   const form = new FormData(); form.append('file', file);
   const json = await (await fetch('/api/nrp/upload',{method:'POST',body:form})).json();
-  const info = `В файле: ${json.uploaded||0}, добавлено новых: ${json.added||0}, всего: ${json.total||0}`;
+  const info = json.baselineCreated
+    ? `Базовый файл сохранен: ${json.total || 0} записей`
+    : `В файле: ${json.uploaded||0}, добавлено новых: ${json.added||0}, всего: ${json.total||0}`;
   const infoEl = document.getElementById('uploadInfo'); if (infoEl) infoEl.textContent = info;
   await renderTables();
 }
