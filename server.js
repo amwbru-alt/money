@@ -3,6 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const https = require('https');
 const routes = require('./routes');
+const BASIC_AUTH_USERS = require('./config/authUsers');
 
 const app = express();
 const PORT = parseInt(process.env.PORT || '443', 10);
@@ -11,9 +12,6 @@ const HOST = process.env.HOST || '0.0.0.0';
 const AUTH_COOKIE = 'app_auth';
 
 
-const BASIC_AUTH_USERS = [
-    { login: 'LifeGold', password: '0666101600zxC' }
-];
 
 
 function parseCookies(req) {
