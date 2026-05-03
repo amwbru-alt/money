@@ -120,7 +120,7 @@
                 <div class="ap-stats" id="apStats"><span>Всего <b>0</b></span><span>С трекером <b>0</b></span><span>Без трекера <b>0</b></span></div>
                 <div class="nrp-card" style="display:flex;justify-content:space-between;align-items:center;">
                     <h3 style="margin:0;">Файлы NRP</h3>
-                    <button class="nrp-btn" id="downloadBtnDesktop">Скачать CSV</button>
+                    <div style="display:flex; gap:8px;"><button class="nrp-btn" id="syncMasterBtnDesktop">Синхронизировать JSON</button><button class="nrp-btn" id="downloadBtnDesktop">Скачать CSV</button></div>
                 </div>
                 <div class="nrp-card">
                     <h3>Ручное добавление</h3>
@@ -304,6 +304,13 @@ async function uploadNrpWithInput(inputId){
 }
 function uploadNrp(){ return uploadNrpWithInput('nrpFile').catch(e => { console.error(e); alert(e.message); }); }
 function uploadNrpDesktop(){ return uploadNrpWithInput('nrpFileDesktop').catch(e => { console.error(e); alert(e.message); }); }
+async function syncFromMaster(){
+  const response = await fetch('/api/nrp/sync-master', { method: 'POST' });
+  const json = await response.json();
+  if(!response.ok) throw new Error(json.error || 'Ошибка синхронизации');
+  alert(`Синхронизация завершена. Обновлено: ${json.updated}, пропущено: ${json.skipped}`);
+  await renderTables();
+}
 async function addManual(){
   await fetch('/api/nrp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
     placeName: document.getElementById('placeName').value,
@@ -394,6 +401,7 @@ document.getElementById('addBtnMobile')?.addEventListener('click', addManual);
 document.getElementById('uploadBtnDesktop')?.addEventListener('click', ()=>document.getElementById('nrpFileDesktop')?.click());
 document.getElementById('uploadCreateBtn')?.addEventListener('click', uploadNrpDesktop);
 document.getElementById('downloadBtnDesktop')?.addEventListener('click', downloadNrp);
+document.getElementById('syncMasterBtnDesktop')?.addEventListener('click', ()=>syncFromMaster().catch(e=>alert(e.message)));
 document.getElementById('addBtnDesktop')?.addEventListener('click', addManualDesktop);
 document.getElementById('saveEditBtn')?.addEventListener('click', saveEditForm);
 document.getElementById('cancelEditBtn')?.addEventListener('click', cancelEditForm);

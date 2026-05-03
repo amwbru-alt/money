@@ -3,6 +3,7 @@ const path = require('path');
 
 const NRP_FILE = path.join(__dirname, '../data/nrp.json');
 const NRP_BASE_FILE = path.join(__dirname, '../data/nrp_base.json');
+const MASTER_FILE = process.env.MASTER_APPARATUS_JSON || path.join(__dirname, '../data/apparatus_master.json');
 
 function ensureNrpFile() {
     if (!fs.existsSync(NRP_FILE)) {
@@ -267,6 +268,63 @@ function sortNrpRecords(records) {
 
         return (a.displayNumber || '').localeCompare((b.displayNumber || ''), 'ru');
     });
+}
+
+
+
+function readMasterRecords() {
+    if (!fs.existsSync(MASTER_FILE)) return [];
+    const raw = fs.readFileSync(MASTER_FILE, 'utf8');
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+}
+
+function isFilled(value) {
+    return value !== undefined && value !== null && String(value).trim() !== '';
+}
+
+function syncNrpFromMasterJson() {
+    const records = readNrpRecords();
+    const master = readMasterRecords();
+
+    const masterByDisplay = new Map();
+    master.forEach((item) => {
+        const key = String(item.displayNumber || item.DisplayNumber || item.number || '').trim();
+        if (key) masterByDisplay.set(key, item);
+    });
+
+    const syncFields = ['latitude', 'longitude', 'lat', 'lng', 'address', 'placeName'];
+    let updated = 0;
+    let skipped = 0;
+
+    const next = records.map((record) => {
+        const key = String(record.displayNumber || '').trim();
+        const source = masterByDisplay.get(key);
+        if (!source) return record;
+
+        const hasCoords = isFilled(record.latitude || record.lat) && isFilled(record.longitude || record.lng);
+        if (hasCoords) {
+            skipped += 1;
+            return record;
+        }
+
+        const patched = { ...record };
+        let changed = false;
+
+        for (const field of syncFields) {
+            if (!isFilled(patched[field]) && isFilled(source[field])) {
+                patched[field] = source[field];
+                changed = true;
+            }
+        }
+
+        if (changed) updated += 1;
+        else skipped += 1;
+        return patched;
+    });
+
+    saveNrpRecords(next);
+    return { updated, skipped, total: next.length, source: MASTER_FILE };
 }
 
 module.exports = {
