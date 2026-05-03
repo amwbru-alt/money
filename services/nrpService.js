@@ -293,30 +293,44 @@ function syncNrpFromMasterJson() {
         if (key) masterByDisplay.set(key, item);
     });
 
-    const syncFields = ['latitude', 'longitude', 'lat', 'lng', 'address', 'placeName'];
+    const fieldMap = {
+        placeName: ['placeName', 'PlaceName', 'name', 'locationName'],
+        address: ['address', 'Address', 'locationAddress'],
+        vendingType: ['vendingType', 'VendingType', 'type'],
+        cellsTotal: ['cellsTotal', 'CellsTotal', 'cellCount'],
+        lastDisconnection: ['lastDisconnection', 'LastDisconnection'],
+        daysOffline: ['daysOffline', 'DaysOffline'],
+        franchiseeName: ['franchiseeName', 'FranchiseeName', 'franchisee'],
+        b2b: ['b2b', 'B2B'],
+        latitude: ['latitude', 'lat', 'Latitude'],
+        longitude: ['longitude', 'lng', 'Longitude']
+    };
+
     let updated = 0;
     let skipped = 0;
+
+    const pickSourceValue = (source, aliases) => {
+        for (const key of aliases) {
+            if (isFilled(source[key])) return source[key];
+        }
+        return '';
+    };
 
     const next = records.map((record) => {
         const key = String(record.displayNumber || '').trim();
         const source = masterByDisplay.get(key);
         if (!source) return record;
 
-        const hasCoords = isFilled(record.latitude || record.lat) && isFilled(record.longitude || record.lng);
-        if (hasCoords) {
-            skipped += 1;
-            return record;
-        }
-
         const patched = { ...record };
         let changed = false;
 
-        for (const field of syncFields) {
-            if (!isFilled(patched[field]) && isFilled(source[field])) {
-                patched[field] = source[field];
-                changed = true;
-            }
-        }
+        Object.entries(fieldMap).forEach(([targetField, aliases]) => {
+            if (isFilled(patched[targetField])) return; // уже заполнено — пропускаем
+            const sourceVal = pickSourceValue(source, aliases);
+            if (!isFilled(sourceVal)) return;
+            patched[targetField] = sourceVal;
+            changed = true;
+        });
 
         if (changed) updated += 1;
         else skipped += 1;
