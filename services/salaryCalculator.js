@@ -100,6 +100,20 @@ function getTaskType(cellValue, fileType) {
     return null;
 }
 
+
+function normalizeVendorName(vendorRaw) {
+    if (!vendorRaw) return '';
+    const value = String(vendorRaw).trim();
+    if (!value) return '';
+
+    const low = value.toLowerCase();
+    if (low.includes('сиви') || low.includes('civi') || low.includes('civy')) return 'СИВИ';
+    if (low === 'ип' || low.includes(' ип ') || low.startsWith('ип ') || low.endsWith(' ип') || low.includes('индивидуал')) return 'ИП';
+    if (low === 'тд' || low.includes(' тд ') || low.startsWith('тд ') || low.endsWith(' тд') || low.includes('торгов')) return 'ТД';
+
+    return value;
+}
+
 function parseDateTime(dateTimeStr) {
     if (!dateTimeStr) return null;
     const str = String(dateTimeStr);
@@ -224,7 +238,7 @@ async function calculateSalary(filePath, fs, groupIntervalMinutes = 30, fileType
         
         const fio = row[idxFio];                    // ФИО исполнителя
         const taskRaw = row[idxTask];               // Тип задачи
-        const vendorRaw = row[idxVendor];           // Вендер
+        const vendorRaw = normalizeVendorName(row[idxVendor]); // Вендер
         const finalStatus = row[idxStatus];         // Итоговый статус
         const finalDateStr = row[idxDateStatus];    // Дата итогового статуса
         const assignedDateStr = row[idxDateAssign]; // Дата назначения
