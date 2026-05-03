@@ -88,7 +88,7 @@
         <div class="nrp-card">
             <h3>Добавить вручную</h3>
             <div class="nrp-grid">
-                <input id="placeName" placeholder="Название"><input id="displayNumber" placeholder="DisplayNumber"><input id="address" placeholder="Адрес"><input id="reason" placeholder="Причина">
+                <input id="placeName" placeholder="Название"><input id="displayNumber" placeholder="DisplayNumber"><input id="address" placeholder="Адрес"><select id="reason" style="padding:8px;border:1px solid var(--border-color);border-radius:8px;"><option value="">Причина</option><option>Администрация выключает</option><option>Заведение Закрыто</option><option>Каток закрылся</option><option>Коммерческая причина</option><option>Закрытая территория</option><option>Потерян</option><option>Сервис</option><option>Другое</option></select><input id="reasonOther" placeholder="Уточните причину" style="display:none;padding:8px;border:1px solid var(--border-color);border-radius:8px;">
             </div>
             <div class="nrp-actions"><button class="nrp-btn" id="addBtnMobile">Добавить</button></div>
         </div>
@@ -128,7 +128,7 @@
                         <input id="placeNameDesktop" placeholder="Название">
                         <input id="displayNumberDesktop" placeholder="Номер аппарата">
                         <input id="addressDesktop" placeholder="Адрес">
-                        <input id="reasonDesktop" placeholder="Причина">
+                        <select id="reasonDesktop" style="padding:8px;border:1px solid var(--border-color);border-radius:8px;"><option value="">Причина</option><option>Администрация выключает</option><option>Заведение Закрыто</option><option>Каток закрылся</option><option>Коммерческая причина</option><option>Закрытая территория</option><option>Потерян</option><option>Сервис</option><option>Другое</option></select><input id="reasonOtherDesktop" placeholder="Уточните причину" style="display:none;padding:8px;border:1px solid var(--border-color);border-radius:8px;">
                     </div>
                     <div class="nrp-actions"><button class="nrp-btn" id="addBtnDesktop">Добавить запись</button></div>
                 </div>
@@ -176,7 +176,7 @@
         <input id="editDisplayNumber" placeholder="Номер аппарата" disabled style="padding:12px;border:1px solid #ddd;border-radius:12px;background:#eee;">
         <input id="editPlaceName" placeholder="Название" style="padding:12px;border:1px solid #ddd;border-radius:12px;background:#fff;">
         <input id="editAddress" placeholder="Адрес" style="padding:12px;border:1px solid #ddd;border-radius:12px;background:#fff;">
-        <input id="editReason" placeholder="Причина" style="padding:12px;border:1px solid #ddd;border-radius:12px;background:#fff;">
+        <select id="editReason" style="padding:12px;border:1px solid #ddd;border-radius:12px;background:#fff; font-weight:600;"><option value="">Причина</option><option>Администрация выключает</option><option>Заведение Закрыто</option><option>Каток закрылся</option><option>Коммерческая причина</option><option>Закрытая территория</option><option>Потерян</option><option>Сервис</option><option>Другое</option></select><input id="editReasonOther" placeholder="Уточните причину" style="display:none;padding:12px;border:1px solid #ddd;border-radius:12px;background:#fff;">
         <input id="editTracker" placeholder="Трекер" style="padding:12px;border:1px solid #ddd;border-radius:12px;background:#fff;">
     </div>
     <div class="nrp-actions" style="position:absolute;left:12px;right:12px;bottom:16px;display:grid;grid-template-columns:1fr 1fr;gap:8px;">
@@ -314,6 +314,22 @@ async function syncFromMaster(){
   alert(`Синхронизация завершена. Обновлено: ${json.updated}, пропущено: ${json.skipped}`);
   await renderTables();
 }
+
+function bindReasonSelect(selectId, otherId){
+  const select = document.getElementById(selectId);
+  const other = document.getElementById(otherId);
+  if(!select || !other) return;
+  const toggle = () => { other.style.display = select.value === 'Другое' ? 'block' : 'none'; if (select.value !== 'Другое') other.value = ''; };
+  select.addEventListener('change', toggle);
+  toggle();
+}
+function getReasonValue(selectId, otherId){
+  const select = document.getElementById(selectId);
+  const other = document.getElementById(otherId);
+  if(!select) return '';
+  return select.value === 'Другое' ? (other?.value || '').trim() : (select.value || '').trim();
+}
+
 async function addManual(){
   await fetch('/api/nrp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
     placeName: document.getElementById('placeName').value,
@@ -410,6 +426,9 @@ document.getElementById('saveEditBtn')?.addEventListener('click', saveEditForm);
 document.getElementById('cancelEditBtn')?.addEventListener('click', cancelEditForm);
 document.getElementById('cancelEditBtnTop')?.addEventListener('click', cancelEditForm);
 document.getElementById('editOverlay')?.addEventListener('click', cancelEditForm);
+bindReasonSelect('reason','reasonOther');
+bindReasonSelect('reasonDesktop','reasonOtherDesktop');
+bindReasonSelect('editReason','editReasonOther');
 </script>
 <script src="/shared-menu.js"></script>
 </body>
