@@ -167,18 +167,21 @@
     <button class="nrp-btn" id="uploadCreateBtn" style="position:absolute; left:16px; right:16px; bottom:16px; border-radius:18px; padding:14px; font-size:40px; font-weight:700; background:#f8dd00;">Создать слоты</button>
 </div>
 
-<div class="nrp-card" id="editFormCard" style="display:none; position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 10001; width:min(760px, 94vw); box-shadow: var(--shadow-lg);">
-    <h3>Редактирование записи</h3>
-    <div class="nrp-grid">
-        <input id="editDisplayNumber" placeholder="Номер аппарата" disabled>
-        <input id="editPlaceName" placeholder="Название">
-        <input id="editAddress" placeholder="Адрес">
-        <input id="editReason" placeholder="Причина">
+<div class="nrp-card" id="editFormCard" style="display:none; position: fixed; right: 0; top: 0; bottom: 0; z-index: 10001; width:min(375px, 96vw); border-radius:18px 0 0 18px; background:#f6f6f6; padding:16px 12px; box-shadow: var(--shadow-lg);">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h3 style="margin:0;font-size:42px;line-height:1;">Редактирование</h3>
+        <button type="button" class="nrp-btn" id="cancelEditBtnTop" style="background:transparent; font-size:20px; padding:2px 10px;">✕</button>
     </div>
-    <div class="nrp-actions">
-        <input id="editTracker" placeholder="Трекер" style="padding:8px;border:1px solid var(--border-color);border-radius:8px;">
-        <button type="button" class="nrp-btn" id="saveEditBtn">Сохранить</button>
-        <button type="button" class="nrp-btn" id="cancelEditBtn">Отмена</button>
+    <div class="nrp-grid" style="grid-template-columns:1fr; gap:10px; margin-top:10px;">
+        <input id="editDisplayNumber" placeholder="Номер аппарата" disabled style="padding:12px;border:1px solid #ddd;border-radius:12px;background:#eee;">
+        <input id="editPlaceName" placeholder="Название" style="padding:12px;border:1px solid #ddd;border-radius:12px;background:#fff;">
+        <input id="editAddress" placeholder="Адрес" style="padding:12px;border:1px solid #ddd;border-radius:12px;background:#fff;">
+        <input id="editReason" placeholder="Причина" style="padding:12px;border:1px solid #ddd;border-radius:12px;background:#fff;">
+        <input id="editTracker" placeholder="Трекер" style="padding:12px;border:1px solid #ddd;border-radius:12px;background:#fff;">
+    </div>
+    <div class="nrp-actions" style="position:absolute;left:12px;right:12px;bottom:16px;display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <button type="button" class="nrp-btn" id="cancelEditBtn" style="background:#ddd;border-radius:16px;padding:12px;">Отмена</button>
+        <button type="button" class="nrp-btn" id="saveEditBtn" style="background:#f8dd00;border-radius:16px;padding:12px;">Сохранить</button>
     </div>
 </div>
 <div id="editOverlay" style="display:none; position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 10000;"></div>
@@ -405,6 +408,7 @@ document.getElementById('syncMasterBtnDesktop')?.addEventListener('click', ()=>s
 document.getElementById('addBtnDesktop')?.addEventListener('click', addManualDesktop);
 document.getElementById('saveEditBtn')?.addEventListener('click', saveEditForm);
 document.getElementById('cancelEditBtn')?.addEventListener('click', cancelEditForm);
+document.getElementById('cancelEditBtnTop')?.addEventListener('click', cancelEditForm);
 document.getElementById('editOverlay')?.addEventListener('click', cancelEditForm);
 </script>
 <script src="/shared-menu.js"></script>
