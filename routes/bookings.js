@@ -7,32 +7,44 @@ const { getAllowedZonesByRole, getShortZoneName, normalizeZone } = require('../c
 
 function resolveBookingsCsvPath(app) {
     const fallback = app.locals.csvPath || path.join(__dirname, '../data/bookings.csv');
-    const downloadsDir = app.locals.workshiftsDir || 'C:\Users\Администратор\Downloads';
     const prefix = 'workshifts_';
 
-    try {
-        if (!fs.existsSync(downloadsDir)) return fallback;
-        const candidates = fs.readdirSync(downloadsDir)
-            .filter((name) => name.toLowerCase().startsWith(prefix) && (name.toLowerCase().endsWith('.csv') || name.toLowerCase().endsWith('.cvs')))
-            .map((name) => {
-                const fullPath = path.join(downloadsDir, name);
-                const stat = fs.statSync(fullPath);
-                return { fullPath, mtimeMs: stat.mtimeMs };
-            })
-            .sort((a, b) => b.mtimeMs - a.mtimeMs);
+    const candidateDirs = [
+        app.locals.workshiftsDir,
+        process.env.WORKSHIFTS_DIR,
+        process.env.USERPROFILE ? path.join(process.env.USERPROFILE, 'Downloads') : null,
+        'C:\\Users\\Администратор\\Downloads',
+        'C:\\Users\\Administrator\\Downloads'
+    ].filter(Boolean);
 
-        if (candidates.length > 0) {
-            return candidates[0].fullPath;
+    try {
+        for (const dir of candidateDirs) {
+            if (!fs.existsSync(dir)) continue;
+            const candidates = fs.readdirSync(dir)
+                .filter((name) => name.toLowerCase().startsWith(prefix) && (name.toLowerCase().endsWith('.csv') || name.toLowerCase().endsWith('.cvs')))
+                .map((name) => {
+                    const fullPath = path.join(dir, name);
+                    const stat = fs.statSync(fullPath);
+                    return { fullPath, mtimeMs: stat.mtimeMs };
+                })
+                .sort((a, b) => b.mtimeMs - a.mtimeMs);
+
+            if (candidates.length > 0) {
+                app.locals.lastResolvedCsvPath = candidates[0].fullPath;
+                return candidates[0].fullPath;
+            }
         }
     } catch (e) {
         console.error('Ошибка поиска workshifts файла:', e.message);
     }
 
+    if (app.locals.lastResolvedCsvPath && fs.existsSync(app.locals.lastResolvedCsvPath)) {
+        return app.locals.lastResolvedCsvPath;
+    }
+
     return fallback;
 }
 
-
-// Получить бронирования на конкретную дату
 router.get('/:date', async (req, res) => {
     try {
         const csvPath = resolveBookingsCsvPath(req.app);
@@ -54,12 +66,11 @@ router.get('/:date', async (req, res) => {
     }
 });
 
-// Получить свободные зоны на дату
 router.get('/free-zones/:date', async (req, res) => {
     try {
         const csvPath = resolveBookingsCsvPath(req.app);
         const bookings = await readBookings(csvPath);
-        
+
         const roleType = req.query.roleType === 'engineer' ? 'engineer' : 'courier';
         const allowedZones = getAllowedZonesByRole(roleType);
 
@@ -74,14 +85,13 @@ router.get('/free-zones/:date', async (req, res) => {
                 freeZones.push(getShortZoneName(allowedZones[i]));
             }
         }
-        
+
         res.json(freeZones);
     } catch (error) {
         res.status(500).json({ error: error.message });
     }
 });
 
-// Получить все зоны
 router.get('/zones/all', (req, res) => {
     const roleType = req.query.roleType === 'engineer' ? 'engineer' : 'courier';
     const shortZones = getAllowedZonesByRole(roleType).map(zone => getShortZoneName(zone));
