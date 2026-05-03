@@ -3,7 +3,7 @@ const path = require('path');
 
 const NRP_FILE = path.join(__dirname, '../data/nrp.json');
 const NRP_BASE_FILE = path.join(__dirname, '../data/nrp_base.json');
-const MASTER_FILE = process.env.MASTER_APPARATUS_JSON || path.join(__dirname, '../data/apparatus_master.json');
+const MASTER_FILE = process.env.MASTER_APPARATUS_FILE || process.env.MASTER_APPARATUS_JSON || path.join(__dirname, '../data/apparatus_master.cvs');
 
 function ensureNrpFile() {
     if (!fs.existsSync(NRP_FILE)) {
@@ -274,9 +274,31 @@ function sortNrpRecords(records) {
 
 function readMasterRecords() {
     if (!fs.existsSync(MASTER_FILE)) return [];
-    const raw = fs.readFileSync(MASTER_FILE, 'utf8');
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    const ext = path.extname(MASTER_FILE).toLowerCase();
+    const raw = fs.readFileSync(MASTER_FILE, 'utf8').replace(/^﻿/, '');
+
+    if (ext === '.json') {
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+    }
+
+    if (ext === '.csv' || ext === '.cvs' || ext === '.txt') {
+        const lines = raw.split(/\r?\n/).filter(Boolean);
+        if (lines.length < 2) return [];
+        const delimiter = detectDelimiter(lines[0]);
+        const rows = lines.map((line) => splitDelimitedLine(line, delimiter));
+        const headers = rows[0];
+        const idxDisplay = findHeaderIndex(headers, ['displaynumber', 'display number', 'номер аппарата', 'номер']);
+
+        return rows.slice(1).map((cols) => {
+            const obj = {};
+            headers.forEach((h, i) => { obj[h] = cols[i] || ''; });
+            if (idxDisplay >= 0) obj.displayNumber = cols[idxDisplay] || '';
+            return obj;
+        }).filter((r) => (r.displayNumber || r.DisplayNumber || r.number || '').toString().trim());
+    }
+
+    return [];
 }
 
 function isFilled(value) {
