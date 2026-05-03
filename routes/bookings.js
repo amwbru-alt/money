@@ -1,12 +1,41 @@
 const express = require('express');
+const fs = require('fs');
+const path = require('path');
 const router = express.Router();
 const { readBookings } = require('../services/csvParser');
 const { getAllowedZonesByRole, getShortZoneName, normalizeZone } = require('../config/zones');
 
+function resolveBookingsCsvPath(app) {
+    const fallback = app.locals.csvPath || path.join(__dirname, '../data/bookings.csv');
+    const downloadsDir = app.locals.workshiftsDir || 'C:\Users\Администратор\Downloads';
+    const prefix = 'workshifts_';
+
+    try {
+        if (!fs.existsSync(downloadsDir)) return fallback;
+        const candidates = fs.readdirSync(downloadsDir)
+            .filter((name) => name.toLowerCase().startsWith(prefix) && (name.toLowerCase().endsWith('.csv') || name.toLowerCase().endsWith('.cvs')))
+            .map((name) => {
+                const fullPath = path.join(downloadsDir, name);
+                const stat = fs.statSync(fullPath);
+                return { fullPath, mtimeMs: stat.mtimeMs };
+            })
+            .sort((a, b) => b.mtimeMs - a.mtimeMs);
+
+        if (candidates.length > 0) {
+            return candidates[0].fullPath;
+        }
+    } catch (e) {
+        console.error('Ошибка поиска workshifts файла:', e.message);
+    }
+
+    return fallback;
+}
+
+
 // Получить бронирования на конкретную дату
 router.get('/:date', async (req, res) => {
     try {
-        const csvPath = req.app.locals.csvPath || require('path').join(__dirname, '../data/bookings.csv');
+        const csvPath = resolveBookingsCsvPath(req.app);
         const bookings = await readBookings(csvPath);
         const roleType = req.query.roleType === 'engineer' ? 'engineer' : 'courier';
         const allowedZones = getAllowedZonesByRole(roleType).map(normalizeZone);
@@ -28,7 +57,7 @@ router.get('/:date', async (req, res) => {
 // Получить свободные зоны на дату
 router.get('/free-zones/:date', async (req, res) => {
     try {
-        const csvPath = req.app.locals.csvPath || require('path').join(__dirname, '../data/bookings.csv');
+        const csvPath = resolveBookingsCsvPath(req.app);
         const bookings = await readBookings(csvPath);
         
         const roleType = req.query.roleType === 'engineer' ? 'engineer' : 'courier';

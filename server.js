@@ -47,6 +47,7 @@ function requireAuthForActions(req, res, next) {
 
 // Настройка путей
 app.locals.csvPath = path.join(__dirname, 'data', 'bookings.csv');
+app.locals.workshiftsDir = process.env.WORKSHIFTS_DIR || 'C:\\Users\\Администратор\\Downloads';
 
 // Middleware
 app.use(express.json());
@@ -97,7 +98,8 @@ function startServer() {
     console.log(`📋 Слоты: http://${DOMAIN}:${PORT}`);
     console.log(`💰 Зарплата: http://${DOMAIN}:${PORT}/salary`);
     console.log(`📊 NRP: http://${DOMAIN}:${PORT}/nrp`);
-    console.log(`📁 CSV файл ожидается: ${app.locals.csvPath}\n`);
+    console.log(`📁 CSV файл ожидается: ${app.locals.csvPath}`);
+    console.log(`📁 Workshifts директория: ${app.locals.workshiftsDir}\n`);
     });
 }
 
