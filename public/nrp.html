@@ -73,6 +73,20 @@
         .mobile-detail-content p { margin:0 0 8px; font-size:12px; }
         .mobile-actions { display:flex; flex-wrap:wrap; gap:6px; }
         .mobile-actions .menu-btn { font-size:12px; padding:6px 8px; border-radius:8px; border:1px solid var(--border-color); background:#fff; cursor:pointer; }
+        .modal-sheet { background:#ececec !important; padding:12px !important; }
+        .modal-segment { display:flex; background:#d9d9d9; border-radius:14px; padding:3px; margin-bottom:16px; }
+        .modal-segment .nrp-btn { flex:1; border-radius:11px; font-size:30px; padding:8px 10px; }
+        .modal-field, .modal-select {
+            width:100%;
+            background:#d4d4d4;
+            border:0;
+            border-radius:14px;
+            padding:14px 16px;
+            font-size:30px;
+            color:#444;
+            margin-bottom:10px;
+        }
+        .modal-create-btn { width:100%; border-radius:14px; padding:12px; font-size:34px; font-weight:700; background:#f8dd00; border:0; }
     </style>
 </head>
 <body data-page="nrp">
@@ -190,14 +204,14 @@
 </div>
 
 <div id="uploadOverlay" style="display:none; position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 10000;"></div>
-<div class="nrp-card" id="uploadModalCard" style="display:none; position: fixed; right: 0; top: 0; bottom: 0; z-index:10001; width:min(375px, 96vw); border-radius:18px 0 0 18px; background:#f6f6f6; padding:16px 12px; box-shadow: var(--shadow-lg); overflow:auto;">
+<div class="nrp-card modal-sheet" id="uploadModalCard" style="display:none; position: fixed; right: 0; top: 0; bottom: 0; z-index:10001; width:min(375px, 96vw); border-radius:18px 0 0 18px; padding:16px 12px; box-shadow: var(--shadow-lg); overflow:auto;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-        <h3 style="margin:0;font-size:26px; font-weight:700; line-height:1;">Новый слот</h3>
+        <h3 style="margin:0;font-size:18px; font-weight:700; line-height:1;">Новый слот</h3>
         <button type="button" class="nrp-btn" id="closeUploadModalBtn" style="background:transparent; font-size:20px; padding:2px 10px;">✕</button>
     </div>
-    <div style="display:flex; background:#e8e8e8; border-radius:14px; padding:3px; margin-bottom:16px;">
-      <button class="nrp-btn" id="modalMassBtn" type="button" style="flex:1; background:#fff; border-radius:11px; font-size:16px; box-shadow:0 1px 2px rgba(0,0,0,.08);">Массовое</button>
-      <button class="nrp-btn" id="modalSingleBtn" type="button" style="flex:1; background:transparent; color:#8a8a8a; font-size:16px;">Одиночное</button>
+    <div class="modal-segment">
+      <button class="nrp-btn" id="modalMassBtn" type="button" style="background:transparent; color:#8a8a8a;">Массовое</button>
+      <button class="nrp-btn" id="modalSingleBtn" type="button" style="background:#fff; color:#222; border:2px solid #222;">Одиночное</button>
     </div>
     <div id="modalMassContent">
     <h3 style="margin-bottom:8px; font-size:20px; font-weight:500;">Список слотов</h3>
@@ -210,18 +224,17 @@
     <button class="nrp-btn" id="uploadCreateBtn" style="border-radius:14px; padding:10px; font-size:16px; font-weight:700; background:#f8dd00; width:100%;">Создать слоты</button>
     </div>
     <div id="modalSingleContent" style="display:none;">
-      <h3 style="margin-bottom:8px; font-size:20px; font-weight:500;">Одиночное добавление</h3>
       <div class="nrp-grid" style="grid-template-columns:1fr; gap:8px;">
-        <input id="modalPlaceNameDesktop" placeholder="Название">
-        <input id="modalDisplayNumberDesktop" placeholder="Номер аппарата">
-        <input id="modalAddressDesktop" placeholder="Адрес">
-        <input id="modalTrackerDesktop" placeholder="Ссылка на трекер (https://...)">
-        <select id="modalReasonDesktop" style="padding:8px;border:1px solid var(--border-color);border-radius:8px;">
+        <input id="modalPlaceNameDesktop" class="modal-field" placeholder="Название">
+        <input id="modalDisplayNumberDesktop" class="modal-field" placeholder="Номер аппарата">
+        <input id="modalAddressDesktop" class="modal-field" placeholder="Адрес">
+        <input id="modalTrackerDesktop" class="modal-field" placeholder="Ссылка на трекер">
+        <select id="modalReasonDesktop" class="modal-select">
             <option value="">Причина</option><option>Администрация выключает</option><option>Заведение Закрыто</option><option>Каток закрылся</option><option>Коммерческая причина</option><option>Закрытая территория</option><option>Потерян</option><option>Сервис</option><option>Создана задача</option><option>Направить сотрудника</option><option>Проблемы с сетью</option><option>Другое</option>
         </select>
-        <input id="modalReasonOtherDesktop" placeholder="Уточните причину" style="display:none;">
+        <input id="modalReasonOtherDesktop" class="modal-field" placeholder="Уточните причину" style="display:none;">
       </div>
-      <div class="nrp-actions" style="margin-top:10px;"><button class="nrp-btn" id="modalAddSingleBtn" type="button">Добавить запись</button></div>
+      <div class="nrp-actions" style="margin-top:10px;"><button class="nrp-btn modal-create-btn" id="modalAddSingleBtn" type="button">Создать</button></div>
     </div>
 </div>
 
@@ -283,7 +296,11 @@ function setUploadModalMode(mode){
     document.getElementById('modalMassContent').style.display = isMass ? 'block' : 'none';
     document.getElementById('modalSingleContent').style.display = isMass ? 'none' : 'block';
     document.getElementById('modalMassBtn').style.background = isMass ? '#fff' : 'transparent';
+    document.getElementById('modalMassBtn').style.border = isMass ? '2px solid #222' : '0';
+    document.getElementById('modalMassBtn').style.color = isMass ? '#222' : '#8a8a8a';
     document.getElementById('modalSingleBtn').style.background = isMass ? 'transparent' : '#fff';
+    document.getElementById('modalSingleBtn').style.border = isMass ? '0' : '2px solid #222';
+    document.getElementById('modalSingleBtn').style.color = isMass ? '#8a8a8a' : '#222';
 }
 document.getElementById('modalMassBtn')?.addEventListener('click',()=>setUploadModalMode('mass'));
 document.getElementById('modalSingleBtn')?.addEventListener('click',()=>setUploadModalMode('single'));
