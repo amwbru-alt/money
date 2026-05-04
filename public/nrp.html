@@ -79,20 +79,20 @@
         .status-dot-indicator.red { background:#ff5b3a; }
         .status-dot-indicator.yellow { background:#f8b400; }
         .status-dot-indicator.purple { background:#8f67ff; }
-        .modal-sheet { background:#ececec !important; padding:12px !important; }
+        .modal-sheet { background:#ececec !important; padding:12px !important; display:flex; flex-direction:column; }
         .modal-segment { display:flex; background:#d9d9d9; border-radius:14px; padding:3px; margin-bottom:16px; }
-        .modal-segment .nrp-btn { flex:1; border-radius:11px; font-size:30px; padding:8px 10px; }
+        .modal-segment .nrp-btn { flex:1; border-radius:11px; font-size:16px; padding:8px 10px; }
         .modal-field, .modal-select {
             width:100%;
             background:#d4d4d4;
             border:0;
             border-radius:14px;
-            padding:14px 16px;
-            font-size:30px;
+            padding:12px 14px;
+            font-size:16px;
             color:#444;
             margin-bottom:10px;
         }
-        .modal-create-btn { width:100%; border-radius:14px; padding:12px; font-size:34px; font-weight:700; background:#f8dd00; border:0; }
+        .modal-create-btn { width:100%; border-radius:14px; padding:12px; font-size:18px; font-weight:700; background:#f8dd00; border:0; margin-top:auto; }
     </style>
 </head>
 <body data-page="nrp">
@@ -227,7 +227,7 @@
         </select>
         <input id="modalReasonOtherDesktop" class="modal-field" placeholder="Уточните причину" style="display:none;">
       </div>
-      <div class="nrp-actions" style="margin-top:10px;"><button class="nrp-btn modal-create-btn" id="modalAddSingleBtn" type="button">Создать</button></div>
+      <div class="nrp-actions" style="margin-top:auto; padding-top:10px;"><button class="nrp-btn modal-create-btn" id="modalAddSingleBtn" type="button">Создать</button></div>
     </div>
 </div>
 
