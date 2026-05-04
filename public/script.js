@@ -63,6 +63,33 @@ function getStatusClass(status) {
     return '';
 }
 
+function normalizeStatus(status) {
+    return (status || '').trim().toLowerCase();
+}
+
+function splitBookingsByStatus(bookings) {
+    const archivedStatuses = new Set(['отменен', 'отменён', 'провален', 'завершён', 'завершен']);
+    const activeStatuses = new Set(['запланирован', 'в процессе', 'в работе']);
+
+    const active = [];
+    const archived = [];
+
+    bookings.forEach((booking) => {
+        const normalized = normalizeStatus(booking.status || 'Запланирован');
+        if (archivedStatuses.has(normalized)) {
+            archived.push(booking);
+            return;
+        }
+        if (activeStatuses.has(normalized) || !normalized) {
+            active.push(booking);
+            return;
+        }
+        active.push(booking);
+    });
+
+    return { active, archived };
+}
+
 function getOverlappingZones(bookings) {
     const zoneCounts = new Map();
 
@@ -85,15 +112,17 @@ async function loadBookedZones(date) {
         const response = await fetch(`${API_BASE}/api/bookings/${date}?roleType=${currentRole}`);
         const bookings = await response.json();
         const filteredBookings = bookings;
+        const { active: activeBookings, archived: archivedBookings } = splitBookingsByStatus(filteredBookings);
         
-        const overlappingZones = getOverlappingZones(filteredBookings);
+        const overlappingZones = getOverlappingZones(activeBookings);
+        const overlappingArchivedZones = getOverlappingZones(archivedBookings);
 
         // Desktop Booked List
         const containerDesktop = document.getElementById('bookedListDesktop');
-        if (filteredBookings.length === 0) {
+        if (activeBookings.length === 0) {
             containerDesktop.innerHTML = '<div class="empty-state">✨ На этот день нет бронирований</div>';
         } else {
-            containerDesktop.innerHTML = filteredBookings.map(booking => `
+            containerDesktop.innerHTML = activeBookings.map(booking => `
                 <div class="zone-badge ${isMskZone(booking.zone) ? 'msk' : ''} ${overlappingZones.has(booking.zoneFull || booking.zone) ? 'overlap' : ''}" 
                      onclick="${isMskZone(booking.zone) ? 'openTelegram()' : 'return false'}">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -111,13 +140,20 @@ async function loadBookedZones(date) {
                 </div>
             `).join('');
         }
+        if (archivedBookings.length > 0) {
+            containerDesktop.innerHTML += `<div style="margin:12px 0 6px;font-weight:700;color:#666;">Завершённые / отменённые</div>` + archivedBookings.map(booking => `
+                <div class="zone-badge ${isMskZone(booking.zone) ? 'msk' : ''} ${overlappingArchivedZones.has(booking.zoneFull || booking.zone) ? 'overlap' : ''}" style="opacity:.75;">
+                    ${escapeHtml(booking.fullname)} — ${escapeHtml(booking.zone)} (${escapeHtml(booking.status || '')})
+                </div>
+            `).join('');
+        }
         
         // Desktop Table
         const tableBody = document.getElementById('desktopTableBody');
-        if (filteredBookings.length === 0) {
+        if (activeBookings.length === 0) {
             tableBody.innerHTML = '<tr><td colspan="4" class="empty-state">✨ На этот день нет бронирований</td></tr>';
         } else {
-            tableBody.innerHTML = filteredBookings.map(booking => `
+            tableBody.innerHTML = activeBookings.map(booking => `
                 <tr class="${overlappingZones.has(booking.zoneFull || booking.zone) ? 'overlap-row' : ''}">
                     <td>
                         <div class="desktop-status ${currentRole === 'engineer' ? getStatusClass(booking.status) : ''}">
@@ -147,13 +183,22 @@ async function loadBookedZones(date) {
                 </tr>
             `).join('');
         }
+        if (archivedBookings.length > 0) {
+            tableBody.innerHTML += `<tr><td colspan="4" style="padding-top:16px;font-weight:700;color:#666;">Завершённые / отменённые</td></tr>` + archivedBookings.map(booking => `
+                <tr class="${overlappingArchivedZones.has(booking.zoneFull || booking.zone) ? 'overlap-row' : ''}" style="opacity:.75;">
+                    <td>${escapeHtml(booking.status || '')}</td>
+                    <td>${escapeHtml(booking.fullname)}</td>
+                    <td>${escapeHtml(booking.zone)}</td>
+                    <td>${formatDate(booking.date)}</td>
+                </tr>`).join('');
+        }
         
         // Mobile Booked List
         const mobileContainer = document.getElementById('mobileBookedList');
-        if (filteredBookings.length === 0) {
+        if (activeBookings.length === 0) {
             mobileContainer.innerHTML = '<div class="empty-state">✨ На этот день нет бронирований</div>';
         } else {
-            mobileContainer.innerHTML = filteredBookings.map(booking => `
+            mobileContainer.innerHTML = activeBookings.map(booking => `
                 <div class="list-item ${overlappingZones.has(booking.zoneFull || booking.zone) ? 'overlap-item' : ''}">
                     <div class="item-left">
                         <div class="status-dot ${currentRole === 'engineer' ? getStatusClass(booking.status) : ''}"></div>
@@ -165,6 +210,13 @@ async function loadBookedZones(date) {
                     </div>
                 </div>
             `).join('');
+        }
+        if (archivedBookings.length > 0) {
+            mobileContainer.innerHTML += `<div style="margin:10px 0 6px;font-weight:700;color:#666;">Завершённые / отменённые</div>` + archivedBookings.map(booking => `
+                <div class="list-item ${overlappingArchivedZones.has(booking.zoneFull || booking.zone) ? 'overlap-item' : ''}" style="opacity:.75;">
+                    <div class="item-left"><div class="status-text">${escapeHtml(booking.status || '')}</div></div>
+                    <div class="item-right"><div class="exec-name">${escapeHtml(booking.fullname)}</div><div class="exec-role">${escapeHtml(booking.zone)}</div></div>
+                </div>`).join('');
         }
     } catch (error) {
         console.error('Ошибка:', error);
