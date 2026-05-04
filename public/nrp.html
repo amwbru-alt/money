@@ -110,6 +110,7 @@
                 <input id="placeName" placeholder="Название">
                 <input id="displayNumber" placeholder="Номер аппарата">
                 <input id="address" placeholder="Адрес">
+                <input id="tracker" placeholder="Ссылка на трекер (https://...)">
                 <select id="reason" style="padding:8px;border:1px solid var(--border-color);border-radius:8px;">
                     <option value="">Причина</option>
                     <option>Администрация выключает</option>
@@ -174,6 +175,7 @@
                         <input id="placeNameDesktop" placeholder="Название">
                         <input id="displayNumberDesktop" placeholder="Номер аппарата">
                         <input id="addressDesktop" placeholder="Адрес">
+                        <input id="trackerDesktop" placeholder="Ссылка на трекер (https://...)">
                         <select id="reasonDesktop" style="padding:8px;border:1px solid var(--border-color);border-radius:8px;">
                             <option value="">Причина</option>
                             <option>Администрация выключает</option>
@@ -579,6 +581,7 @@ async function addManual(isDesktop = false) {
             placeName: document.getElementById(`placeName${prefix}`).value,
             displayNumber: displayNumber,
             address: document.getElementById(`address${prefix}`).value,
+            tracker: document.getElementById(`tracker${prefix}`).value,
             reason: finalReason
         })
     });
@@ -587,6 +590,7 @@ async function addManual(isDesktop = false) {
     document.getElementById(`placeName${prefix}`).value = '';
     document.getElementById(`displayNumber${prefix}`).value = '';
     document.getElementById(`address${prefix}`).value = '';
+    document.getElementById(`tracker${prefix}`).value = '';
     document.getElementById(`reason${prefix}`).value = '';
     document.getElementById(`reasonOther${prefix}`).value = '';
     
