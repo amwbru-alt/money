@@ -9,7 +9,7 @@ const {
     toCsv, 
     readBaseRecords, 
     saveBaseRecords, 
-    replaceWithIncomingByDisplayNumber, 
+    mergeByDisplayNumber, 
     sortNrpRecords, 
     syncNrpFromMasterJson 
 } = require('../services/nrpService');
@@ -102,14 +102,14 @@ router.post('/upload', upload.single('file'), async (req, res) => {
             return res.json({ success: true, uploaded: parsed.length, added: 0, total: baseRecords.length, baselineCreated: true });
         }
 
-        const { records, addedCount } = replaceWithIncomingByDisplayNumber(existing, parsed);
+        const { records, addedCount } = mergeByDisplayNumber(existing, parsed);
         await saveNrpRecords(records);
         
         if (readBaseRecords().length === 0) {
             saveBaseRecords(existing);
         }
         
-        res.json({ success: true, uploaded: parsed.length, added: addedCount, total: records.length, removed: Math.max(existing.length - (records.length - addedCount), 0) });
+        res.json({ success: true, uploaded: parsed.length, added: addedCount, total: records.length, removed: 0 });
     } catch (error) {
         console.error('❌ Error in POST /upload:', error.message);
         res.status(500).json({ error: error.message });
