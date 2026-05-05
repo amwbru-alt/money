@@ -102,6 +102,7 @@
       <div class="field span-3"><label>По дату</label><input type="date" id="dateTo" required></div>
       <button class="btn-primary span-2" id="statsBtn" type="submit">Получить статистику</button>
       <button class="btn-secondary span-2" id="todayBtn" type="button">Сегодня</button>
+      <button class="btn-secondary span-2" id="downloadCsvBtn" type="button">Скачать CSV</button>
     </form>
   </div>
   <div id="statsContainer"></div>
@@ -137,6 +138,7 @@
     root.querySelector('#compForm').addEventListener('submit', (event) => saveCompensation(event, root));
     root.querySelector('#statsForm').addEventListener('submit', (event) => loadStats(event, root));
     root.querySelector('#todayBtn').addEventListener('click', () => { root.querySelector('#dateFrom').value = today; root.querySelector('#dateTo').value = today; loadStats(null, root); });
+    root.querySelector('#downloadCsvBtn').addEventListener('click', () => downloadCsv(root));
     loadStats(null, root);
   }
 
@@ -189,6 +191,18 @@
     }
   }
 
+
+
+  function downloadCsv(root) {
+    const from = root.querySelector('#dateFrom').value;
+    const to = root.querySelector('#dateTo').value;
+    if (!from || !to) {
+      showMessage(root, 'Выберите период для скачивания CSV', 'error');
+      return;
+    }
+    window.location.href = `/api/compensations/download?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`;
+  }
+
   async function loadStats(event, root) {
     if (event) event.preventDefault();
     const from = root.querySelector('#dateFrom').value;
@@ -217,10 +231,11 @@
 
   function renderResults(root, data) {
     const dayCards = data.days.map(day => `<div class="daily-card"><div class="daily-date"><span>📅 ${formatDate(day.date)}</span><span>${money(day.totalAmount)}</span></div><div class="daily-stats">${day.records.map(item => `<div class="daily-stat"><span><strong>${escapeHtml(item.fio)}</strong><br>${escapeHtml(item.specialization)} · ${escapeHtml(item.reason)}</span><span>${money(item.amount)}</span></div>`).join('')}</div></div>`).join('');
-    const employees = data.employees.map(item => `<tr><td><strong>${escapeHtml(item.fio)}</strong></td><td>${escapeHtml(item.specialization)}</td><td>${item.count}</td><td><strong>${money(item.totalAmount)}</strong></td></tr>`).join('');
+    const categoryHeaders = REASONS.map(reason => `<th>${escapeHtml(reason)}</th>`).join('');
+    const employees = data.employees.map(item => `<tr><td><strong>${escapeHtml(item.fio)}</strong></td><td>${escapeHtml(item.specialization)}</td>${REASONS.map(reason => `<td>${money((item.categories && item.categories[reason]) || 0)}</td>`).join('')}<td><strong>${money(item.totalAmount)}</strong></td></tr>`).join('');
     const reasons = data.reasons.map(item => `<tr><td>${escapeHtml(item.reason)}</td><td>${item.count}</td><td><strong>${money(item.totalAmount)}</strong></td></tr>`).join('');
     root.querySelector('#resultsContainer').innerHTML = `<div class="table-salary-container"><div class="daily-details"><div class="daily-title">Детализация по дням</div><div class="daily-grid">${dayCards || '<div class="daily-card">Нет компенсаций за выбранный период</div>'}</div></div></div>
-      <br><div class="table-salary-container"><div class="table-salary-wrapper"><table class="salary-table"><thead><tr><th>ФИО</th><th>Специализация</th><th>Начислений</th><th>Сумма</th></tr></thead><tbody>${employees || '<tr><td colspan="4">Нет данных</td></tr>'}</tbody></table></div></div>
+      <br><div class="table-salary-container"><div class="table-salary-wrapper"><table class="salary-table"><thead><tr><th>ФИО</th><th>Роль</th>${categoryHeaders}<th>Итого</th></tr></thead><tbody>${employees || `<tr><td colspan="${REASONS.length + 3}">Нет данных</td></tr>`}</tbody></table></div></div>
       <br><div class="table-salary-container"><div class="table-salary-wrapper"><table class="salary-table"><thead><tr><th>За что</th><th>Начислений</th><th>Сумма</th></tr></thead><tbody>${reasons || '<tr><td colspan="3">Нет данных</td></tr>'}</tbody></table></div></div>`;
   }
 

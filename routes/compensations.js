@@ -56,6 +56,75 @@ function mapRecord(row) {
   };
 }
 
+
+function buildEmployeeCategorySummary(records) {
+  const employeesMap = new Map();
+
+  for (const record of records) {
+    const employeeKey = `${record.fio}|||${record.specialization}`;
+    if (!employeesMap.has(employeeKey)) {
+      employeesMap.set(employeeKey, {
+        fio: record.fio,
+        specialization: record.specialization,
+        categories: Object.fromEntries(REASONS.map(reason => [reason, 0])),
+        totalAmount: 0,
+        count: 0
+      });
+    }
+
+    const employee = employeesMap.get(employeeKey);
+    if (Object.prototype.hasOwnProperty.call(employee.categories, record.reason)) {
+      employee.categories[record.reason] += record.amount;
+    }
+    employee.totalAmount += record.amount;
+    employee.count += 1;
+  }
+
+  return Array.from(employeesMap.values()).sort((a, b) => b.totalAmount - a.totalAmount || a.fio.localeCompare(b.fio));
+}
+
+function csvEscape(value) {
+  const str = String(value ?? '');
+  if (/[";\n\r]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+function formatCsvMoney(value) {
+  return Number(value || 0).toFixed(2).replace('.', ',');
+}
+
+function buildCompensationsCsv(employees) {
+  const headers = ['ФИО', 'Роль', ...REASONS, 'Итого'];
+  const totals = Object.fromEntries(REASONS.map(reason => [reason, 0]));
+  let grandTotal = 0;
+
+  const lines = [headers.map(csvEscape).join(';')];
+  for (const employee of employees) {
+    for (const reason of REASONS) {
+      totals[reason] += employee.categories[reason] || 0;
+    }
+    grandTotal += employee.totalAmount;
+
+    lines.push([
+      employee.fio,
+      employee.specialization,
+      ...REASONS.map(reason => formatCsvMoney(employee.categories[reason] || 0)),
+      formatCsvMoney(employee.totalAmount)
+    ].map(csvEscape).join(';'));
+  }
+
+  lines.push([
+    'Итого',
+    '',
+    ...REASONS.map(reason => formatCsvMoney(totals[reason] || 0)),
+    formatCsvMoney(grandTotal)
+  ].map(csvEscape).join(';'));
+
+  return `\uFEFF${lines.join('\n')}`;
+}
+
 router.get('/meta', (req, res) => {
   res.json({ reasons: REASONS, specializations: SPECIALIZATIONS });
 });
@@ -101,7 +170,6 @@ router.get('/stats', async (req, res) => {
 
     const records = rows.map(mapRecord);
     const daysMap = new Map();
-    const employeesMap = new Map();
     const reasonMap = new Map();
 
     for (const record of records) {
@@ -112,15 +180,6 @@ router.get('/stats', async (req, res) => {
       day.totalAmount += record.amount;
       day.count += 1;
       day.records.push(record);
-
-      const employeeKey = `${record.fio}|||${record.specialization}`;
-      if (!employeesMap.has(employeeKey)) {
-        employeesMap.set(employeeKey, { fio: record.fio, specialization: record.specialization, totalAmount: 0, count: 0 });
-      }
-      const employee = employeesMap.get(employeeKey);
-      employee.totalAmount += record.amount;
-      employee.count += 1;
-
       if (!reasonMap.has(record.reason)) {
         reasonMap.set(record.reason, { reason: record.reason, totalAmount: 0, count: 0 });
       }
@@ -130,7 +189,7 @@ router.get('/stats', async (req, res) => {
     }
 
     const days = Array.from(daysMap.values()).sort((a, b) => b.date.localeCompare(a.date));
-    const employees = Array.from(employeesMap.values()).sort((a, b) => b.totalAmount - a.totalAmount || a.fio.localeCompare(b.fio));
+    const employees = buildEmployeeCategorySummary(records);
     const reasons = Array.from(reasonMap.values()).sort((a, b) => b.totalAmount - a.totalAmount || a.reason.localeCompare(b.reason));
 
     res.json({
@@ -146,6 +205,35 @@ router.get('/stats', async (req, res) => {
       employees,
       reasons
     });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+
+router.get('/download', async (req, res) => {
+  try {
+    const from = normalizeDate(req.query.from) || normalizeDate(req.query.date);
+    const to = normalizeDate(req.query.to) || from;
+    if (!from || !to) return res.status(400).json({ error: 'Дата обязательна' });
+
+    const pool = await ensureCompensationsTable();
+    const [rows] = await pool.query(
+      `SELECT id, compensation_date, fio, reason, specialization, amount, created_at, updated_at
+       FROM compensations
+       WHERE compensation_date BETWEEN ? AND ?
+       ORDER BY fio ASC, specialization ASC, reason ASC`,
+      [from, to]
+    );
+
+    const records = rows.map(mapRecord);
+    const employees = buildEmployeeCategorySummary(records);
+    const csv = buildCompensationsCsv(employees);
+    const suffix = from === to ? from : `${from}_${to}`;
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="compensations_${suffix}.csv"`);
+    res.send(csv);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
