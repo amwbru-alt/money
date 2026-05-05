@@ -85,11 +85,22 @@ function render(){let arr=[...tasks];const qv=el.q.value.toLowerCase().trim();if
 function parseCsvRows(raw){
   return raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(line=>{
     const delim = line.includes('\t') ? '\t' : (line.includes(';') ? ';' : ',');
-    return line.split(delim).map(v=>v.trim().replace(/^"|"$/g,''));
+    return { delim, parts: line.split(delim).map(v=>v.trim().replace(/^"|"$/g,'')) };
   }).map(parts=>{
-    const nonEmpty = parts.filter(Boolean);
-    if (parts.length >= 5 && !parts[0] && !parts[1]) {
-      return { address: parts[2], displayNumber: parts[3], placeName: parts[4] };
+    const cols = parts.parts;
+    const nonEmpty = cols.filter(Boolean);
+    if (cols.length >= 5 && !cols[0] && !cols[1]) {
+      return { address: cols[2], displayNumber: cols[3], placeName: cols[4] };
+    }
+
+    if (parts.delim === ',' && nonEmpty.length >= 5 && /^-?\d+(\.\d+)?$/.test(nonEmpty[0]) && /^-?\d+(\.\d+)?$/.test(nonEmpty[1])) {
+      const tail = nonEmpty.slice(2);
+      const placeName = tail[tail.length - 1] || '';
+      const displayNumber = tail[tail.length - 2] || '';
+      const address = tail.slice(0, -2).join(', ').trim();
+      if (address && displayNumber && placeName) {
+        return { address, displayNumber, placeName };
+      }
     }
     if (nonEmpty.length >= 3) {
       return { address: nonEmpty[0], displayNumber: nonEmpty[1], placeName: nonEmpty[2] };
