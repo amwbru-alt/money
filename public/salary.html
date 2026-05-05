@@ -459,6 +459,9 @@
                 </svg>
                 <span class="nav-label">NRP</span>
             </div>
+            <div class="mobile-nav-item" id="mobileTasksSalary">
+                <span class="nav-label">Задачи</span>
+            </div>
         </div>
         <div class="mobile-sidebar-footer">
             <div class="user-avatar">
@@ -964,6 +967,7 @@
     const mobileSlotEngineer = document.getElementById('mobileSlotEngineerSalary');
     const mobileTelegram = document.getElementById('mobileTelegramSalary');
     const mobileNrp = document.getElementById('mobileNrpSalary');
+    const mobileTasks = document.getElementById('mobileTasksSalary');
     const mobileMenuBtn = document.getElementById('mobileMenuBtnSalary');
     const mobileSidebar = document.getElementById('mobileSidebarSalary');
     const mobileOverlay = document.getElementById('mobileSidebarOverlaySalary');
@@ -986,6 +990,7 @@
     
     if (mobileTelegram) mobileTelegram.addEventListener('click', openTelegram);
     if (mobileNrp) mobileNrp.addEventListener('click', goToNrp);
+    if (mobileTasks) mobileTasks.addEventListener('click', () => window.location.href = '/tasks');
     
     if (mobileMenuBtn) {
         mobileMenuBtn.addEventListener('click', () => {
