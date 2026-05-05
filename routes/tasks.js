@@ -122,6 +122,18 @@ router.put('/:id', async (req, res) => {
   }
 });
 
+router.delete('/:id', async (req, res) => {
+  try {
+    const taskId = Number(req.params.id);
+    if (!taskId) return res.status(400).json({ error: 'id обязателен' });
+    const pool = await ensureTasksTables();
+    await pool.query('DELETE FROM tasks WHERE id = ?', [taskId]);
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 function detectDelimiter(sampleLine) {
   const variants = [',', ';', '\t'];
   let best = ',';
