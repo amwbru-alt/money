@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Задачи</title>
+  <link rel="stylesheet" href="/style.css" />
+  <style>
+    .page{padding:20px}.card{background:#fff;border:1px solid var(--border-color);border-radius:14px;padding:14px;margin-bottom:14px}
+    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.grid input,.grid select{padding:10px;border:1px solid var(--border-color);border-radius:8px}
+    .btn{padding:10px 14px;border:0;border-radius:8px;background:#f8dd00;cursor:pointer;font-weight:600}
+    table{width:100%;border-collapse:collapse} th,td{padding:8px;border-bottom:1px solid var(--border-color);text-align:left}
+    .toolbar{display:flex;gap:8px;flex-wrap:wrap}
+  </style>
+</head>
+<body data-page="tasks">
+<div class="desktop-layout">
+  <aside class="desktop-sidebar"><div id="sharedDesktopSidebar"></div></aside>
+  <main class="desktop-main"><div class="page">
+    <div class="card">
+      <h3>Добавить категорию</h3>
+      <div class="toolbar"><input id="newCategory" placeholder="Новая категория"/><button class="btn" id="addCategory">Добавить</button></div>
+    </div>
+    <div class="card">
+      <h3>Добавить задачу</h3>
+      <div class="grid">
+        <input id="displayNumber" placeholder="Номер" />
+        <input id="placeName" placeholder="Заведение" />
+        <input id="address" placeholder="Адрес" />
+        <select id="status"><option value="">Статус</option><option>Новая</option><option>В работе</option><option>Ожидание</option><option>Завершена</option></select>
+        <select id="category"></select>
+      </div>
+      <div style="margin-top:10px"><button class="btn" id="addTask">Добавить задачу</button></div>
+    </div>
+    <div class="card">
+      <div class="toolbar">
+        <input id="q" placeholder="Фильтр по номеру/заведению/адресу" style="min-width:260px" />
+        <select id="fStatus"><option value="">Все статусы</option><option>Новая</option><option>В работе</option><option>Ожидание</option><option>Завершена</option></select>
+        <select id="fCategory"><option value="">Все категории</option></select>
+        <select id="sort"><option value="new">Сначала новые</option><option value="old">Сначала старые</option><option value="status">По статусу</option></select>
+      </div>
+      <table id="table"></table>
+    </div>
+  </div></main>
+</div>
+<script src="/shared-menu.js"></script>
+<script>
+let tasks=[]; let categories=[];
+async function loadCategories(){const r=await fetch('/api/tasks/categories'); categories=await r.json(); const opts='<option value="">Категория</option>'+categories.map(c=>`<option value="${c.id}">${c.name}</option>`).join(''); category.innerHTML=opts; fCategory.innerHTML='<option value="">Все категории</option>'+categories.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');}
+async function loadTasks(){const r=await fetch('/api/tasks'); tasks=await r.json(); render();}
+function render(){let arr=[...tasks]; const qv=q.value.toLowerCase().trim(); if(qv) arr=arr.filter(t=>`${t.display_number} ${t.place_name} ${t.address}`.toLowerCase().includes(qv)); if(fStatus.value) arr=arr.filter(t=>t.status===fStatus.value); if(fCategory.value) arr=arr.filter(t=>String(t.category_id)===fCategory.value); if(sort.value==='new') arr.sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)); if(sort.value==='old') arr.sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)); if(sort.value==='status') arr.sort((a,b)=>a.status.localeCompare(b.status,'ru')); table.innerHTML='<tr><th>ID</th><th>Номер</th><th>Заведение</th><th>Адрес</th><th>Статус</th><th>Категория</th></tr>'+arr.map(t=>`<tr><td>${t.id}</td><td>${t.display_number}</td><td>${t.place_name}</td><td>${t.address||''}</td><td>${t.status}</td><td>${t.category_name}</td></tr>`).join('');}
+addCategory.onclick=async()=>{if(!newCategory.value.trim())return; await fetch('/api/tasks/categories',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:newCategory.value})}); newCategory.value=''; await loadCategories();};
+addTask.onclick=async()=>{await fetch('/api/tasks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({displayNumber:displayNumber.value,placeName:placeName.value,address:address.value,status:status.value,categoryId:category.value})}); displayNumber.value='';placeName.value='';address.value='';status.value=''; await loadTasks();};
+[q,fStatus,fCategory,sort].forEach(el=>el.addEventListener('input',render));
+(async()=>{await loadCategories(); await loadTasks();})();
+</script>
+</body>
+</html>
