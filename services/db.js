@@ -99,6 +99,20 @@ async function initDb() {
       INDEX idx_compensations_fio (fio),
       INDEX idx_compensations_date_fio_reason (compensation_date, fio, reason)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
+
+
+    await pool.query(`CREATE TABLE IF NOT EXISTS red_list_performers (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      fio VARCHAR(255) NOT NULL,
+      reason TEXT NOT NULL,
+      specialization VARCHAR(128) NOT NULL,
+      indicator VARCHAR(32) NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      INDEX idx_red_list_indicator (indicator),
+      INDEX idx_red_list_specialization (specialization),
+      INDEX idx_red_list_fio (fio)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
     console.log('✅ Database initialized successfully');
     return true;
   } catch (error) {
