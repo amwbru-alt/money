@@ -93,7 +93,7 @@ function parseCsvRows(raw){
       return { address: cols[2], displayNumber: cols[3], placeName: cols[4] };
     }
 
-    if (parts.delim === ',' && nonEmpty.length >= 5 && /^-?\d+(\.\d+)?$/.test(nonEmpty[0]) && /^-?\d+(\.\d+)?$/.test(nonEmpty[1])) {
+    if (nonEmpty.length >= 5 && /^-?\d+(\.\d+)?$/.test(nonEmpty[0]) && /^-?\d+(\.\d+)?$/.test(nonEmpty[1])) {
       const tail = nonEmpty.slice(2);
       const placeName = tail[tail.length - 1] || '';
       const displayNumber = tail[tail.length - 2] || '';
