@@ -94,4 +94,29 @@ router.post('/', async (req, res) => {
   }
 });
 
+router.put('/:id', async (req, res) => {
+  try {
+    const taskId = Number(req.params.id);
+    const payload = req.body || {};
+    const displayNumber = (payload.displayNumber || '').trim();
+    const placeName = (payload.placeName || '').trim();
+    const address = (payload.address || '').trim();
+    const status = (payload.status || '').trim();
+    const categoryId = Number(payload.categoryId);
+
+    if (!taskId || !displayNumber || !placeName || !status || !categoryId) {
+      return res.status(400).json({ error: 'id, displayNumber, placeName, status и categoryId обязательны' });
+    }
+
+    const pool = await ensureTasksTables();
+    await pool.query(
+      'UPDATE tasks SET display_number = ?, place_name = ?, address = ?, status = ?, category_id = ? WHERE id = ?',
+      [displayNumber, placeName, address, status, categoryId, taskId]
+    );
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 module.exports = router;
