@@ -110,11 +110,19 @@ app.get('/tasks', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'tasks.html'));
 });
 
+app.get('/compensations', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'compensations.html'));
+});
+
 async function startServer() {
     if (hasConfig()) {
         try {
-            await initDb();
-            console.log('✅ MySQL подключен: таблица nrp_records готова');
+            const dbReady = await initDb();
+            if (dbReady) {
+                console.log('✅ MySQL подключен: таблицы приложения готовы');
+            } else {
+                console.warn('⚠️ MySQL недоступен: функции с сохранением в базе могут не работать');
+            }
         } catch (error) {
             console.error('⚠️ Ошибка инициализации MySQL, используется JSON fallback:', error.message);
         }
@@ -135,6 +143,7 @@ async function startServer() {
             console.log(`📋 Слоты: https://${DOMAIN}:${PORT}`);
             console.log(`💰 Зарплата: https://${DOMAIN}:${PORT}/salary`);
             console.log(`📊 NRP: https://${DOMAIN}:${PORT}/nrp`);
+            console.log(`➕ Компенсации: https://${DOMAIN}:${PORT}/compensations`);
             console.log(`📁 SSL key: ${sslKeyPath}`);
             console.log(`📁 SSL cert: ${sslCertPath}\n`);
         });
@@ -146,6 +155,7 @@ async function startServer() {
     console.log(`📋 Слоты: http://${DOMAIN}:${PORT}`);
     console.log(`💰 Зарплата: http://${DOMAIN}:${PORT}/salary`);
     console.log(`📊 NRP: http://${DOMAIN}:${PORT}/nrp`);
+    console.log(`➕ Компенсации: http://${DOMAIN}:${PORT}/compensations`);
     console.log(`📁 CSV файл ожидается: ${app.locals.csvPath}`);
     console.log(`📁 Workshifts директория: ${app.locals.workshiftsDir}\n`);
     });

@@ -85,6 +85,19 @@ async function initDb() {
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
     
+
+    await pool.query(`CREATE TABLE IF NOT EXISTS compensations (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      compensation_date DATE NOT NULL,
+      fio VARCHAR(255) NOT NULL,
+      reason VARCHAR(128) NOT NULL,
+      specialization VARCHAR(128) NOT NULL,
+      amount DECIMAL(12,2) NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      INDEX idx_compensations_date (compensation_date),
+      INDEX idx_compensations_fio (fio)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
     console.log('✅ Database initialized successfully');
     return true;
   } catch (error) {
