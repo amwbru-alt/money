@@ -85,8 +85,17 @@ function render(){let arr=[...tasks];const qv=el.q.value.toLowerCase().trim();if
 function parseCsvRows(raw){
   return raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(line=>{
     const delim = line.includes('\t') ? '\t' : (line.includes(';') ? ';' : ',');
-    return line.split(delim).map(v=>v.trim()).filter(Boolean);
-  }).filter(parts=>parts.length>=3).map(parts=>({address:parts[0], displayNumber:parts[1], placeName:parts[2]}));
+    return line.split(delim).map(v=>v.trim().replace(/^"|"$/g,''));
+  }).map(parts=>{
+    const nonEmpty = parts.filter(Boolean);
+    if (parts.length >= 5 && !parts[0] && !parts[1]) {
+      return { address: parts[2], displayNumber: parts[3], placeName: parts[4] };
+    }
+    if (nonEmpty.length >= 3) {
+      return { address: nonEmpty[0], displayNumber: nonEmpty[1], placeName: nonEmpty[2] };
+    }
+    return null;
+  }).filter(Boolean);
 }
 
 el.openTaskModal.onclick=()=>el.taskModalOverlay.classList.add('open');
@@ -101,7 +110,7 @@ el.importTasksBtn.onclick=async()=>{
   if(!el.importStatus.value || !el.importCategory.value){el.importInfo.textContent='Выберите статус и категорию для импорта.'; return;}
   const text = await file.text();
   const rows = parseCsvRows(text);
-  if(!rows.length){el.importInfo.textContent='Не найдены строки формата: адрес, номер, название.'; return;}
+  if(!rows.length){el.importInfo.textContent='Не найдены строки формата: (пусто, пусто, адрес, номер, название) или адрес, номер, название.'; return;}
   let ok=0;
   for (const row of rows){
     const res = await fetch('/api/tasks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({displayNumber:row.displayNumber,placeName:row.placeName,address:row.address,status:el.importStatus.value,categoryId:el.importCategory.value})});
