@@ -64,7 +64,7 @@ function layout(){return `
 <div class="task-card"><div class="task-header"><div class="task-title-wrap"><h2>Управление задачами</h2><button class="task-plus" id="openTaskModal" type="button">+</button></div></div></div>
 <div class="task-card"><h3>Добавить категорию</h3><div class="task-toolbar"><input id="newCategory" placeholder="Новая категория"><button class="task-btn" id="addCategory">Добавить</button></div></div>
 <div class="task-card"><h3>Импорт задач из CSV</h3><div class="task-grid"><input id="csvFile" type="file" accept=".csv,.txt"><select id="importStatus"><option value="">Статус для импорта</option><option>Новая</option><option>В работе</option><option>Ожидание</option><option>Завершена</option></select><select id="importCategory" style="grid-column:1/-1"></select></div><div style="margin-top:10px" class="task-toolbar"><button class="task-btn" id="importTasksBtn">Загрузить CSV</button><span id="importInfo" style="font-size:13px;color:#666;"></span></div></div>
-<div class="task-card"><h3>Фильтры и поиск</h3><div class="task-filter"><input id="q" placeholder="Поиск по номеру, заведению или адресу"><select id="fStatus"><option value="">Все статусы</option><option>Новая</option><option>В работе</option><option>Ожидание</option><option>Завершена</option></select><select id="fCategory"><option value="">Все категории</option></select><select id="sort"><option value="new">Сначала новые</option><option value="old">Сначала старые</option><option value="status">По статусу</option></select></div></div>
+<div class="task-card"><h3>Фильтры и поиск</h3><div class="task-filter"><input id="q" placeholder="Поиск по номеру, заведению или адресу"><select id="fStatus"><option value="">Все статусы</option><option>Новая</option><option>В работе</option><option>Ожидание</option><option>Завершена</option></select><select id="fCategory"><option value="">Все категории</option></select><select id="sort"><option value="new">Сначала новые</option><option value="old">Сначала старые</option><option value="status">По статусу</option></select></div><div style="margin-top:10px"><button class="task-btn" id="exportFilteredCsvBtn">CSV по фильтру</button></div></div>
 <div class="task-card"><table class="task-table" id="table"></table></div>
 
 <div class="task-modal-overlay" id="taskModalOverlay">
@@ -78,7 +78,7 @@ function layout(){return `
 document.getElementById('tasksContentMobile').innerHTML = layout();
 document.getElementById('tasksContentDesktop').innerHTML = layout();
 const root = document.getElementById('tasksContentDesktop');
-const ids=['newCategory','addCategory','displayNumber','placeName','address','status','category','addTask','q','fStatus','fCategory','sort','table','openTaskModal','taskModalOverlay','closeTaskModal','csvFile','importStatus','importCategory','importTasksBtn','importInfo','taskModalTitle'];
+const ids=['newCategory','addCategory','displayNumber','placeName','address','status','category','addTask','q','fStatus','fCategory','sort','table','openTaskModal','taskModalOverlay','closeTaskModal','csvFile','importStatus','importCategory','importTasksBtn','importInfo','taskModalTitle','exportFilteredCsvBtn'];
 const el={}; ids.forEach(id=>el[id]=root.querySelector('#'+id));
 let editingTaskId = null;
 
@@ -135,6 +135,10 @@ el.importTasksBtn.onclick=async()=>{
   el.importInfo.textContent=`Импортировано задач: ${ok} из ${rows.length}. Тип задачи: ${el.importStatus.value}.`;
   el.csvFile.value='';
   await loadTasks();
+};
+el.exportFilteredCsvBtn.onclick=()=>{
+  const params = new URLSearchParams({ q: el.q.value || '', status: el.fStatus.value || '', categoryId: el.fCategory.value || '' });
+  window.open('/api/tasks/export/filtered.csv?' + params.toString(), '_blank');
 };
 [el.q,el.fStatus,el.fCategory,el.sort].forEach(x=>x.addEventListener('input',render));
 (async()=>{await loadCategories();await loadTasks();})();
