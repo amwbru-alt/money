@@ -118,7 +118,11 @@
   function formatDate(date) { return date ? date.split('-').reverse().join('.') : '—'; }
   function escapeHtml(str) { return String(str || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m])); }
 
+  const mountedHosts = new WeakSet();
+
   function mountPage(host) {
+    if (!host || mountedHosts.has(host)) return;
+    mountedHosts.add(host);
     const clone = document.getElementById('pageTemplate').content.cloneNode(true);
     host.appendChild(clone);
     const root = host;
@@ -239,8 +243,13 @@
       <br><div class="table-salary-container"><div class="table-salary-wrapper"><table class="salary-table"><thead><tr><th>За что</th><th>Начислений</th><th>Сумма</th></tr></thead><tbody>${reasons || '<tr><td colspan="3">Нет данных</td></tr>'}</tbody></table></div></div>`;
   }
 
-  mountPage(document.getElementById('mobileContent'));
-  mountPage(document.getElementById('desktopContent'));
+  function mountVisiblePage() {
+    const isMobile = window.matchMedia('(max-width: 768px)').matches;
+    mountPage(document.getElementById(isMobile ? 'mobileContent' : 'desktopContent'));
+  }
+
+  mountVisiblePage();
+  window.addEventListener('resize', mountVisiblePage);
 
   document.getElementById('mobileMenuBtn')?.addEventListener('click', () => { document.getElementById('mobileSidebar')?.classList.add('open'); document.getElementById('mobileSidebarOverlay')?.classList.add('open'); });
   document.getElementById('closeSidebar')?.addEventListener('click', () => { document.getElementById('mobileSidebar')?.classList.remove('open'); document.getElementById('mobileSidebarOverlay')?.classList.remove('open'); });

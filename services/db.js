@@ -96,7 +96,8 @@ async function initDb() {
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       INDEX idx_compensations_date (compensation_date),
-      INDEX idx_compensations_fio (fio)
+      INDEX idx_compensations_fio (fio),
+      INDEX idx_compensations_date_fio_reason (compensation_date, fio, reason)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
     console.log('✅ Database initialized successfully');
     return true;

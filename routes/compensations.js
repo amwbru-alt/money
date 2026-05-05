@@ -6,10 +6,30 @@ const router = express.Router();
 const REASONS = ['NRP', 'Почасовая оплата', 'Проблемы', 'QR', 'Добавление ПБ'];
 const SPECIALIZATIONS = ['Мувер МСК', 'Инженер МСК', 'Инженер IOT', 'Курьер'];
 
+let compensationsTablePromise = null;
+
 function normalizeDate(value) {
   const raw = (value || '').trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return '';
   return raw;
+}
+
+function normalizeDateRange(query) {
+  const from = normalizeDate(query.from) || normalizeDate(query.date);
+  const to = normalizeDate(query.to) || from;
+  if (!from || !to) return { error: 'Дата обязательна' };
+  if (from > to) return { error: 'Дата начала не может быть позже даты окончания' };
+  return { from, to };
+}
+
+function formatDbDate(value) {
+  if (value instanceof Date) {
+    const year = value.getFullYear();
+    const month = String(value.getMonth() + 1).padStart(2, '0');
+    const day = String(value.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+  return String(value || '').slice(0, 10);
 }
 
 function normalizeName(value) {
@@ -25,28 +45,43 @@ async function ensureCompensationsTable() {
   const pool = await getPool();
   if (!pool) throw new Error('DB not connected');
 
-  await pool.query(`CREATE TABLE IF NOT EXISTS compensations (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    compensation_date DATE NOT NULL,
-    fio VARCHAR(255) NOT NULL,
-    reason VARCHAR(128) NOT NULL,
-    specialization VARCHAR(128) NOT NULL,
-    amount DECIMAL(12,2) NOT NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    INDEX idx_compensations_date (compensation_date),
-    INDEX idx_compensations_fio (fio)
-  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
+  if (!compensationsTablePromise) {
+    compensationsTablePromise = (async () => {
+      await pool.query(`CREATE TABLE IF NOT EXISTS compensations (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        compensation_date DATE NOT NULL,
+        fio VARCHAR(255) NOT NULL,
+        reason VARCHAR(128) NOT NULL,
+        specialization VARCHAR(128) NOT NULL,
+        amount DECIMAL(12,2) NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        INDEX idx_compensations_date (compensation_date),
+        INDEX idx_compensations_fio (fio),
+        INDEX idx_compensations_date_fio_reason (compensation_date, fio, reason)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
 
+      const [indexes] = await pool.query(
+        'SHOW INDEX FROM compensations WHERE Key_name = ?',
+        ['idx_compensations_date_fio_reason']
+      );
+      if (!indexes.length) {
+        await pool.query('CREATE INDEX idx_compensations_date_fio_reason ON compensations (compensation_date, fio, reason)');
+      }
+    })().catch((error) => {
+      compensationsTablePromise = null;
+      throw error;
+    });
+  }
+
+  await compensationsTablePromise;
   return pool;
 }
 
 function mapRecord(row) {
   return {
     id: row.id,
-    date: row.compensation_date instanceof Date
-      ? row.compensation_date.toISOString().slice(0, 10)
-      : String(row.compensation_date).slice(0, 10),
+    date: formatDbDate(row.compensation_date),
     fio: row.fio,
     reason: row.reason,
     specialization: row.specialization,
@@ -84,7 +119,10 @@ function buildEmployeeCategorySummary(records) {
 }
 
 function csvEscape(value) {
-  const str = String(value ?? '');
+  let str = String(value ?? '');
+  if (/^[=+\-@]/.test(str)) {
+    str = `'${str}`;
+  }
   if (/[";\n\r]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }
@@ -131,8 +169,11 @@ router.get('/meta', (req, res) => {
 
 router.get('/people', async (req, res) => {
   try {
+    const search = normalizeName(req.query.q || '');
+    if (search.length < 2) return res.json([]);
+
     const pool = await ensureCompensationsTable();
-    const query = `%${normalizeName(req.query.q || '')}%`;
+    const query = `%${search}%`;
     const [rows] = await pool.query(
       `SELECT fio, specialization, SUM(amount) AS total_amount, MAX(compensation_date) AS last_date
        FROM compensations
@@ -146,7 +187,7 @@ router.get('/people', async (req, res) => {
       fio: row.fio,
       specialization: row.specialization,
       totalAmount: Number(row.total_amount || 0),
-      lastDate: row.last_date instanceof Date ? row.last_date.toISOString().slice(0, 10) : String(row.last_date).slice(0, 10)
+      lastDate: formatDbDate(row.last_date)
     })));
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -155,9 +196,9 @@ router.get('/people', async (req, res) => {
 
 router.get('/stats', async (req, res) => {
   try {
-    const from = normalizeDate(req.query.from) || normalizeDate(req.query.date);
-    const to = normalizeDate(req.query.to) || from;
-    if (!from || !to) return res.status(400).json({ error: 'Дата обязательна' });
+    const range = normalizeDateRange(req.query);
+    if (range.error) return res.status(400).json({ error: range.error });
+    const { from, to } = range;
 
     const pool = await ensureCompensationsTable();
     const [rows] = await pool.query(
@@ -213,9 +254,9 @@ router.get('/stats', async (req, res) => {
 
 router.get('/download', async (req, res) => {
   try {
-    const from = normalizeDate(req.query.from) || normalizeDate(req.query.date);
-    const to = normalizeDate(req.query.to) || from;
-    if (!from || !to) return res.status(400).json({ error: 'Дата обязательна' });
+    const range = normalizeDateRange(req.query);
+    if (range.error) return res.status(400).json({ error: range.error });
+    const { from, to } = range;
 
     const pool = await ensureCompensationsTable();
     const [rows] = await pool.query(
