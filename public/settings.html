@@ -101,6 +101,7 @@
     </main>
   </div>
 </div>
+<script src="/ui-utils.js"></script>
 <script>
 const ROLE_LABELS = { admin: 'Администратор', manager: 'Менеджер', viewer: 'Только просмотр' };
 const PERMISSION_LABELS = { nrp: 'NRP', salary: 'Зарплата', compensations: 'Компенсации', consumables: 'Расходники', csvExport: 'Выгрузка CSV', deleteRecords: 'Удаление записей' };
@@ -142,7 +143,7 @@ async function loadUsers() {
     rolePermissions = data.rolePermissions || rolePermissions;
     document.getElementById('newRole').innerHTML = roleOptions('manager');
     const rows = (data.users || []).map((user) => `
-      <tr data-user-id="${user.id}">
+      <tr data-user-id="${user.id}" data-current-role="${user.role}" data-current-active="${user.isActive ? '1' : '0'}">
         <td><b>${escapeHtml(user.login)}</b><br><span class="role-pill">${ROLE_LABELS[user.role] || user.role}</span></td>
         <td><select data-role>${roleOptions(user.role)}</select></td>
         <td>${permissionCheckboxes(user.permissions || {})}</td>
@@ -194,6 +195,13 @@ async function saveUser(event) {
   };
   const password = row.querySelector('[data-password]').value;
   if (password) payload.password = password;
+  if (row.dataset.currentActive === '1' && !payload.isActive) {
+    if (!(await AppUI.confirmDanger('Отключить пользователя?'))) return;
+  }
+  if (row.dataset.currentRole === 'admin' && payload.role !== 'admin') {
+    if (!(await AppUI.confirmDanger('Изменить роль администратора?'))) return;
+  }
+  const doneLoading = AppUI.setLoading(event.currentTarget, 'Сохраняем...');
   try {
     await apiJson(`/api/settings/users/${row.dataset.userId}`, {
       method: 'PUT',
@@ -205,6 +213,8 @@ async function saveUser(event) {
     await loadAudit();
   } catch (error) {
     setMessage(error.message, 'error');
+  } finally {
+    doneLoading();
   }
 }
 
@@ -283,5 +293,6 @@ async function initSettingsPage() {
 initSettingsPage();
 </script>
 <script src="/shared-menu.js"></script>
+<script src="/shared-mobile-menu.js"></script>
 </body>
 </html>

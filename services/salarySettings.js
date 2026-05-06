@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { getPool } = require('./db');
+const { getPool, isDevFallbackEnabled } = require('./db');
 
 const SETTINGS_FILE = path.join(__dirname, '../data/salary_settings.json');
 
@@ -42,7 +42,10 @@ function writeSettingsFile(settings) {
 
 async function ensureSalarySettingsTable() {
   const pool = await getPool();
-  if (!pool) return null;
+  if (!pool) {
+    if (!isDevFallbackEnabled()) throw new Error('DB not connected; salary settings JSON fallback disabled outside dev mode');
+    return null;
+  }
   await pool.query(`CREATE TABLE IF NOT EXISTS salary_settings (
     id TINYINT PRIMARY KEY DEFAULT 1,
     engineering_rate DECIMAL(12,2) NOT NULL DEFAULT 600,
@@ -76,11 +79,15 @@ function rowToSettings(row) {
 async function getSalarySettings() {
   try {
     const pool = await ensureSalarySettingsTable();
-    if (!pool) return readSettingsFile();
+    if (!pool) {
+      if (!isDevFallbackEnabled()) throw new Error('DB not connected; salary settings JSON fallback disabled outside dev mode');
+      return readSettingsFile();
+    }
     const [rows] = await pool.query('SELECT * FROM salary_settings WHERE id = 1 LIMIT 1');
     return rows.length ? rowToSettings(rows[0]) : DEFAULT_SALARY_SETTINGS;
   } catch (error) {
     console.error('❌ Error getting salary settings:', error.message);
+    if (!isDevFallbackEnabled()) throw error;
     return readSettingsFile();
   }
 }
@@ -90,6 +97,7 @@ async function updateSalarySettings(settings) {
   try {
     const pool = await ensureSalarySettingsTable();
     if (!pool) {
+      if (!isDevFallbackEnabled()) throw new Error('DB not connected; salary settings JSON fallback disabled outside dev mode');
       writeSettingsFile(normalized);
       return normalized;
     }
@@ -111,6 +119,7 @@ async function updateSalarySettings(settings) {
     return normalized;
   } catch (error) {
     console.error('❌ Error updating salary settings:', error.message);
+    if (!isDevFallbackEnabled()) throw error;
     writeSettingsFile(normalized);
     return normalized;
   }

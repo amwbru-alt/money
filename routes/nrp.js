@@ -10,6 +10,7 @@ const {
     findRecordsMissingRequiredFields,
     normalizeRecord, 
     toCsv, 
+    buildNrpTemplate,
     readBaseRecords, 
     saveBaseRecords, 
     appendNewByDisplayNumber,
@@ -81,7 +82,7 @@ router.get('/', async (req, res) => {
         res.json(records);
     } catch (error) {
         console.error('❌ Error in GET /:', error.message);
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: error.message, errors: [{ row: 0, column: 'file', value: req.file?.originalname || '', reason: error.message }] });
     }
 });
 
@@ -93,7 +94,7 @@ router.get('/:displayNumber/history', async (req, res) => {
         res.json({ logs });
     } catch (error) {
         console.error('❌ Error in GET /history:', error.message);
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: error.message, errors: [{ row: 0, column: 'file', value: req.file?.originalname || '', reason: error.message }] });
     }
 });
 
@@ -113,7 +114,7 @@ router.post('/', async (req, res) => {
         res.json({ success: true });
     } catch (error) {
         console.error('❌ Error in POST /:', error.message);
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: error.message, errors: [{ row: 0, column: 'file', value: req.file?.originalname || '', reason: error.message }] });
     }
 });
 
@@ -139,7 +140,7 @@ router.put('/:displayNumber', async (req, res) => {
         res.json({ success: true });
     } catch (error) {
         console.error('❌ Error in PUT /:', error.message);
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: error.message, errors: [{ row: 0, column: 'file', value: req.file?.originalname || '', reason: error.message }] });
     }
 });
 
@@ -158,7 +159,7 @@ router.delete('/:displayNumber', async (req, res) => {
         res.json({ success: true });
     } catch (error) {
         console.error('❌ Error in DELETE /:', error.message);
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: error.message, errors: [{ row: 0, column: 'file', value: req.file?.originalname || '', reason: error.message }] });
     }
 });
 
@@ -175,13 +176,13 @@ router.post('/:displayNumber/restore', async (req, res) => {
         res.json({ success: true });
     } catch (error) {
         console.error('❌ Error in POST /restore:', error.message);
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: error.message, errors: [{ row: 0, column: 'file', value: req.file?.originalname || '', reason: error.message }] });
     }
 });
 
 router.post('/upload/preview', upload.single('file'), async (req, res) => {
     try {
-        if (!req.file) return res.status(400).json({ error: 'Файл не загружен' });
+        if (!req.file) return res.status(400).json({ error: 'Файл не загружен', errors: [{ row: 0, column: 'file', value: '', reason: 'Файл не загружен' }] });
         const headerCheck = validateNrpCsvHeaders(req.file.buffer);
         const parsed = headerCheck.valid ? parseFlexibleBuffer(req.file.buffer) : [];
         const rowsWithMissingFields = headerCheck.valid ? findRecordsMissingRequiredFields(parsed) : [];
@@ -200,38 +201,41 @@ router.post('/upload/preview', upload.single('file'), async (req, res) => {
             columns: headerCheck.fields || [],
             missingHeaders: headerCheck.missing || [],
             missingRows: rowsWithMissingFields.slice(0, 20),
+            errors: [...(headerCheck.missing || []).map((item) => ({ row: 1, column: item.title, value: '', reason: 'Обязательная колонка отсутствует' })), ...rowsWithMissingFields.flatMap((item) => item.errors || [])].slice(0, 50),
             uploaded: parsed.length,
             added,
             skippedDuplicates: duplicates
         });
     } catch (error) {
         console.error('❌ Error in POST /upload/preview:', error.message);
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: error.message, errors: [{ row: 0, column: 'file', value: req.file?.originalname || '', reason: error.message }] });
     }
 });
 
 router.post('/upload', upload.single('file'), async (req, res) => {
     try {
         if (!req.file) {
-            return res.status(400).json({ error: 'Файл не загружен' });
+            return res.status(400).json({ error: 'Файл не загружен', errors: [{ row: 0, column: 'file', value: '', reason: 'Файл не загружен' }] });
         }
         
         const headerCheck = validateNrpCsvHeaders(req.file.buffer);
         if (!headerCheck.valid) {
             return res.status(400).json({
-                error: `Файл должен содержать обязательные поля: display_number, place_name, address. Не хватает: ${headerCheck.missing.map((item) => item.title).join(', ')}`
+                error: `Файл должен содержать обязательные поля: display_number, place_name, address. Не хватает: ${headerCheck.missing.map((item) => item.title).join(', ')}`,
+                errors: headerCheck.missing.map((item) => ({ row: 1, column: item.title, value: '', reason: 'Обязательная колонка отсутствует' }))
             });
         }
 
         const login = currentLogin(req);
         const parsed = parseFlexibleBuffer(req.file.buffer);
         if (!parsed.length) {
-            return res.status(400).json({ error: 'В файле нет записей для загрузки' });
+            return res.status(400).json({ error: 'В файле нет записей для загрузки', errors: [{ row: 0, column: 'file', value: '', reason: 'В файле нет записей для загрузки' }] });
         }
         const rowsWithMissingFields = findRecordsMissingRequiredFields(parsed);
         if (rowsWithMissingFields.length) {
             return res.status(400).json({
-                error: `В файле есть строки без обязательных полей: ${rowsWithMissingFields.slice(0, 5).map((item) => `строка ${item.row}: ${item.missingFields.join(', ')}`).join('; ')}`
+                error: `В файле есть строки без обязательных полей: ${rowsWithMissingFields.slice(0, 5).map((item) => `строка ${item.row}: ${item.missingFields.join(', ')}`).join('; ')}`,
+                errors: rowsWithMissingFields.flatMap((item) => item.errors || []).slice(0, 50)
             });
         }
         console.log(`📁 Parsed ${parsed.length} records from file`);
@@ -248,11 +252,18 @@ router.post('/upload', upload.single('file'), async (req, res) => {
         res.json({ success: true, uploaded: parsed.length, added: addedCount, skippedDuplicates: duplicateCount, total: records.length });
     } catch (error) {
         console.error('❌ Error in POST /upload:', error.message);
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: error.message, errors: [{ row: 0, column: 'file', value: req.file?.originalname || '', reason: error.message }] });
     }
 });
 
+router.get('/template.csv', (req, res) => {
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="nrp_template.csv"');
+    res.send(buildNrpTemplate());
+});
+
 router.get('/download', async (req, res) => {
+
     try {
         const records = sortNrpRecords(await readNrpRecords());
         const filtered = filterNrpRecords(records, {
@@ -267,7 +278,7 @@ router.get('/download', async (req, res) => {
         res.send(csv);
     } catch (error) {
         console.error('❌ Error in GET /download:', error.message);
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: error.message, errors: [{ row: 0, column: 'file', value: req.file?.originalname || '', reason: error.message }] });
     }
 });
 
@@ -277,7 +288,7 @@ router.post('/sync-master', async (req, res) => {
         res.json({ success: true, ...result });
     } catch (error) {
         console.error('❌ Error in POST /sync-master:', error.message);
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: error.message, errors: [{ row: 0, column: 'file', value: req.file?.originalname || '', reason: error.message }] });
     }
 });
 

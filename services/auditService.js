@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { getPool } = require('./db');
+const { getPool, isDevFallbackEnabled } = require('./db');
 
 const AUDIT_FILE = path.join(__dirname, '../data/audit_logs.json');
 
@@ -22,7 +22,10 @@ function writeAuditFile(records) {
 
 async function ensureAuditTable() {
   const pool = await getPool();
-  if (!pool) return null;
+  if (!pool) {
+    if (!isDevFallbackEnabled()) throw new Error('DB not connected; audit JSON fallback disabled outside dev mode');
+    return null;
+  }
   await pool.query(`CREATE TABLE IF NOT EXISTS audit_logs (
     id INT AUTO_INCREMENT PRIMARY KEY,
     entity_type VARCHAR(64) NOT NULL,
@@ -82,6 +85,7 @@ async function logAudit({ entityType, entityId = '', action, createdBy = '', bef
   try {
     const pool = await ensureAuditTable();
     if (!pool) {
+      if (!isDevFallbackEnabled()) return false;
       const records = readAuditFile();
       records.unshift(record);
       writeAuditFile(records.slice(0, 1000));
@@ -95,6 +99,7 @@ async function logAudit({ entityType, entityId = '', action, createdBy = '', bef
     return true;
   } catch (error) {
     console.error('❌ Error writing audit log:', error.message);
+    if (!isDevFallbackEnabled()) return false;
     const records = readAuditFile();
     records.unshift(record);
     writeAuditFile(records.slice(0, 1000));
@@ -106,7 +111,7 @@ async function listAuditLogs(limit = 100) {
   const safeLimit = Math.min(Math.max(Number(limit) || 100, 1), 500);
   try {
     const pool = await ensureAuditTable();
-    if (!pool) return readAuditFile().slice(0, safeLimit);
+    if (!pool) return isDevFallbackEnabled() ? readAuditFile().slice(0, safeLimit) : [];
     const [rows] = await pool.query(
       `SELECT id, entity_type, entity_id, action, created_by, before_json, after_json, changes_json, created_at
        FROM audit_logs ORDER BY created_at DESC, id DESC LIMIT ?`,
@@ -125,7 +130,7 @@ async function listAuditLogs(limit = 100) {
     }));
   } catch (error) {
     console.error('❌ Error listing audit logs:', error.message);
-    return readAuditFile().slice(0, safeLimit);
+    return isDevFallbackEnabled() ? readAuditFile().slice(0, safeLimit) : [];
   }
 }
 

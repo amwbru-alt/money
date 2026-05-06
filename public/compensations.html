@@ -109,6 +109,7 @@
   <div id="resultsContainer"></div>
 </template>
 
+<script src="/ui-utils.js"></script>
 <script>
   const REASONS = ['NRP', 'Почасовая оплата', 'Чеки', 'Стажировка', 'Аренда', 'Переклейка', 'Модульный ремонт', 'QR', 'Добавление ПБ'];
   const SPECIALIZATIONS = ['Мувер МСК', 'Инженер МСК', 'Инженер IOT', 'Курьер'];
@@ -256,5 +257,6 @@
   document.getElementById('mobileSidebarOverlay')?.addEventListener('click', () => { document.getElementById('mobileSidebar')?.classList.remove('open'); document.getElementById('mobileSidebarOverlay')?.classList.remove('open'); });
 </script>
 <script src="/shared-menu.js"></script>
+<script src="/shared-mobile-menu.js"></script>
 </body>
 </html>

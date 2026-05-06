@@ -1,5 +1,20 @@
 (function(){
   function go(path){ window.location.href = path; }
+  function renderUserTopBar(user){
+    let bar=document.getElementById('sharedUserTopBar');
+    if(!bar){
+      bar=document.createElement('div');
+      bar.id='sharedUserTopBar';
+      bar.style.cssText='position:fixed;top:10px;right:18px;z-index:9000;display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #e5e5ea;border-radius:999px;padding:8px 10px;box-shadow:0 4px 12px rgba(0,0,0,.08);font-size:13px;';
+      document.body.appendChild(bar);
+    }
+    bar.innerHTML=`<span><b>${user?.login||'—'}</b> · ${user?.role||'—'}</span><button type="button" id="sharedTopLogoutBtn" style="border:0;background:#eee;border-radius:999px;padding:6px 10px;cursor:pointer;">Выйти</button>`;
+    document.getElementById('sharedTopLogoutBtn')?.addEventListener('click', async()=>{
+      await fetch('/api/logout',{method:'POST'}).catch(()=>{});
+      window.location.href='/login';
+    });
+  }
+
   function renderDesktopMenu(){
     const host = document.getElementById('sharedDesktopSidebar');
     if(!host) return;
@@ -33,6 +48,7 @@
     fetch('/api/me').then(r=>r.json()).then(({user})=>{
       const el=document.getElementById('sharedUserLogin');
       if(el&&user) el.textContent=`${user.login} (${user.role || '—'})`;
+      if(user) renderUserTopBar(user);
     }).catch(()=>{});
     document.getElementById('sharedLogoutBtn')?.addEventListener('click', async()=>{
       await fetch('/api/logout',{method:'POST'}).catch(()=>{});

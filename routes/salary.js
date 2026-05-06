@@ -6,6 +6,7 @@ const { Parser } = require('json2csv');
 const { calculateSalary, generateSalaryReport } = require('../services/salaryCalculator');
 const { getSalarySettings } = require('../services/salarySettings');
 const { logAudit } = require('../services/auditService');
+const { csvTemplate } = require('../services/csvService');
 
 const router = express.Router();
 
@@ -18,6 +19,35 @@ const upload = multer({
         }
         cb(null, true);
     }
+});
+
+
+router.get('/template.csv', (req, res) => {
+    const csv = csvTemplate(
+        ['ID задачи', 'ID исполнителя', 'ФИО исполнителя', 'ID слота', 'ID локации', 'Название', 'ID вендинга', 'Тип задачи', 'План', 'Факт', 'Регион', 'Дата создания', 'Дата назначения', 'Итоговый статус', 'Дата итогового статуса', 'Резолюция'],
+        [{
+            'ID задачи': 'TASK-1',
+            'ID исполнителя': '100',
+            'ФИО исполнителя': 'Иванов Иван',
+            'ID слота': 'SLOT-1',
+            'ID локации': 'LOC-1',
+            'Название': 'Точка 1',
+            'ID вендинга': '12345',
+            'Тип задачи': 'Инж',
+            'План': '2026-05-06 10:00:00',
+            'Факт': '2026-05-06 10:30:00',
+            'Регион': 'Москва',
+            'Дата создания': '2026-05-06 09:00:00',
+            'Дата назначения': '2026-05-06 09:10:00',
+            'Итоговый статус': 'Выполнено',
+            'Дата итогового статуса': '2026-05-06 10:30:00',
+            'Резолюция': ''
+        }],
+        { delimiter: ',' }
+    );
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="salary_template.csv"');
+    res.send(csv);
 });
 
 router.post('/upload', upload.single('file'), async (req, res) => {
@@ -153,7 +183,7 @@ router.post('/upload', upload.single('file'), async (req, res) => {
         
     } catch (error) {
         console.error('Ошибка:', error);
-        res.status(500).json({ success: false, error: error.message });
+        res.status(500).json({ success: false, error: error.message, errors: [{ row: 0, column: 'file', value: req.file?.originalname || '', reason: error.message }] });
     }
 });
 

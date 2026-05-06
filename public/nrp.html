@@ -231,7 +231,7 @@
       <div style="border:2px dashed #cfcfcf; border-radius:18px; padding:14px; min-height:56px; margin-bottom:8px; text-align:center;">
         <input type="file" id="nrpFileDesktop" accept=".csv,.txt" style="display:none;">
         <button class="nrp-btn" id="uploadBtnDesktop" type="button" style="width:100%; background:transparent; border:0; font-size:36px;">📎 Файл</button>
-        <div style="text-align:right; margin-top:8px;"><a href="#" style="color:#888; font-size:20px;">Пример файла</a></div>
+        <div style="text-align:right; margin-top:8px;"><a href="/api/nrp/template.csv" style="color:#888; font-size:20px;">Скачать шаблон NRP</a></div>
       </div>
       <div id="uploadInfoDesktop" style="min-height:20px; font-size:20px; color:#666;"></div>
         <div id="uploadPreviewDesktop" class="upload-preview" style="display:none;"></div>
@@ -305,6 +305,7 @@
 </div>
 <div id="editOverlay" style="display:none; position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 10000;"></div>
 
+<script src="/ui-utils.js"></script>
 <script>
 function go(path){ window.location.href = path; }
 document.getElementById('mobileSlotsNrp')?.addEventListener('click',()=>go('/'));
@@ -632,12 +633,12 @@ async function handleHistory(e) {
     const response = await fetch(`/api/nrp/${encodeURIComponent(display)}/history`);
     const data = await response.json();
     const lines = (data.logs || []).slice(0, 10).map((log) => `${new Date(log.createdAt).toLocaleString('ru-RU')} — ${log.createdBy || '—'} — ${log.action}`);
-    alert(lines.length ? lines.join('\\n') : 'История пуста');
+    AppUI.notify(lines.length ? lines.join(' • ') : 'История пуста', lines.length ? 'info' : 'warning', 7000);
 }
 
 async function handleDelete(e) {
     const display = decodeURIComponent(e.currentTarget.getAttribute('data-display') || '');
-    if (!confirm(`Удалить запись ${display}?`)) return;
+    if (!(await AppUI.confirmDanger(`Удалить запись ${display}?`))) return;
     await deleteRow(display);
 }
 
@@ -672,11 +673,12 @@ async function uploadNrpWithInput(inputId) {
 
     const input = document.getElementById(inputId);
     const file = input?.files?.[0];
-    if (!file) { alert('Выберите файл для загрузки'); return; }
-    if (inputId === 'nrpFileDesktop' && !uploadPreviewReady) { alert('Сначала дождитесь успешного preview файла'); return; }
+    if (!file) { AppUI.notify('Выберите файл для загрузки', 'warning'); return; }
+    if (inputId === 'nrpFileDesktop' && !uploadPreviewReady) { AppUI.notify('Сначала дождитесь успешного preview файла', 'warning'); return; }
     const form = new FormData(); 
     form.append('file', file);
     
+    const doneLoading = AppUI.setLoading(document.getElementById(inputId === 'nrpFileDesktop' ? 'uploadCreateBtn' : 'uploadBtnMobile'), 'Идет импорт...');
     try {
         const response = await fetch('/api/nrp/upload', { method: 'POST', body: form });
         if (!response.ok) throw new Error(`Ошибка загрузки: ${response.status}`);
@@ -692,7 +694,9 @@ async function uploadNrpWithInput(inputId) {
         await renderTables();
     } catch (error) {
         console.error(error);
-        alert(error.message);
+        AppUI.notify(error.message, 'error');
+    } finally {
+        doneLoading();
     }
 }
 
@@ -704,10 +708,10 @@ async function syncFromMaster() {
         const response = await fetch('/api/nrp/sync-master', { method: 'POST' });
         const json = await response.json();
         if (!response.ok) throw new Error(json.error || 'Ошибка синхронизации');
-        alert(`Синхронизация завершена. Обновлено: ${json.updated}, пропущено: ${json.skipped}`);
+        AppUI.notify(`Синхронизация завершена. Обновлено: ${json.updated}, пропущено: ${json.skipped}`, 'success');
         await renderTables();
     } catch (error) {
-        alert(error.message);
+        AppUI.notify(error.message, 'error');
     }
 }
 
@@ -727,7 +731,7 @@ async function addManual(isDesktop = false) {
     const prefix = isDesktop ? 'Desktop' : '';
     const displayNumber = document.getElementById(`displayNumber${prefix}`).value;
     if (!displayNumber) {
-        alert('Номер аппарата обязателен');
+        AppUI.notify('Номер аппарата обязателен', 'warning');
         return;
     }
     
@@ -773,6 +777,8 @@ function currentNrpSearchQuery() {
 }
 
 function downloadNrp() {
+    const doneLoading = AppUI.setLoading(document.getElementById('downloadBtnDesktop') || document.getElementById('downloadBtnMobile'), 'Формируем CSV...');
+    setTimeout(doneLoading, 1200);
     const params = new URLSearchParams({ tab: activeTab });
     const query = currentNrpSearchQuery();
     if (query) params.set('q', query);
@@ -880,5 +886,6 @@ bindReasonSelect('editReason', 'editReasonOther');
 renderTables();
 </script>
 <script src="/shared-menu.js"></script>
+<script src="/shared-mobile-menu.js"></script>
 </body>
 </html>

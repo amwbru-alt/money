@@ -1,7 +1,8 @@
 const fs = require('fs');
 const path = require('path');
 const { TextDecoder } = require('util');
-const { getPool } = require('./db');
+const { getPool, isDevFallbackEnabled } = require('./db');
+const csvService = require('./csvService');
 
 const DATA_FILE = path.join(__dirname, '../data/nrp.json');
 const BASE_FILE = path.join(__dirname, '../data/nrp_base.json');
@@ -56,6 +57,7 @@ async function readNrpRecords({ includeDeleted = false } = {}) {
     try {
         const pool = await getPool();
         if (!pool) {
+            if (!isDevFallbackEnabled()) throw new Error('DB not connected; JSON fallback disabled outside dev mode');
             const records = readJsonFile(DATA_FILE);
             return includeDeleted ? records : records.filter((record) => !record.deletedAt);
         }
@@ -87,6 +89,7 @@ async function readNrpRecords({ includeDeleted = false } = {}) {
         })).filter((record) => includeDeleted || !record.deletedAt);
     } catch (error) {
         console.error('❌ Error reading records:', error.message);
+        if (!isDevFallbackEnabled()) throw error;
         return readJsonFile(DATA_FILE);
     }
 }
@@ -99,6 +102,7 @@ async function saveNrpRecords(records) {
     try {
         const pool = await getPool();
         if (!pool) {
+            if (!isDevFallbackEnabled()) throw new Error('DB not connected; JSON fallback disabled outside dev mode');
             saveJsonFile(DATA_FILE, normalized);
             return true;
         }
@@ -143,6 +147,7 @@ async function saveNrpRecords(records) {
         return true;
     } catch (error) {
         console.error('❌ Error saving records:', error.message);
+        if (!isDevFallbackEnabled()) throw error;
         saveJsonFile(DATA_FILE, normalized);
         return true;
     }
@@ -152,6 +157,7 @@ async function clearAllRecords() {
     try {
         const pool = await getPool();
         if (pool) await pool.query('DELETE FROM nrp_records');
+        else if (!isDevFallbackEnabled()) throw new Error('DB not connected; JSON fallback disabled outside dev mode');
         saveJsonFile(DATA_FILE, []);
         console.log('🗑️ All records cleared');
         return true;
@@ -227,73 +233,19 @@ function sortNrpRecords(records) {
 }
 
 function decodeBuffer(buffer) {
-    if (!buffer || !buffer.length) return '';
-    if (buffer[0] === 0xff && buffer[1] === 0xfe) return new TextDecoder('utf-16le').decode(buffer.subarray(2));
-    if (buffer[0] === 0xfe && buffer[1] === 0xff) return new TextDecoder('utf-16be').decode(buffer.subarray(2));
-    if (buffer[0] === 0xef && buffer[1] === 0xbb && buffer[2] === 0xbf) return buffer.subarray(3).toString('utf8');
-    if (buffer.subarray(0, Math.min(buffer.length, 200)).includes(0)) return new TextDecoder('utf-16le').decode(buffer);
-    return buffer.toString('utf8');
+    return csvService.decodeCsvBuffer(buffer);
 }
 
 function parseDelimitedLine(line, delimiter) {
-    const cells = [];
-    let cell = '';
-    let inQuotes = false;
-
-    for (let i = 0; i < line.length; i++) {
-        const char = line[i];
-        const next = line[i + 1];
-        if (char === '"') {
-            if (inQuotes && next === '"') {
-                cell += '"';
-                i += 1;
-            } else {
-                inQuotes = !inQuotes;
-            }
-        } else if (char === delimiter && !inQuotes) {
-            cells.push(cell);
-            cell = '';
-        } else {
-            cell += char;
-        }
-    }
-    cells.push(cell);
-    return cells;
+    return csvService.parseDelimitedLine(line, delimiter);
 }
 
 function splitRows(text) {
-    const rows = [];
-    let row = '';
-    let inQuotes = false;
-
-    for (let i = 0; i < text.length; i++) {
-        const char = text[i];
-        const next = text[i + 1];
-        if (char === '"') {
-            row += char;
-            if (inQuotes && next === '"') {
-                row += next;
-                i += 1;
-            } else {
-                inQuotes = !inQuotes;
-            }
-        } else if ((char === '\n' || char === '\r') && !inQuotes) {
-            if (row.trim()) rows.push(row.replace(/\r$/, ''));
-            row = '';
-            if (char === '\r' && next === '\n') i += 1;
-        } else {
-            row += char;
-        }
-    }
-    if (row.trim()) rows.push(row.replace(/\r$/, ''));
-    return rows;
+    return csvService.splitRows(text);
 }
 
 function detectDelimiter(headerLine) {
-    const delimiters = [';', '\t', ','];
-    return delimiters
-        .map((delimiter) => ({ delimiter, count: parseDelimitedLine(headerLine, delimiter).length }))
-        .sort((a, b) => b.count - a.count)[0].delimiter;
+    return csvService.detectDelimiter(headerLine);
 }
 
 function normalizeHeader(header) {
@@ -357,10 +309,13 @@ function validateNrpCsvHeaders(buffer) {
 
 function findRecordsMissingRequiredFields(records) {
     return records.map(normalizeRecord).reduce((missingRows, record, index) => {
-        const missingFields = REQUIRED_NRP_IMPORT_FIELDS
+        const row = index + 2;
+        const errors = REQUIRED_NRP_IMPORT_FIELDS
             .filter(([field]) => !record[field])
-            .map(([, title]) => title);
-        if (missingFields.length) missingRows.push({ row: index + 2, missingFields });
+            .map(([field, title]) => csvService.createImportError(row, title, record[field], 'Обязательное поле пустое'));
+        if (errors.length) {
+            missingRows.push({ row, missingFields: errors.map((error) => error.column), errors });
+        }
         return missingRows;
     }, []);
 }
@@ -397,9 +352,7 @@ function parseFlexibleBuffer(buffer) {
 }
 
 function csvEscape(value) {
-    const stringValue = String(value ?? '');
-    if (/[";\r\n]/.test(stringValue)) return `"${stringValue.replace(/"/g, '""')}"`;
-    return stringValue;
+    return csvService.csvEscape(value, ';');
 }
 
 function toCsv(records) {
@@ -411,6 +364,14 @@ function toCsv(records) {
         }).join(';'));
     });
     return `\uFEFF${lines.join('\n')}`;
+}
+
+
+function buildNrpTemplate() {
+    return csvService.csvTemplate(
+        ['display_number', 'place_name', 'address', 'reason', 'tracker', 'processing_status'],
+        [{ display_number: '12345', place_name: 'Название точки', address: 'Москва, улица 1', reason: 'Сервис', tracker: 'https://tracker.example/task', processing_status: 'new' }]
+    );
 }
 
 function readBaseRecords() {
@@ -528,6 +489,7 @@ module.exports = {
     validateNrpCsvHeaders,
     findRecordsMissingRequiredFields,
     toCsv,
+    buildNrpTemplate,
     readBaseRecords,
     saveBaseRecords,
     replaceWithIncomingByDisplayNumber,

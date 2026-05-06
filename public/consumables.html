@@ -71,6 +71,7 @@
 </template>
 
 <script src="/shared-menu.js"></script>
+<script src="/ui-utils.js"></script>
 <script>
 const STATUSES = [
   { value: 'issued', label: 'Выдано', className: 'status-issued' },
@@ -193,11 +194,11 @@ async function updateStatus(ctx,id,status){
   row.status = status;
   render(ctx);
   const res = await fetch(`/api/consumables/${id}/status`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status})});
-  if(!res.ok){row.status = previous; render(ctx); alert('Не удалось обновить статус'); return;}
+  if(!res.ok){row.status = previous; render(ctx); AppUI.notify('Не удалось обновить статус','error'); return;}
   await loadRows(ctx);
 }
 async function deleteRecord(ctx,id){
-  if(!confirm('Удалить запись о расходнике?')) return;
+  if(!(await AppUI.confirmDanger('Удалить запись о расходнике?'))) return;
   await fetch(`/api/consumables/${id}`,{method:'DELETE'});
   await loadRows(ctx);
 }
@@ -211,5 +212,6 @@ document.getElementById('closeSidebarConsumables')?.addEventListener('click',()=
 document.getElementById('mobileSidebarOverlayConsumables')?.addEventListener('click',()=>{mobileSidebarConsumables.classList.remove('open');mobileSidebarOverlayConsumables.classList.remove('open')});
 document.querySelectorAll('[data-go]').forEach(item=>item.addEventListener('click',()=>go(item.dataset.go)));
 </script>
+<script src="/shared-mobile-menu.js"></script>
 </body>
 </html>

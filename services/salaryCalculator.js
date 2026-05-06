@@ -1,5 +1,6 @@
 const { findVendor } = require('./vendorMap');
 const { DEFAULT_SALARY_SETTINGS, normalizeSalarySettings } = require('./salarySettings');
+const { parseCsvFile } = require('./csvService');
 
 // Категории задач
 const ENGINEERING_TASKS = [
@@ -143,40 +144,16 @@ function applyMoverDailyFixedPay(emp, daily, settings = DEFAULT_SALARY_SETTINGS)
     emp.totalSum += delta;
 }
 
-function readCSVAsArray(filePath, fs) {
-    return new Promise((resolve, reject) => {
-        const content = fs.readFileSync(filePath, 'utf8');
-        const lines = content.split(/\r?\n/);
-        const result = [];
-        
-        for (const line of lines) {
-            if (!line.trim()) continue;
-            const values = [];
-            let inQuotes = false;
-            let currentValue = '';
-            
-            for (let i = 0; i < line.length; i++) {
-                const char = line[i];
-                if (char === '"') {
-                    inQuotes = !inQuotes;
-                } else if (char === ',' && !inQuotes) {
-                    values.push(currentValue);
-                    currentValue = '';
-                } else {
-                    currentValue += char;
-                }
-            }
-            values.push(currentValue);
-            result.push(values.map(v => v.replace(/^"|"$/g, '').trim()));
-        }
-        resolve(result);
-    });
+function readCSVAsArray(filePath) {
+    const parsed = parseCsvFile(filePath, { headers: false });
+    return Promise.resolve(parsed.rows.map((row) => row.values));
 }
+
 
 async function calculateSalary(filePath, fs, groupIntervalMinutes = 30, fileType = 'general', salarySettings = DEFAULT_SALARY_SETTINGS) {
     const normalizedSalarySettings = normalizeSalarySettings(salarySettings);
     const rates = buildRates(normalizedSalarySettings);
-    const rows = await readCSVAsArray(filePath, fs);
+    const rows = await readCSVAsArray(filePath);
     
     if (rows.length === 0) throw new Error('Файл пуст');
 

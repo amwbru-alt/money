@@ -253,7 +253,7 @@ async function startServer() {
                 console.warn('⚠️ MySQL недоступен: функции с сохранением в базе могут не работать');
             }
         } catch (error) {
-            console.error('⚠️ Ошибка инициализации MySQL, используется JSON fallback:', error.message);
+            console.error('⚠️ Ошибка инициализации MySQL:', error.message);
         }
     }
 
