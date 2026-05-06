@@ -3,7 +3,7 @@ const { getPool } = require('../services/db');
 
 const router = express.Router();
 
-const REASONS = ['NRP', 'Почасовая оплата', 'Проблемы', 'QR', 'Добавление ПБ'];
+const REASONS = ['NRP', 'Почасовая оплата', 'Чеки', 'Стажировка', 'Аренда', 'Переклейка', 'Модульный ремонт', 'QR', 'Добавление ПБ'];
 const SPECIALIZATIONS = ['Мувер МСК', 'Инженер МСК', 'Инженер IOT', 'Курьер'];
 
 let compensationsTablePromise = null;
