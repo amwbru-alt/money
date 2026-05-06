@@ -65,7 +65,7 @@ function filterNrpRecords(records, { tab = 'tracker', query = '' } = {}) {
     const requestTab = String(getFirstQueryValue(tab) || 'tracker');
     const normalizedTab = ['tracker', 'observed', 'important', 'unprocessed'].includes(requestTab) ? requestTab : 'tracker';
     const normalizedQuery = String(getFirstQueryValue(query) || '').trim();
-    const source = records.filter((record) => {
+    const source = normalizedQuery ? records : records.filter((record) => {
         if (normalizedTab === 'observed') return Boolean(record.isObserved);
         if (normalizedTab === 'important') return Boolean(record.isImportant);
         if (normalizedTab === 'unprocessed') return isUnprocessed(record);

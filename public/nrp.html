@@ -152,7 +152,7 @@
                 <button class="nrp-tab-btn active" type="button" data-tab="tracker">С трекером</button>
                 <button class="nrp-tab-btn" type="button" data-tab="observed">Наблюдать</button>
                 <button class="nrp-tab-btn" type="button" data-tab="important">Важные</button>
-                <button class="nrp-tab-btn" type="button" data-tab="unprocessed">Не обработанные</button>
+                <button class="nrp-tab-btn" type="button" data-tab="unprocessed">Новые</button>
             </div>
             <div class="nrp-legend">
                 <span class="nrp-legend-item"><span class="nrp-legend-dot nrp-dot-needs-action"></span>Нужно действие</span>
@@ -194,7 +194,7 @@
                         <button class="nrp-tab-btn active" type="button" data-tab="tracker">С трекером</button>
                         <button class="nrp-tab-btn" type="button" data-tab="observed">Наблюдать</button>
                         <button class="nrp-tab-btn" type="button" data-tab="important">Важные</button>
-                        <button class="nrp-tab-btn" type="button" data-tab="unprocessed">Не обработанные</button>
+                        <button class="nrp-tab-btn" type="button" data-tab="unprocessed">Новые</button>
                     </div>
                     <div class="nrp-legend">
                         <span class="nrp-legend-item"><span class="nrp-legend-dot nrp-dot-needs-action"></span>Нужно действие</span>
@@ -419,7 +419,7 @@ async function renderTables() {
     const data = await response.json();
     
     const query = (document.getElementById('searchDisplayDesktop')?.value || document.getElementById('searchDisplayMobile')?.value || '').trim();
-    const source = data.filter((r) => {
+    const source = query ? data : data.filter((r) => {
         if (activeTab === 'observed') return !!r.isObserved;
         if (activeTab === 'important') return !!r.isImportant;
         if (activeTab === 'unprocessed') return isUnprocessed(r);
