@@ -2,6 +2,7 @@ const express = require('express');
 const path = require('path');
 const fs = require('fs');
 const https = require('https');
+const crypto = require('crypto');
 const routes = require('./routes');
 const BASIC_AUTH_USERS = require('./config/authUsers');
 const { initDb, hasConfig } = require('./services/db');
@@ -11,9 +12,31 @@ const PORT = parseInt(process.env.PORT || '443', 10);
 const DOMAIN = process.env.DOMAIN || 'sv-bz.ru';
 const HOST = process.env.HOST || '0.0.0.0';
 const AUTH_COOKIE = 'app_auth';
+const AUTH_SECRET = process.env.AUTH_SECRET || 'money-app-auth-secret';
 
 
 
+
+
+function signAuth(login) {
+    const payload = Buffer.from(JSON.stringify({ login, ts: Date.now() })).toString('base64url');
+    const sig = crypto.createHmac('sha256', AUTH_SECRET).update(payload).digest('base64url');
+    return `${payload}.${sig}`;
+}
+
+function verifyAuthToken(token) {
+    if (!token || !token.includes('.')) return null;
+    const [payload, sig] = token.split('.');
+    const expected = crypto.createHmac('sha256', AUTH_SECRET).update(payload).digest('base64url');
+    if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
+    try {
+        const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+        const user = BASIC_AUTH_USERS.find((item) => item.login === parsed.login);
+        return user ? { login: user.login } : null;
+    } catch (e) {
+        return null;
+    }
+}
 
 function parseCookies(req) {
     const header = req.headers.cookie || '';
@@ -23,37 +46,44 @@ function parseCookies(req) {
     }));
 }
 
-function hasSessionAuth(req) {
+function getSessionUser(req) {
     const cookies = parseCookies(req);
-    return cookies[AUTH_COOKIE] === '1';
+    return verifyAuthToken(cookies[AUTH_COOKIE]);
+}
+
+function setRequestUser(req, user) {
+    if (user) req.authUser = user;
+    return user;
+}
+
+function hasSessionAuth(req) {
+    return Boolean(setRequestUser(req, getSessionUser(req)));
 }
 
 function requirePageAuth(req, res, next) {
-    const openPaths = ['/login', '/api/login'];
+    const openPaths = ['/login', '/api/login', '/style.css'];
     if (openPaths.includes(req.path)) return next();
     if (hasSessionAuth(req)) return next();
     return res.redirect('/login');
 }
 
-function hasValidBasicAuth(req) {
+function getValidBasicAuthUser(req) {
     const header = req.headers.authorization || '';
-    if (!header.startsWith('Basic ')) {
-        return false;
-    }
+    if (!header.startsWith('Basic ')) return null;
 
     const encoded = header.slice(6);
     let decoded = '';
     try {
         decoded = Buffer.from(encoded, 'base64').toString('utf8');
     } catch (e) {
-        return false;
+        return null;
     }
 
     const separatorIndex = decoded.indexOf(':');
     const login = separatorIndex >= 0 ? decoded.slice(0, separatorIndex) : '';
     const password = separatorIndex >= 0 ? decoded.slice(separatorIndex + 1) : '';
-
-    return BASIC_AUTH_USERS.some((user) => user.login === login && user.password === password);
+    const user = BASIC_AUTH_USERS.find((item) => item.login === login && item.password === password);
+    return user ? { login: user.login } : null;
 }
 
 function requireAuthForActions(req, res, next) {
@@ -61,7 +91,7 @@ function requireAuthForActions(req, res, next) {
     const isReadOnlyMethod = req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS';
     if (isReadOnlyMethod) return next();
 
-    if (hasSessionAuth(req) || hasValidBasicAuth(req)) return next();
+    if (hasSessionAuth(req) || setRequestUser(req, getValidBasicAuthUser(req))) return next();
 
     return res.status(401).json({ error: 'Требуется авторизация для изменения данных' });
 }
@@ -72,16 +102,20 @@ app.locals.workshiftsDir = process.env.WORKSHIFTS_DIR || 'C:\\Users\\Админ�
 
 // Middleware
 app.use(express.json());
-app.use(express.static('public'));
 app.use(requirePageAuth);
+app.use(express.static('public'));
 app.use('/api', requireAuthForActions);
 
 app.post('/api/login', (req, res) => {
     const { login, password } = req.body || {};
-    const ok = BASIC_AUTH_USERS.some((u) => u.login === login && u.password === password);
-    if (!ok) return res.status(401).json({ error: 'Неверные данные' });
-    res.setHeader('Set-Cookie', `${AUTH_COOKIE}=1; Path=/; HttpOnly; SameSite=Lax`);
-    return res.json({ success: true });
+    const user = BASIC_AUTH_USERS.find((u) => u.login === login && u.password === password);
+    if (!user) return res.status(401).json({ error: 'Неверные данные' });
+    res.setHeader('Set-Cookie', `${AUTH_COOKIE}=${encodeURIComponent(signAuth(user.login))}; Path=/; HttpOnly; SameSite=Lax`);
+    return res.json({ success: true, user: { login: user.login } });
+});
+
+app.get('/api/me', (req, res) => {
+    return res.json({ user: req.authUser || null });
 });
 
 app.get('/login', (req, res) => {

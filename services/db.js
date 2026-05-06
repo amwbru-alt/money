@@ -81,9 +81,15 @@ async function initDb() {
       is_important TINYINT(1) NOT NULL DEFAULT 0,
       is_tracker_task TINYINT(1) NOT NULL DEFAULT 0,
       is_observed TINYINT(1) NOT NULL DEFAULT 0,
+      created_by VARCHAR(128),
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
+
+    const [nrpCreatedByColumns] = await pool.query("SHOW COLUMNS FROM nrp_records LIKE 'created_by'");
+    if (!nrpCreatedByColumns.length) {
+      await pool.query('ALTER TABLE nrp_records ADD COLUMN created_by VARCHAR(128) NULL AFTER is_observed');
+    }
     
 
     await pool.query(`CREATE TABLE IF NOT EXISTS compensations (

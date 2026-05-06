@@ -82,6 +82,8 @@
         .upload-tab-panel.active { display:block; }
         .upload-single-grid { display:grid; grid-template-columns:1fr; gap:10px; }
         .upload-single-grid input,.upload-single-grid select { padding:12px; border:1px solid #ddd; border-radius:12px; background:#fff; font-family:inherit; }
+        .user-badge { display:inline-flex; align-items:center; gap:6px; border-radius:999px; padding:4px 9px; font-size:12px; font-weight:700; color:#1d1d1f; }
+        .user-badge-dot { width:8px; height:8px; border-radius:50%; display:inline-block; }
     </style>
 </head>
 <body data-page="nrp">
@@ -120,6 +122,12 @@
                 <input id="placeName" placeholder="Название">
                 <input id="displayNumber" placeholder="Номер аппарата">
                 <input id="address" placeholder="Адрес">
+                <input id="tracker" placeholder="Ссылка на трекер">
+                <select id="nrpStatus" style="padding:8px;border:1px solid var(--border-color);border-radius:8px;">
+                    <option value="tracker">С трекером</option>
+                    <option value="observed">Наблюдать</option>
+                    <option value="important">Важное</option>
+                </select>
                 <select id="reason" style="padding:8px;border:1px solid var(--border-color);border-radius:8px;">
                     <option value="">Причина</option>
                     <option>Администрация выключает</option>
@@ -225,6 +233,11 @@
         <input id="displayNumberDesktop" placeholder="Номер аппарата">
         <input id="addressDesktop" placeholder="Адрес">
         <input id="trackerDesktop" placeholder="Ссылка на трекер">
+        <select id="nrpStatusDesktop">
+            <option value="tracker">С трекером</option>
+            <option value="observed">Наблюдать</option>
+            <option value="important">Важное</option>
+        </select>
         <select id="reasonDesktop">
             <option value="">Причина</option>
             <option>Администрация выключает</option>
@@ -362,7 +375,8 @@ function matchesNrpSearch(record, query) {
         record.tracker,
         record.status,
         record.franchiseeName,
-        record.b2b
+        record.b2b,
+        record.createdBy
     ].map((value) => String(value || '').toLowerCase()).join(' ');
     return haystack.includes(query.toLowerCase());
 }
@@ -373,6 +387,21 @@ function getTrackerDisplay(record) {
     const label = `${tracker.substring(0, 50)}${tracker.length > 50 ? '...' : ''}`;
     const href = /^https?:\/\//i.test(tracker) ? tracker : `https://${tracker}`;
     return `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" class="tracker-link">${escapeHtml(label)}</a>`;
+}
+
+
+function userColor(login) {
+    const palette = ['#FFE08A', '#B8F7D4', '#BFD7FF', '#FFC6E0', '#D8C2FF', '#BDF4FF'];
+    const text = String(login || 'unknown');
+    let hash = 0;
+    for (let i = 0; i < text.length; i++) hash = (hash * 31 + text.charCodeAt(i)) >>> 0;
+    return palette[hash % palette.length];
+}
+
+function getUserBadge(record) {
+    const login = record.createdBy || '—';
+    const color = userColor(login);
+    return `<span class="user-badge" style="background:${color}"><span class="user-badge-dot" style="background:${color}"></span>${escapeHtml(login)}</span>`;
 }
 
 async function renderTables() {
@@ -406,6 +435,7 @@ async function renderTables() {
             <td>${escapeHtml(r.address)}</td>
             <td>${escapeHtml(r.reason)}</td>
             <td>${trackerDisplay}</td>
+            <td>${getUserBadge(r)}</td>
             <td>
                 <div class="actions-wrap">
                     <button type="button" class="action-btn menu-toggle-btn" data-display="${encodeURIComponent(r.displayNumber || '')}" title="Действия">
@@ -441,10 +471,11 @@ async function renderTables() {
             <th>Адрес</th>
             <th>Причина</th>
             <th>Трекер</th>
+            <th>Добавил</th>
             <th>Действия</th>
         </tr>
     </thead>
-    <tbody>${rows || '<tr><td colspan="7">Нет данных</td></tr>'}</tbody>`;
+    <tbody>${rows || '<tr><td colspan="8">Нет данных</td></tr>'}</tbody>`;
 
     const mobileRows = filtered.map((r, index) => {
         const status = getNrpStatus(r);
@@ -461,6 +492,7 @@ async function renderTables() {
                 <p><b>PlaceName:</b> ${escapeHtml(r.placeName) || '—'}</p>
                 <p><b>Причина:</b> ${escapeHtml(r.reason) || '—'}</p>
                 <p><b>Трекер:</b> ${trackerDisplay}</p>
+                <p><b>Добавил:</b> ${getUserBadge(r)}</p>
                 <div class="mobile-actions">
                     <button class="menu-btn edit-row-btn" data-display="${encodeURIComponent(r.displayNumber || '')}">✏️ Редактировать</button>
                     <button class="menu-btn important-row-btn" data-display="${encodeURIComponent(r.displayNumber || '')}" data-important="${r.isImportant ? '1' : '0'}">${r.isImportant ? '⭐ Снять важность' : '⭐ Важная'}</button>
@@ -639,6 +671,7 @@ async function addManual(isDesktop = false) {
     const reason = document.getElementById(`reason${prefix}`).value;
     const reasonOther = document.getElementById(`reasonOther${prefix}`).value;
     const finalReason = reason === 'Другое' ? reasonOther : reason;
+    const selectedStatus = document.getElementById(`nrpStatus${prefix}`)?.value || 'tracker';
     
     await fetch('/api/nrp', {
         method: 'POST',
@@ -648,7 +681,11 @@ async function addManual(isDesktop = false) {
             displayNumber: displayNumber,
             address: document.getElementById(`address${prefix}`).value,
             reason: finalReason,
-            tracker: document.getElementById(`tracker${prefix}`)?.value || ''
+            tracker: document.getElementById(`tracker${prefix}`)?.value || '',
+            status: selectedStatus,
+            isTrackerTask: selectedStatus === 'tracker',
+            isObserved: selectedStatus === 'observed',
+            isImportant: selectedStatus === 'important'
         })
     });
     
@@ -660,6 +697,8 @@ async function addManual(isDesktop = false) {
     if (trackerInput) trackerInput.value = '';
     document.getElementById(`reason${prefix}`).value = '';
     document.getElementById(`reasonOther${prefix}`).value = '';
+    const statusInput = document.getElementById(`nrpStatus${prefix}`);
+    if (statusInput) statusInput.value = 'tracker';
     if (isDesktop) closeUploadModal();
     
     await renderTables();
