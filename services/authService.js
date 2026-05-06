@@ -41,6 +41,16 @@ function normalizePermissions(role, permissions = null) {
   return base;
 }
 
+
+function validatePasswordStrength(password, label = 'Пароль') {
+  const normalized = normalizePassword(password);
+  if (normalized.length < 8) throw new Error(`${label} должен быть не короче 8 символов`);
+  if (!/[A-Za-zА-Яа-я]/.test(normalized) || !/\d/.test(normalized)) {
+    throw new Error(`${label} должен содержать буквы и цифры`);
+  }
+  return normalized;
+}
+
 function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
   const hash = crypto.pbkdf2Sync(normalizePassword(password), salt, PBKDF2_ITERATIONS, KEY_LENGTH, DIGEST).toString('hex');
   return { salt, hash };
@@ -181,7 +191,7 @@ async function createUser({ login, password, role, permissions }) {
   const normalizedPassword = normalizePassword(password);
   const normalizedRole = normalizeRole(role);
   if (!normalizedLogin) throw new Error('Логин обязателен');
-  if (normalizedPassword.length < 4) throw new Error('Пароль должен быть не короче 4 символов');
+  validatePasswordStrength(normalizedPassword);
 
   const pool = await ensureAuthTable();
   const { salt, hash } = hashPassword(normalizedPassword);
@@ -227,7 +237,7 @@ async function updateUser(id, { password, role, isActive, permissions }, actorUs
   }
   if (password) {
     const normalizedPassword = normalizePassword(password);
-    if (normalizedPassword.length < 4) throw new Error('Пароль должен быть не короче 4 символов');
+    validatePasswordStrength(normalizedPassword);
     const { salt, hash } = hashPassword(normalizedPassword);
     updates.push('password_hash = ?', 'password_salt = ?');
     values.push(hash, salt);
@@ -245,7 +255,7 @@ async function updateUser(id, { password, role, isActive, permissions }, actorUs
 
 async function changeOwnPassword(userId, currentPassword, newPassword) {
   const normalizedNewPassword = normalizePassword(newPassword);
-  if (normalizedNewPassword.length < 4) throw new Error('Новый пароль должен быть не короче 4 символов');
+  validatePasswordStrength(normalizedNewPassword, 'Новый пароль');
   const pool = await ensureAuthTable();
   const [rows] = await pool.query('SELECT id, login, password_hash, password_salt FROM app_users WHERE id = ? AND is_active = 1 LIMIT 1', [userId]);
   if (!rows.length) throw new Error('Пользователь не найден');
@@ -298,6 +308,7 @@ module.exports = {
   PERMISSIONS,
   ROLE_PERMISSIONS,
   normalizePermissions,
+  validatePasswordStrength,
   canAccessModule,
   canExportCsv,
   canDeleteRecords
