@@ -4,6 +4,8 @@ const path = require('path');
 const multer = require('multer');
 const { Parser } = require('json2csv');
 const { calculateSalary, generateSalaryReport } = require('../services/salaryCalculator');
+const { getSalarySettings } = require('../services/salarySettings');
+const { logAudit } = require('../services/auditService');
 
 const router = express.Router();
 
@@ -30,7 +32,8 @@ router.post('/upload', upload.single('file'), async (req, res) => {
         console.log(`📊 Интервал группировки: ${groupIntervalMinutes} мин`);
         console.log(`📁 Тип файла: ${fileType}`);
         
-        const { employees, visits } = await calculateSalary(filePath, fs, groupIntervalMinutes, fileType);
+        const salarySettings = await getSalarySettings();
+        const { employees, visits } = await calculateSalary(filePath, fs, groupIntervalMinutes, fileType, salarySettings);
         
         // Собираем все даты
         const allDates = new Set();
@@ -122,10 +125,19 @@ router.post('/upload', upload.single('file'), async (req, res) => {
             if (fs.existsSync(outputPath)) fs.unlinkSync(outputPath);
         }, 60000);
         
+        await logAudit({
+            entityType: 'salary',
+            entityId: path.basename(outputPath),
+            action: 'calculate',
+            createdBy: req.authUser?.login || '',
+            after: { fileName: req.file.originalname, fileType, groupIntervalMinutes, salarySettings }
+        });
+
         res.json({
             success: true,
             csvData: csv,
             filename: path.basename(outputPath),
+            salarySettings: salarySettings,
             stats: {
                 totalEmployees: employees.size,
                 totalShifts: totalShifts,

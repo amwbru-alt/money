@@ -69,10 +69,12 @@ async function initDb() {
       login VARCHAR(128) NOT NULL UNIQUE,
       password_hash VARCHAR(255) NOT NULL,
       password_salt VARCHAR(64) NOT NULL,
+      role VARCHAR(32) NOT NULL DEFAULT 'viewer',
       is_active TINYINT(1) NOT NULL DEFAULT 1,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-      INDEX idx_app_users_login_active (login, is_active)
+      INDEX idx_app_users_login_active (login, is_active),
+      INDEX idx_app_users_role (role)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
 
     await pool.query(`CREATE TABLE IF NOT EXISTS nrp_records (
@@ -97,6 +99,11 @@ async function initDb() {
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
+
+    const [appUserRoleColumns] = await pool.query("SHOW COLUMNS FROM app_users LIKE 'role'");
+    if (!appUserRoleColumns.length) {
+      await pool.query("ALTER TABLE app_users ADD COLUMN role VARCHAR(32) NOT NULL DEFAULT 'viewer' AFTER password_salt");
+    }
 
     const [nrpCreatedByColumns] = await pool.query("SHOW COLUMNS FROM nrp_records LIKE 'created_by'");
     if (!nrpCreatedByColumns.length) {
@@ -145,6 +152,35 @@ async function initDb() {
       INDEX idx_consumables_fio (fio),
       INDEX idx_consumables_item_name (item_name)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
+
+
+    await pool.query(`CREATE TABLE IF NOT EXISTS audit_logs (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      entity_type VARCHAR(64) NOT NULL,
+      entity_id VARCHAR(128),
+      action VARCHAR(64) NOT NULL,
+      created_by VARCHAR(128),
+      before_json JSON NULL,
+      after_json JSON NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_audit_entity (entity_type, entity_id),
+      INDEX idx_audit_created_at (created_at),
+      INDEX idx_audit_created_by (created_by)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
+
+    await pool.query(`CREATE TABLE IF NOT EXISTS salary_settings (
+      id TINYINT PRIMARY KEY DEFAULT 1,
+      engineering_rate DECIMAL(12,2) NOT NULL DEFAULT 600,
+      iot_rate DECIMAL(12,2) NOT NULL DEFAULT 1000,
+      mover_rate DECIMAL(12,2) NOT NULL DEFAULT 200,
+      courier_rate DECIMAL(12,2) NOT NULL DEFAULT 85,
+      mover_fixed_pay DECIMAL(12,2) NOT NULL DEFAULT 3000,
+      mover_fixed_min INT NOT NULL DEFAULT 11,
+      mover_fixed_max INT NOT NULL DEFAULT 15,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
+
+    await pool.query(`INSERT INTO salary_settings (id) VALUES (1) ON DUPLICATE KEY UPDATE id = id`);
     console.log('✅ Database initialized successfully');
     return true;
   } catch (error) {

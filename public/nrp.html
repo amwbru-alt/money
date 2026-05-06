@@ -152,6 +152,7 @@
                 <button class="nrp-tab-btn active" type="button" data-tab="tracker">С трекером</button>
                 <button class="nrp-tab-btn" type="button" data-tab="observed">Наблюдать</button>
                 <button class="nrp-tab-btn" type="button" data-tab="important">Важные</button>
+                <button class="nrp-tab-btn" type="button" data-tab="unprocessed">Новые</button>
             </div>
             <div class="nrp-legend">
                 <span class="nrp-legend-item"><span class="nrp-legend-dot nrp-dot-needs-action"></span>Нужно действие</span>
@@ -193,6 +194,7 @@
                         <button class="nrp-tab-btn active" type="button" data-tab="tracker">С трекером</button>
                         <button class="nrp-tab-btn" type="button" data-tab="observed">Наблюдать</button>
                         <button class="nrp-tab-btn" type="button" data-tab="important">Важные</button>
+                        <button class="nrp-tab-btn" type="button" data-tab="unprocessed">Новые</button>
                     </div>
                     <div class="nrp-legend">
                         <span class="nrp-legend-item"><span class="nrp-legend-dot nrp-dot-needs-action"></span>Нужно действие</span>
@@ -353,8 +355,12 @@ function isTrackerGroup(record) {
     return hasTracker(record) || !!record.isTrackerTask;
 }
 
-function isAnyNrpGroup(record) {
-    return isTrackerGroup(record) || !!record.isObserved || !!record.isImportant;
+function activeNrpFilterCount(record) {
+    return [isTrackerGroup(record), !!record.isObserved, !!record.isImportant].filter(Boolean).length;
+}
+
+function isUnprocessed(record) {
+    return !!record.isNew || activeNrpFilterCount(record) !== 1;
 }
 
 function getNrpStatus(record) {
@@ -413,9 +419,10 @@ async function renderTables() {
     const data = await response.json();
     
     const query = (document.getElementById('searchDisplayDesktop')?.value || document.getElementById('searchDisplayMobile')?.value || '').trim();
-    const source = query ? data.filter(isAnyNrpGroup) : data.filter((r) => {
+    const source = query ? data : data.filter((r) => {
         if (activeTab === 'observed') return !!r.isObserved;
         if (activeTab === 'important') return !!r.isImportant;
+        if (activeTab === 'unprocessed') return isUnprocessed(r);
         return isTrackerGroup(r);
     });
     const filtered = source.filter((r) => matchesNrpSearch(r, query));
@@ -619,9 +626,7 @@ async function uploadNrpWithInput(inputId) {
         const response = await fetch('/api/nrp/upload', { method: 'POST', body: form });
         if (!response.ok) throw new Error(`Ошибка загрузки: ${response.status}`);
         const json = await response.json();
-        const info = json.baselineCreated
-            ? `Базовый файл сохранен: ${json.total || 0} записей`
-            : `В файле: ${json.uploaded || 0}, добавлено новых: ${json.added || 0}, удалено: ${json.removed || 0}, всего: ${json.total || 0}`;
+        const info = `В файле: ${json.uploaded || 0}, добавлено новых: ${json.added || 0}, пропущено дублей: ${json.skippedDuplicates || 0}, всего: ${json.total || 0}`;
         const infoEl = document.getElementById(inputId === 'nrpFileDesktop' ? 'uploadInfoDesktop' : 'uploadInfo'); 
         if (infoEl) infoEl.textContent = info;
         if (inputId === 'nrpFileDesktop') closeUploadModal();
@@ -704,7 +709,16 @@ async function addManual(isDesktop = false) {
     await renderTables();
 }
 
-function downloadNrp() { window.location.href = '/api/nrp/download'; }
+function currentNrpSearchQuery() {
+    return (document.getElementById('searchDisplayDesktop')?.value || document.getElementById('searchDisplayMobile')?.value || '').trim();
+}
+
+function downloadNrp() {
+    const params = new URLSearchParams({ tab: activeTab });
+    const query = currentNrpSearchQuery();
+    if (query) params.set('q', query);
+    window.location.href = `/api/nrp/download?${params.toString()}`;
+}
 
 async function editRow(displayNumber) {
     const response = await fetch('/api/nrp');
