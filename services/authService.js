@@ -36,10 +36,10 @@ function safeEqualHex(a, b) {
 
 function getSeedUsers() {
   return CONFIG_AUTH_USERS
-    .map((user, index) => ({
+    .map((user) => ({
       login: normalizeLogin(user.login),
       password: normalizePassword(user.password),
-      role: normalizeRole(user.role || (index === 0 ? 'admin' : 'manager'))
+      role: normalizeRole(user.role || 'admin')
     }))
     .filter((user) => user.login && user.password);
 }
@@ -82,12 +82,14 @@ async function seedAuthUsersFromConfig() {
 
   if (!authUsersSeedPromise) {
     authUsersSeedPromise = (async () => {
+      const [[{ count }]] = await pool.query('SELECT COUNT(*) AS count FROM app_users');
+      if (Number(count) > 0) return;
+
       for (const user of getSeedUsers()) {
         const { salt, hash } = hashPassword(user.password);
         await pool.query(
           `INSERT INTO app_users (login, password_hash, password_salt, role, is_active)
-           VALUES (?, ?, ?, ?, 1)
-           ON DUPLICATE KEY UPDATE role = VALUES(role)`,
+           VALUES (?, ?, ?, ?, 1)`,
           [user.login, hash, salt, user.role]
         );
       }

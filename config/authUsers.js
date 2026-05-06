@@ -1,5 +1,5 @@
+// Только первичный bootstrap-администратор для пустой базы.
+// Все остальные пользователи создаются и меняются через /settings.
 module.exports = [
-  { login: 'LifeGold', password: '852456zxC', role: 'admin' },
-  { login: 'rollands', password: 'q1w2e3r4', role: 'manager' },
-  { login: 'User1', password: 'qwerty', role: 'viewer' }
+  { login: 'LifeGold', password: '852456zxC', role: 'admin' }
 ];
