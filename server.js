@@ -5,7 +5,7 @@ const https = require('https');
 const crypto = require('crypto');
 const routes = require('./routes');
 const { initDb, hasConfig } = require('./services/db');
-const { findActiveUser, verifyCredentials, seedAuthUsersFromConfig, canManageUsers, canMutateData } = require('./services/authService');
+const { findActiveUser, verifyCredentials, seedAuthUsersFromConfig, changeOwnPassword, canManageUsers, canMutateData, canAccessModule, canExportCsv, canDeleteRecords } = require('./services/authService');
 
 const app = express();
 const PORT = parseInt(process.env.PORT || '443', 10);
@@ -59,6 +59,19 @@ async function hasSessionAuth(req) {
     return Boolean(setRequestUser(req, await getSessionUser(req)));
 }
 
+
+function moduleForPath(pathname) {
+    if (pathname.startsWith('/api/nrp') || pathname === '/nrp' || pathname === '/nrp.html') return 'nrp';
+    if (pathname.startsWith('/api/salary') || pathname === '/salary' || pathname === '/salary.html') return 'salary';
+    if (pathname.startsWith('/api/compensations') || pathname === '/compensations' || pathname === '/compensations.html') return 'compensations';
+    if (pathname.startsWith('/api/consumables') || pathname === '/consumables' || pathname === '/consumables.html') return 'consumables';
+    return '';
+}
+
+function isCsvExportPath(pathname) {
+    return /download|export/.test(pathname) || pathname.endsWith('.csv');
+}
+
 async function requirePageAuth(req, res, next) {
     const openPaths = ['/login', '/api/login', '/style.css'];
     if (openPaths.includes(req.path)) return next();
@@ -67,6 +80,10 @@ async function requirePageAuth(req, res, next) {
         if (setRequestUser(req, user)) {
             if (req.path === '/settings.html' && !canManageUsers(user)) {
                 return res.status(403).send('Недостаточно прав: нужны права администратора');
+            }
+            const moduleName = moduleForPath(req.path);
+            if (moduleName && !canAccessModule(user, moduleName)) {
+                return res.status(403).send('Нет доступа к разделу');
             }
             return next();
         }
@@ -97,13 +114,25 @@ async function getValidBasicAuthUser(req) {
 async function requireAuthForActions(req, res, next) {
     if (req.path === '/login' || req.path === '/logout') return next();
     const isReadOnlyMethod = req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS';
-    if (isReadOnlyMethod) return next();
 
     try {
         const user = await getSessionUser(req) || await getValidBasicAuthUser(req);
         if (!setRequestUser(req, user)) {
             return res.status(401).json({ error: 'Требуется авторизация для изменения данных' });
         }
+        if (req.path === '/me/password') return next();
+        const moduleName = moduleForPath(req.path);
+        if (moduleName && !canAccessModule(user, moduleName)) {
+            return res.status(403).json({ error: 'Нет доступа к разделу' });
+        }
+        if (isCsvExportPath(req.path) && !canExportCsv(user)) {
+            return res.status(403).json({ error: 'Нет права выгрузки CSV' });
+        }
+        if (isReadOnlyMethod && !isCsvExportPath(req.path)) return next();
+        if (req.method === 'DELETE' && !canDeleteRecords(user)) {
+            return res.status(403).json({ error: 'Нет права удаления записей' });
+        }
+        if (req.method === 'DELETE') return next();
         if (!canMutateData(user)) {
             return res.status(403).json({ error: 'Недостаточно прав для изменения данных' });
         }
@@ -149,6 +178,17 @@ app.post('/api/login', async (req, res) => {
 
 app.get('/api/me', (req, res) => {
     return res.json({ user: req.authUser || null });
+});
+
+
+app.put('/api/me/password', async (req, res) => {
+    try {
+        if (!req.authUser) return res.status(401).json({ error: 'Требуется авторизация' });
+        await changeOwnPassword(req.authUser.id, req.body?.currentPassword, req.body?.newPassword);
+        return res.json({ success: true });
+    } catch (error) {
+        return res.status(400).json({ error: error.message });
+    }
 });
 
 app.post('/api/logout', (req, res) => {

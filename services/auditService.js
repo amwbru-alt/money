@@ -31,11 +31,16 @@ async function ensureAuditTable() {
     created_by VARCHAR(128),
     before_json JSON NULL,
     after_json JSON NULL,
+    changes_json JSON NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_audit_entity (entity_type, entity_id),
     INDEX idx_audit_created_at (created_at),
     INDEX idx_audit_created_by (created_by)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
+  const [changesColumns] = await pool.query("SHOW COLUMNS FROM audit_logs LIKE 'changes_json'");
+  if (!changesColumns.length) {
+    await pool.query("ALTER TABLE audit_logs ADD COLUMN changes_json JSON NULL AFTER after_json");
+  }
   return pool;
 }
 
@@ -44,7 +49,23 @@ function safeJson(value) {
   return JSON.stringify(value ?? null);
 }
 
-async function logAudit({ entityType, entityId = '', action, createdBy = '', before = null, after = null }) {
+function normalizeComparable(value) {
+  if (value === undefined) return null;
+  return value;
+}
+
+function buildChanges(before, after) {
+  if (!before || !after || typeof before !== 'object' || typeof after !== 'object') return [];
+  const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+  return [...keys].reduce((changes, key) => {
+    const from = normalizeComparable(before[key]);
+    const to = normalizeComparable(after[key]);
+    if (JSON.stringify(from) !== JSON.stringify(to)) changes.push({ field: key, from, to });
+    return changes;
+  }, []);
+}
+
+async function logAudit({ entityType, entityId = '', action, createdBy = '', before = null, after = null, changes = null }) {
   if (!entityType || !action) return false;
   const record = {
     id: Date.now(),
@@ -54,6 +75,7 @@ async function logAudit({ entityType, entityId = '', action, createdBy = '', bef
     createdBy: String(createdBy || ''),
     before,
     after,
+    changes: changes || buildChanges(before, after),
     createdAt: new Date().toISOString()
   };
 
@@ -66,9 +88,9 @@ async function logAudit({ entityType, entityId = '', action, createdBy = '', bef
       return true;
     }
     await pool.query(
-      `INSERT INTO audit_logs (entity_type, entity_id, action, created_by, before_json, after_json)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [record.entityType, record.entityId, record.action, record.createdBy, safeJson(before), safeJson(after)]
+      `INSERT INTO audit_logs (entity_type, entity_id, action, created_by, before_json, after_json, changes_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [record.entityType, record.entityId, record.action, record.createdBy, safeJson(before), safeJson(after), safeJson(record.changes)]
     );
     return true;
   } catch (error) {
@@ -86,7 +108,7 @@ async function listAuditLogs(limit = 100) {
     const pool = await ensureAuditTable();
     if (!pool) return readAuditFile().slice(0, safeLimit);
     const [rows] = await pool.query(
-      `SELECT id, entity_type, entity_id, action, created_by, before_json, after_json, created_at
+      `SELECT id, entity_type, entity_id, action, created_by, before_json, after_json, changes_json, created_at
        FROM audit_logs ORDER BY created_at DESC, id DESC LIMIT ?`,
       [safeLimit]
     );
@@ -98,6 +120,7 @@ async function listAuditLogs(limit = 100) {
       createdBy: row.created_by,
       before: row.before_json,
       after: row.after_json,
+      changes: row.changes_json,
       createdAt: row.created_at
     }));
   } catch (error) {

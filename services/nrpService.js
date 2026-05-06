@@ -5,6 +5,8 @@ const { getPool } = require('./db');
 
 const DATA_FILE = path.join(__dirname, '../data/nrp.json');
 const BASE_FILE = path.join(__dirname, '../data/nrp_base.json');
+const NRP_PROCESSING_STATUSES = ['new', 'tracker', 'observed', 'important', 'done', 'archived'];
+
 const MASTER_FILE = process.env.MASTER_APPARATUS_FILE || process.env.MASTER_APPARATUS_JSON || path.join(__dirname, '../data/apparatus_master.cvs');
 
 const REQUIRED_NRP_IMPORT_FIELDS = [
@@ -50,12 +52,15 @@ function saveJsonFile(filePath, records) {
     fs.writeFileSync(filePath, JSON.stringify(records.map(normalizeRecord), null, 2), 'utf8');
 }
 
-async function readNrpRecords() {
+async function readNrpRecords({ includeDeleted = false } = {}) {
     try {
         const pool = await getPool();
-        if (!pool) return readJsonFile(DATA_FILE);
+        if (!pool) {
+            const records = readJsonFile(DATA_FILE);
+            return includeDeleted ? records : records.filter((record) => !record.deletedAt);
+        }
         
-        const [rows] = await pool.query('SELECT * FROM nrp_records ORDER BY created_at DESC');
+        const [rows] = await pool.query(includeDeleted ? 'SELECT * FROM nrp_records ORDER BY created_at DESC' : 'SELECT * FROM nrp_records WHERE deleted_at IS NULL ORDER BY created_at DESC');
         
         return rows.map((row) => normalizeRecord({
             placeName: row.place_name,
@@ -70,13 +75,16 @@ async function readNrpRecords() {
             reason: row.reason,
             tracker: row.tracker,
             status: row.status,
+            processingStatus: row.processing_status,
             reportDate: row.report_date,
             isNew: row.is_new,
             isImportant: row.is_important,
             isTrackerTask: row.is_tracker_task,
             isObserved: row.is_observed,
-            createdBy: row.created_by
-        }));
+            createdBy: row.created_by,
+            deletedAt: row.deleted_at,
+            deletedBy: row.deleted_by
+        })).filter((record) => includeDeleted || !record.deletedAt);
     } catch (error) {
         console.error('❌ Error reading records:', error.message);
         return readJsonFile(DATA_FILE);
@@ -111,19 +119,22 @@ async function saveNrpRecords(records) {
             r.reason || '',
             r.tracker || '',
             r.status || '',
+            r.processingStatus || 'new',
             r.reportDate || '',
             Number(Boolean(r.isNew)),
             Number(Boolean(r.isImportant)),
             Number(Boolean(r.isTrackerTask)),
             Number(Boolean(r.isObserved)),
-            r.createdBy || ''
+            r.createdBy || '',
+            r.deletedAt || null,
+            r.deletedBy || null
         ]);
 
         await pool.query(
             `INSERT INTO nrp_records (
                 display_number, place_name, address, vending_type, cells_total, 
                 last_disconnection, days_offline, franchisee_name, b2b, reason, 
-                tracker, status, report_date, is_new, is_important, is_tracker_task, is_observed, created_by
+                tracker, status, processing_status, report_date, is_new, is_important, is_tracker_task, is_observed, created_by, deleted_at, deleted_by
             ) VALUES ?`,
             [values]
         );
@@ -150,7 +161,27 @@ async function clearAllRecords() {
     }
 }
 
+function normalizeProcessingStatus(record = {}) {
+    const explicit = String(record.processingStatus || record.processing_status || '').trim().toLowerCase();
+    if (NRP_PROCESSING_STATUSES.includes(explicit)) return explicit;
+    if (record.isObserved) return 'observed';
+    if (record.isImportant) return 'important';
+    if ((record.tracker || '').trim() || record.isTrackerTask) return 'tracker';
+    return 'new';
+}
+
+function statusFlags(processingStatus) {
+    return {
+        isNew: processingStatus === 'new',
+        isImportant: processingStatus === 'important',
+        isTrackerTask: processingStatus === 'tracker',
+        isObserved: processingStatus === 'observed'
+    };
+}
+
 function normalizeRecord(record) {
+    const processingStatus = normalizeProcessingStatus(record);
+    const flags = statusFlags(processingStatus);
     return {
         placeName: (record.placeName || '').trim(),
         address: (record.address || '').trim(),
@@ -164,12 +195,15 @@ function normalizeRecord(record) {
         reason: (record.reason || '').trim(),
         tracker: (record.tracker || '').trim(),
         status: (record.status || '').trim().toLowerCase(),
+        processingStatus,
         reportDate: (record.reportDate || '').trim(),
-        isNew: Boolean(record.isNew),
-        isImportant: Boolean(record.isImportant),
-        isTrackerTask: Boolean(record.isTrackerTask),
-        isObserved: Boolean(record.isObserved),
-        createdBy: (record.createdBy || '').trim()
+        isNew: flags.isNew,
+        isImportant: flags.isImportant,
+        isTrackerTask: flags.isTrackerTask,
+        isObserved: flags.isObserved,
+        createdBy: (record.createdBy || '').trim(),
+        deletedAt: (record.deletedAt || '').trim(),
+        deletedBy: (record.deletedBy || '').trim()
     };
 }
 
@@ -313,11 +347,12 @@ function getCsvFields(buffer) {
 }
 
 function validateNrpCsvHeaders(buffer) {
-    const fields = new Set(getCsvFields(buffer).filter(Boolean));
+    const parsedFields = getCsvFields(buffer).filter(Boolean);
+    const fields = new Set(parsedFields);
     const missing = REQUIRED_NRP_IMPORT_FIELDS
         .map(([field, title]) => ({ field, title }))
         .filter(({ field }) => !fields.has(field));
-    return { valid: missing.length === 0, missing };
+    return { valid: missing.length === 0, missing, fields: parsedFields };
 }
 
 function findRecordsMissingRequiredFields(records) {
@@ -427,7 +462,7 @@ function appendNewByDisplayNumber(existingRecords, incomingRecords, createdBy) {
         seenDisplayNumbers.add(incoming.displayNumber);
         added.push(normalizeRecord({
             ...incoming,
-            isNew: true,
+            processingStatus: 'new',
             createdBy
         }));
     });
@@ -452,11 +487,12 @@ function parseMasterFile() {
 async function syncNrpFromMasterJson() {
     const masterRecords = parseMasterFile();
     const masterByDisplay = new Map(masterRecords.map((record) => [record.displayNumber, record]));
-    const currentRecords = await readNrpRecords();
+    const currentRecords = await readNrpRecords({ includeDeleted: true });
     let updated = 0;
     let skipped = 0;
 
     const records = currentRecords.map((record) => {
+        if (record.deletedAt) return record;
         const master = masterByDisplay.get(record.displayNumber);
         if (!master) {
             skipped += 1;
@@ -486,6 +522,8 @@ module.exports = {
     saveNrpRecords,
     clearAllRecords,
     normalizeRecord,
+    normalizeProcessingStatus,
+    NRP_PROCESSING_STATUSES,
     parseFlexibleBuffer,
     validateNrpCsvHeaders,
     findRecordsMissingRequiredFields,

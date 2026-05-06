@@ -1,7 +1,7 @@
 const express = require('express');
 const multer = require('multer');
 const { getPool } = require('../services/db');
-const { logAudit } = require('../services/auditService');
+const { logAudit, listAuditLogs } = require('../services/auditService');
 const { 
     readNrpRecords, 
     saveNrpRecords, 
@@ -24,21 +24,20 @@ function currentLogin(req) {
     return req.authUser?.login || 'unknown';
 }
 
+function statusOf(record) {
+    return record.processingStatus || (record.isObserved ? 'observed' : record.isImportant ? 'important' : ((record.tracker || '').trim() || record.isTrackerTask) ? 'tracker' : 'new');
+}
+
 function hasTracker(record) {
-    return Boolean((record.tracker || '').trim());
+    return statusOf(record) === 'tracker';
 }
 
 function isTrackerGroup(record) {
-    return hasTracker(record) || Boolean(record.isTrackerTask);
-}
-
-function activeNrpFilterCount(record) {
-    return [isTrackerGroup(record), Boolean(record.isObserved), Boolean(record.isImportant)]
-        .filter(Boolean).length;
+    return statusOf(record) === 'tracker';
 }
 
 function isUnprocessed(record) {
-    return Boolean(record.isNew) || activeNrpFilterCount(record) !== 1;
+    return statusOf(record) === 'new';
 }
 
 function matchesNrpSearch(record, query) {
@@ -67,8 +66,8 @@ function filterNrpRecords(records, { tab = 'tracker', query = '' } = {}) {
     const normalizedTab = ['tracker', 'observed', 'important', 'unprocessed'].includes(requestTab) ? requestTab : 'tracker';
     const normalizedQuery = String(getFirstQueryValue(query) || '').trim();
     const source = normalizedQuery ? records : records.filter((record) => {
-        if (normalizedTab === 'observed') return Boolean(record.isObserved);
-        if (normalizedTab === 'important') return Boolean(record.isImportant);
+        if (normalizedTab === 'observed') return statusOf(record) === 'observed';
+        if (normalizedTab === 'important') return statusOf(record) === 'important';
         if (normalizedTab === 'unprocessed') return isUnprocessed(record);
         return isTrackerGroup(record);
     });
@@ -86,14 +85,26 @@ router.get('/', async (req, res) => {
     }
 });
 
+
+router.get('/:displayNumber/history', async (req, res) => {
+    try {
+        const displayNumber = (req.params.displayNumber || '').trim();
+        const logs = (await listAuditLogs(500)).filter((log) => log.entityType === 'nrp' && String(log.entityId) === displayNumber);
+        res.json({ logs });
+    } catch (error) {
+        console.error('❌ Error in GET /history:', error.message);
+        res.status(500).json({ error: error.message });
+    }
+});
+
 router.post('/', async (req, res) => {
     try {
-        const records = await readNrpRecords();
+        const records = await readNrpRecords({ includeDeleted: true });
         const record = normalizeRecord({ ...(req.body || {}), createdBy: currentLogin(req) });
         if (!record.placeName || !record.displayNumber) {
             return res.status(400).json({ error: 'PlaceName и DisplayNumber обязательны' });
         }
-        if (records.some((item) => (item.displayNumber || '').trim() === record.displayNumber)) {
+        if (records.some((item) => (item.displayNumber || '').trim() === record.displayNumber && !item.deletedAt)) {
             return res.status(409).json({ error: `Аппарат ${record.displayNumber} уже есть в базе` });
         }
         records.unshift(record);
@@ -109,8 +120,8 @@ router.post('/', async (req, res) => {
 router.put('/:displayNumber', async (req, res) => {
     try {
         const displayNumber = (req.params.displayNumber || '').trim();
-        const records = await readNrpRecords();
-        const idx = records.findIndex(r => (r.displayNumber || '').trim() === displayNumber);
+        const records = await readNrpRecords({ includeDeleted: true });
+        const idx = records.findIndex(r => (r.displayNumber || '').trim() === displayNumber && !r.deletedAt);
         if (idx === -1) {
             return res.status(404).json({ error: 'Запись не найдена' });
         }
@@ -123,7 +134,8 @@ router.put('/:displayNumber', async (req, res) => {
         });
         records[idx] = updated;
         await saveNrpRecords(records);
-        await logAudit({ entityType: 'nrp', entityId: updated.displayNumber, action: 'update', createdBy: currentLogin(req), before: current, after: updated });
+        const statusAction = current.processingStatus !== updated.processingStatus ? `status_${updated.processingStatus}` : 'update';
+        await logAudit({ entityType: 'nrp', entityId: updated.displayNumber, action: statusAction, createdBy: currentLogin(req), before: current, after: updated });
         res.json({ success: true });
     } catch (error) {
         console.error('❌ Error in PUT /:', error.message);
@@ -134,17 +146,66 @@ router.put('/:displayNumber', async (req, res) => {
 router.delete('/:displayNumber', async (req, res) => {
     try {
         const displayNumber = (req.params.displayNumber || '').trim();
-        const records = await readNrpRecords();
-        const next = records.filter(r => (r.displayNumber || '').trim() !== displayNumber);
-        if (next.length === records.length) {
+        const records = await readNrpRecords({ includeDeleted: true });
+        const idx = records.findIndex(r => (r.displayNumber || '').trim() === displayNumber && !r.deletedAt);
+        if (idx === -1) {
             return res.status(404).json({ error: 'Запись не найдена' });
         }
-        const deleted = records.find(r => (r.displayNumber || '').trim() === displayNumber);
-        await saveNrpRecords(next);
-        await logAudit({ entityType: 'nrp', entityId: displayNumber, action: 'delete', createdBy: currentLogin(req), before: deleted });
+        const before = records[idx];
+        records[idx] = normalizeRecord({ ...before, deletedAt: new Date().toISOString(), deletedBy: currentLogin(req) });
+        await saveNrpRecords(records);
+        await logAudit({ entityType: 'nrp', entityId: displayNumber, action: 'soft_delete', createdBy: currentLogin(req), before, after: records[idx] });
         res.json({ success: true });
     } catch (error) {
         console.error('❌ Error in DELETE /:', error.message);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+router.post('/:displayNumber/restore', async (req, res) => {
+    try {
+        const displayNumber = (req.params.displayNumber || '').trim();
+        const records = await readNrpRecords({ includeDeleted: true });
+        const idx = records.findIndex(r => (r.displayNumber || '').trim() === displayNumber && r.deletedAt);
+        if (idx === -1) return res.status(404).json({ error: 'Удаленная запись не найдена' });
+        const before = records[idx];
+        records[idx] = normalizeRecord({ ...before, deletedAt: '', deletedBy: '' });
+        await saveNrpRecords(records);
+        await logAudit({ entityType: 'nrp', entityId: displayNumber, action: 'restore', createdBy: currentLogin(req), before, after: records[idx] });
+        res.json({ success: true });
+    } catch (error) {
+        console.error('❌ Error in POST /restore:', error.message);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+router.post('/upload/preview', upload.single('file'), async (req, res) => {
+    try {
+        if (!req.file) return res.status(400).json({ error: 'Файл не загружен' });
+        const headerCheck = validateNrpCsvHeaders(req.file.buffer);
+        const parsed = headerCheck.valid ? parseFlexibleBuffer(req.file.buffer) : [];
+        const rowsWithMissingFields = headerCheck.valid ? findRecordsMissingRequiredFields(parsed) : [];
+        const existing = await readNrpRecords({ includeDeleted: true });
+        const existingNumbers = new Set(existing.map((record) => record.displayNumber));
+        const fileNumbers = new Set();
+        let duplicates = 0;
+        let added = 0;
+        for (const record of parsed) {
+            if (existingNumbers.has(record.displayNumber) || fileNumbers.has(record.displayNumber)) duplicates += 1;
+            else added += 1;
+            fileNumbers.add(record.displayNumber);
+        }
+        res.json({
+            success: headerCheck.valid && rowsWithMissingFields.length === 0,
+            columns: headerCheck.fields || [],
+            missingHeaders: headerCheck.missing || [],
+            missingRows: rowsWithMissingFields.slice(0, 20),
+            uploaded: parsed.length,
+            added,
+            skippedDuplicates: duplicates
+        });
+    } catch (error) {
+        console.error('❌ Error in POST /upload/preview:', error.message);
         res.status(500).json({ error: error.message });
     }
 });
@@ -175,13 +236,13 @@ router.post('/upload', upload.single('file'), async (req, res) => {
         }
         console.log(`📁 Parsed ${parsed.length} records from file`);
         
-        const existing = await readNrpRecords();
+        const existing = await readNrpRecords({ includeDeleted: true });
         const { records, addedCount, duplicateCount } = appendNewByDisplayNumber(existing, parsed, login);
         await saveNrpRecords(records);
         await logAudit({ entityType: 'nrp', entityId: 'bulk_upload', action: 'upload', createdBy: login, after: { uploaded: parsed.length, added: addedCount, skippedDuplicates: duplicateCount } });
         
         if (readBaseRecords().length === 0) {
-            saveBaseRecords(existing);
+            saveBaseRecords(existing.filter((record) => !record.deletedAt));
         }
         
         res.json({ success: true, uploaded: parsed.length, added: addedCount, skippedDuplicates: duplicateCount, total: records.length });
@@ -199,8 +260,10 @@ router.get('/download', async (req, res) => {
             query: req.query.q || req.query.search
         });
         const csv = toCsv(filtered);
+        const suffix = new Date().toISOString().slice(0, 10);
+        const tabName = { tracker: 'tracker', observed: 'observed', important: 'important', unprocessed: 'new' }[String(req.query.tab || 'tracker')] || 'tracker';
         res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-        res.setHeader('Content-Disposition', 'attachment; filename="nrp_export.csv"');
+        res.setHeader('Content-Disposition', `attachment; filename="nrp_${tabName}_${suffix}.csv"`);
         res.send(csv);
     } catch (error) {
         console.error('❌ Error in GET /download:', error.message);

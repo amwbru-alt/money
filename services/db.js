@@ -70,6 +70,7 @@ async function initDb() {
       password_hash VARCHAR(255) NOT NULL,
       password_salt VARCHAR(64) NOT NULL,
       role VARCHAR(32) NOT NULL DEFAULT 'viewer',
+      permissions_json JSON NULL,
       is_active TINYINT(1) NOT NULL DEFAULT 1,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -90,12 +91,15 @@ async function initDb() {
       reason TEXT,
       tracker TEXT,
       status VARCHAR(128),
+      processing_status VARCHAR(32) NOT NULL DEFAULT 'new',
       report_date VARCHAR(128),
       is_new TINYINT(1) NOT NULL DEFAULT 0,
       is_important TINYINT(1) NOT NULL DEFAULT 0,
       is_tracker_task TINYINT(1) NOT NULL DEFAULT 0,
       is_observed TINYINT(1) NOT NULL DEFAULT 0,
       created_by VARCHAR(128),
+      deleted_at VARCHAR(128),
+      deleted_by VARCHAR(128),
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
@@ -103,6 +107,26 @@ async function initDb() {
     const [appUserRoleColumns] = await pool.query("SHOW COLUMNS FROM app_users LIKE 'role'");
     if (!appUserRoleColumns.length) {
       await pool.query("ALTER TABLE app_users ADD COLUMN role VARCHAR(32) NOT NULL DEFAULT 'viewer' AFTER password_salt");
+    }
+
+    const [appUserPermissionColumns] = await pool.query("SHOW COLUMNS FROM app_users LIKE 'permissions_json'");
+    if (!appUserPermissionColumns.length) {
+      await pool.query("ALTER TABLE app_users ADD COLUMN permissions_json JSON NULL AFTER role");
+    }
+
+    const [nrpProcessingStatusColumns] = await pool.query("SHOW COLUMNS FROM nrp_records LIKE 'processing_status'");
+    if (!nrpProcessingStatusColumns.length) {
+      await pool.query("ALTER TABLE nrp_records ADD COLUMN processing_status VARCHAR(32) NOT NULL DEFAULT 'new' AFTER status");
+    }
+
+    const [nrpDeletedAtColumns] = await pool.query("SHOW COLUMNS FROM nrp_records LIKE 'deleted_at'");
+    if (!nrpDeletedAtColumns.length) {
+      await pool.query("ALTER TABLE nrp_records ADD COLUMN deleted_at VARCHAR(128) NULL AFTER created_by");
+    }
+
+    const [nrpDeletedByColumns] = await pool.query("SHOW COLUMNS FROM nrp_records LIKE 'deleted_by'");
+    if (!nrpDeletedByColumns.length) {
+      await pool.query("ALTER TABLE nrp_records ADD COLUMN deleted_by VARCHAR(128) NULL AFTER deleted_at");
     }
 
     const [nrpCreatedByColumns] = await pool.query("SHOW COLUMNS FROM nrp_records LIKE 'created_by'");
@@ -162,6 +186,7 @@ async function initDb() {
       created_by VARCHAR(128),
       before_json JSON NULL,
       after_json JSON NULL,
+      changes_json JSON NULL,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       INDEX idx_audit_entity (entity_type, entity_id),
       INDEX idx_audit_created_at (created_at),
@@ -179,6 +204,11 @@ async function initDb() {
       mover_fixed_max INT NOT NULL DEFAULT 15,
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
+
+    const [auditChangesColumns] = await pool.query("SHOW COLUMNS FROM audit_logs LIKE 'changes_json'");
+    if (!auditChangesColumns.length) {
+      await pool.query("ALTER TABLE audit_logs ADD COLUMN changes_json JSON NULL AFTER after_json");
+    }
 
     await pool.query(`INSERT INTO salary_settings (id) VALUES (1) ON DUPLICATE KEY UPDATE id = id`);
     console.log('✅ Database initialized successfully');

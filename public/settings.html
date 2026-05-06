@@ -21,6 +21,10 @@
     .settings-table th{background:var(--bg-app);padding:12px;text-align:left;color:var(--text-secondary);font-size:12px;text-transform:uppercase}
     .settings-table td{padding:12px;border-bottom:1px solid var(--border-color);vertical-align:middle}
     .settings-table input,.settings-table select{border:1px solid var(--border-color);border-radius:10px;padding:9px;font:inherit;min-width:120px}
+    .permissions-grid{display:grid;grid-template-columns:repeat(2,minmax(160px,1fr));gap:6px;font-size:12px}
+    .permissions-grid label{display:flex;gap:6px;align-items:center}
+    .permissions-grid input{min-width:auto;width:auto}
+    .audit-details{font-size:12px;color:var(--text-secondary);max-width:360px;white-space:normal}
     .role-pill{display:inline-flex;border-radius:999px;padding:5px 10px;background:#f1f1f4;font-weight:700;font-size:12px}
     .settings-message{min-height:22px;color:var(--text-secondary);font-size:14px;margin-top:10px}
     .settings-message.error{color:#c62828}.settings-message.ok{color:#2e7d32}
@@ -41,6 +45,15 @@
         </div>
 
         <section class="settings-card">
+          <h2>Сменить мой пароль</h2>
+          <form class="settings-grid" id="changePasswordForm">
+            <div class="settings-field"><label>Текущий пароль</label><input id="currentPassword" type="password" required autocomplete="current-password"></div>
+            <div class="settings-field"><label>Новый пароль</label><input id="myNewPassword" type="password" required autocomplete="new-password"></div>
+            <button class="settings-btn" type="submit">Сменить пароль</button>
+          </form>
+        </section>
+
+        <section class="settings-card">
           <h2>Добавить пользователя</h2>
           <form class="settings-grid" id="createUserForm">
             <div class="settings-field"><label>Логин</label><input id="newLogin" required autocomplete="off"></div>
@@ -55,8 +68,8 @@
           <h2>Пользователи</h2>
           <div class="settings-table-wrap">
             <table class="settings-table">
-              <thead><tr><th>Логин</th><th>Роль</th><th>Статус</th><th>Новый пароль</th><th>Действия</th></tr></thead>
-              <tbody id="usersBody"><tr><td colspan="5">Загрузка...</td></tr></tbody>
+              <thead><tr><th>Логин</th><th>Роль</th><th>Права</th><th>Статус</th><th>Новый пароль</th><th>Действия</th></tr></thead>
+              <tbody id="usersBody"><tr><td colspan="6">Загрузка...</td></tr></tbody>
             </table>
           </div>
         </section>
@@ -79,8 +92,8 @@
           <h2>Аудит действий</h2>
           <div class="settings-table-wrap">
             <table class="settings-table">
-              <thead><tr><th>Дата</th><th>Пользователь</th><th>Сущность</th><th>Действие</th><th>ID</th></tr></thead>
-              <tbody id="auditBody"><tr><td colspan="5">Загрузка...</td></tr></tbody>
+              <thead><tr><th>Дата</th><th>Пользователь</th><th>Сущность</th><th>Действие</th><th>ID</th><th>Изменения</th></tr></thead>
+              <tbody id="auditBody"><tr><td colspan="6">Загрузка...</td></tr></tbody>
             </table>
           </div>
         </section>
@@ -90,10 +103,22 @@
 </div>
 <script>
 const ROLE_LABELS = { admin: 'Администратор', manager: 'Менеджер', viewer: 'Только просмотр' };
+const PERMISSION_LABELS = { nrp: 'NRP', salary: 'Зарплата', compensations: 'Компенсации', consumables: 'Расходники', csvExport: 'Выгрузка CSV', deleteRecords: 'Удаление записей' };
 let roles = ['admin', 'manager', 'viewer'];
+let permissions = Object.keys(PERMISSION_LABELS);
+let rolePermissions = {};
 
 function roleOptions(selected) {
   return roles.map((role) => `<option value="${role}" ${role === selected ? 'selected' : ''}>${ROLE_LABELS[role] || role}</option>`).join('');
+}
+
+function permissionCheckboxes(userPermissions = {}) {
+  return `<div class="permissions-grid">${permissions.map((permission) => `
+    <label><input type="checkbox" data-permission="${permission}" ${userPermissions[permission] ? 'checked' : ''}>${PERMISSION_LABELS[permission] || permission}</label>`).join('')}</div>`;
+}
+
+function collectPermissions(root) {
+  return Object.fromEntries([...root.querySelectorAll('[data-permission]')].map((input) => [input.dataset.permission, input.checked]));
 }
 
 function setMessage(text, type = '') {
@@ -113,19 +138,22 @@ async function loadUsers() {
   try {
     const data = await apiJson('/api/settings/users');
     roles = data.roles || roles;
+    permissions = data.permissions || permissions;
+    rolePermissions = data.rolePermissions || rolePermissions;
     document.getElementById('newRole').innerHTML = roleOptions('manager');
     const rows = (data.users || []).map((user) => `
       <tr data-user-id="${user.id}">
         <td><b>${escapeHtml(user.login)}</b><br><span class="role-pill">${ROLE_LABELS[user.role] || user.role}</span></td>
         <td><select data-role>${roleOptions(user.role)}</select></td>
+        <td>${permissionCheckboxes(user.permissions || {})}</td>
         <td><select data-active><option value="1" ${user.isActive ? 'selected' : ''}>Активен</option><option value="0" ${!user.isActive ? 'selected' : ''}>Отключен</option></select></td>
         <td><input data-password type="password" placeholder="Оставить прежний" autocomplete="new-password"></td>
         <td><button class="settings-btn secondary" type="button" data-save>Сохранить</button></td>
       </tr>`).join('');
-    document.getElementById('usersBody').innerHTML = rows || '<tr><td colspan="5">Пользователей нет</td></tr>';
+    document.getElementById('usersBody').innerHTML = rows || '<tr><td colspan="6">Пользователей нет</td></tr>';
     document.querySelectorAll('[data-save]').forEach((btn) => btn.addEventListener('click', saveUser));
   } catch (error) {
-    document.getElementById('usersBody').innerHTML = `<tr><td colspan="5">${escapeHtml(error.message)}</td></tr>`;
+    document.getElementById('usersBody').innerHTML = `<tr><td colspan="6">${escapeHtml(error.message)}</td></tr>`;
   }
 }
 
@@ -143,7 +171,8 @@ document.getElementById('createUserForm').addEventListener('submit', async (even
       body: JSON.stringify({
         login: document.getElementById('newLogin').value,
         password: document.getElementById('newPassword').value,
-        role: document.getElementById('newRole').value
+        role: document.getElementById('newRole').value,
+        permissions: rolePermissions[document.getElementById('newRole').value]
       })
     });
     event.target.reset();
@@ -160,7 +189,8 @@ async function saveUser(event) {
   const row = event.currentTarget.closest('tr');
   const payload = {
     role: row.querySelector('[data-role]').value,
-    isActive: row.querySelector('[data-active]').value === '1'
+    isActive: row.querySelector('[data-active]').value === '1',
+    permissions: collectPermissions(row)
   };
   const password = row.querySelector('[data-password]').value;
   if (password) payload.password = password;
@@ -178,6 +208,24 @@ async function saveUser(event) {
   }
 }
 
+
+document.getElementById('changePasswordForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  try {
+    await apiJson('/api/me/password', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        currentPassword: document.getElementById('currentPassword').value,
+        newPassword: document.getElementById('myNewPassword').value
+      })
+    });
+    event.target.reset();
+    setMessage('Пароль изменен', 'ok');
+  } catch (error) {
+    setMessage(error.message, 'error');
+  }
+});
 
 async function loadSalarySettings() {
   const data = await apiJson('/api/settings/salary-settings');
@@ -204,14 +252,25 @@ document.getElementById('salarySettingsForm').addEventListener('submit', async (
   }
 });
 
+function parseMaybeJson(value) {
+  if (typeof value !== 'string') return value;
+  try { return JSON.parse(value); } catch (e) { return value; }
+}
+
+function formatChanges(value) {
+  const changes = parseMaybeJson(value);
+  if (!Array.isArray(changes) || !changes.length) return '—';
+  return changes.slice(0, 4).map((change) => `${escapeHtml(change.field)}: ${escapeHtml(change.from ?? '—')} → ${escapeHtml(change.to ?? '—')}`).join('<br>');
+}
+
 async function loadAudit() {
   try {
     const data = await apiJson('/api/settings/audit?limit=50');
     const rows = (data.logs || []).map((log) => `
-      <tr><td>${escapeHtml(new Date(log.createdAt).toLocaleString('ru-RU'))}</td><td>${escapeHtml(log.createdBy)}</td><td>${escapeHtml(log.entityType)}</td><td>${escapeHtml(log.action)}</td><td>${escapeHtml(log.entityId)}</td></tr>`).join('');
-    document.getElementById('auditBody').innerHTML = rows || '<tr><td colspan="5">Пока нет действий</td></tr>';
+      <tr><td>${escapeHtml(new Date(log.createdAt).toLocaleString('ru-RU'))}</td><td>${escapeHtml(log.createdBy)}</td><td>${escapeHtml(log.entityType)}</td><td>${escapeHtml(log.action)}</td><td>${escapeHtml(log.entityId)}</td><td class="audit-details">${formatChanges(log.changes)}</td></tr>`).join('');
+    document.getElementById('auditBody').innerHTML = rows || '<tr><td colspan="6">Пока нет действий</td></tr>';
   } catch (error) {
-    document.getElementById('auditBody').innerHTML = `<tr><td colspan="5">${escapeHtml(error.message)}</td></tr>`;
+    document.getElementById('auditBody').innerHTML = `<tr><td colspan="6">${escapeHtml(error.message)}</td></tr>`;
   }
 }
 
