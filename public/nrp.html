@@ -77,6 +77,11 @@
         .mobile-detail-content p { margin:0 0 8px; font-size:12px; }
         .mobile-actions { display:flex; flex-wrap:wrap; gap:6px; }
         .mobile-actions .menu-btn { font-size:12px; padding:6px 8px; border-radius:8px; border:1px solid var(--border-color); background:#fff; cursor:pointer; }
+        .upload-tab-btn.active { background:#fff !important; color:#222 !important; box-shadow:0 1px 2px rgba(0,0,0,.08); }
+        .upload-tab-panel { display:none; }
+        .upload-tab-panel.active { display:block; }
+        .upload-single-grid { display:grid; grid-template-columns:1fr; gap:10px; }
+        .upload-single-grid input,.upload-single-grid select { padding:12px; border:1px solid #ddd; border-radius:12px; background:#fff; font-family:inherit; }
     </style>
 </head>
 <body data-page="nrp">
@@ -173,30 +178,6 @@
                         <button class="nrp-btn" id="downloadBtnDesktop">Скачать CSV</button>
                     </div>
                 </div>
-                <div class="nrp-card">
-                    <h3>Ручное добавление</h3>
-                    <div class="nrp-grid">
-                        <input id="placeNameDesktop" placeholder="Название">
-                        <input id="displayNumberDesktop" placeholder="Номер аппарата">
-                        <input id="addressDesktop" placeholder="Адрес">
-                        <select id="reasonDesktop" style="padding:8px;border:1px solid var(--border-color);border-radius:8px;">
-                            <option value="">Причина</option>
-                            <option>Администрация выключает</option>
-                            <option>Заведение Закрыто</option>
-                            <option>Каток закрылся</option>
-                            <option>Коммерческая причина</option>
-                            <option>Закрытая территория</option>
-                            <option>Потерян</option>
-                            <option>Сервис</option>
-                            <option>Создана задача</option>
-                            <option>Направить сотрудника</option>
-                            <option>Проблемы с сетью</option>
-                            <option>Другое</option>
-                        </select>
-                        <input id="reasonOtherDesktop" placeholder="Уточните причину" style="display:none;">
-                    </div>
-                    <div class="nrp-actions"><button class="nrp-btn" id="addBtnDesktop">Добавить запись</button></div>
-                </div>
                 
                 <div class="nrp-card nrp-table-wrap">
                     <h3>Список NRP</h3>
@@ -225,17 +206,44 @@
         <button type="button" class="nrp-btn" id="closeUploadModalBtn" style="background:transparent; font-size:20px; padding:2px 10px;">✕</button>
     </div>
     <div style="display:flex; background:#e8e8e8; border-radius:14px; padding:3px; margin-bottom:16px;">
-      <button class="nrp-btn" style="flex:1; background:#fff; border-radius:11px; font-size:32px; box-shadow:0 1px 2px rgba(0,0,0,.08);">Массовое</button>
-      <button class="nrp-btn" style="flex:1; background:transparent; color:#8a8a8a; font-size:32px;">Одиночное</button>
+      <button class="nrp-btn upload-tab-btn active" id="uploadTabMass" type="button" data-upload-tab="mass" style="flex:1; background:#fff; border-radius:11px; font-size:32px;">Массовое</button>
+      <button class="nrp-btn upload-tab-btn" id="uploadTabSingle" type="button" data-upload-tab="single" style="flex:1; background:transparent; color:#8a8a8a; font-size:32px;">Одиночные</button>
     </div>
-    <h3 style="margin-bottom:8px; font-size:38px; font-weight:500;">Список слотов</h3>
-    <div style="border:2px dashed #cfcfcf; border-radius:18px; padding:14px; min-height:56px; margin-bottom:8px; text-align:center;">
-      <input type="file" id="nrpFileDesktop" accept=".csv,.txt" style="display:none;">
-      <button class="nrp-btn" id="uploadBtnDesktop" style="width:100%; background:transparent; border:0; font-size:36px;">📎 Файл</button>
-      <div style="text-align:right; margin-top:8px;"><a href="#" style="color:#888; font-size:20px;">Пример файла</a></div>
+    <div class="upload-tab-panel active" id="uploadMassPanel">
+      <h3 style="margin-bottom:8px; font-size:38px; font-weight:500;">Список слотов</h3>
+      <div style="border:2px dashed #cfcfcf; border-radius:18px; padding:14px; min-height:56px; margin-bottom:8px; text-align:center;">
+        <input type="file" id="nrpFileDesktop" accept=".csv,.txt" style="display:none;">
+        <button class="nrp-btn" id="uploadBtnDesktop" type="button" style="width:100%; background:transparent; border:0; font-size:36px;">📎 Файл</button>
+        <div style="text-align:right; margin-top:8px;"><a href="#" style="color:#888; font-size:20px;">Пример файла</a></div>
+      </div>
+      <div id="uploadInfoDesktop" style="min-height:20px; font-size:20px; color:#666;"></div>
     </div>
-    <div id="uploadInfoDesktop" style="min-height:20px; font-size:20px; color:#666;"></div>
-    <button class="nrp-btn" id="uploadCreateBtn" style="position:absolute; left:16px; right:16px; bottom:16px; border-radius:18px; padding:14px; font-size:40px; font-weight:700; background:#f8dd00;">Создать слоты</button>
+    <div class="upload-tab-panel" id="uploadSinglePanel">
+      <h3 style="margin-bottom:8px; font-size:38px; font-weight:500;">Одиночный NRP</h3>
+      <div class="upload-single-grid">
+        <input id="placeNameDesktop" placeholder="Название">
+        <input id="displayNumberDesktop" placeholder="Номер аппарата">
+        <input id="addressDesktop" placeholder="Адрес">
+        <input id="trackerDesktop" placeholder="Ссылка на трекер">
+        <select id="reasonDesktop">
+            <option value="">Причина</option>
+            <option>Администрация выключает</option>
+            <option>Заведение Закрыто</option>
+            <option>Каток закрылся</option>
+            <option>Коммерческая причина</option>
+            <option>Закрытая территория</option>
+            <option>Потерян</option>
+            <option>Сервис</option>
+            <option>Создана задача</option>
+            <option>Направить сотрудника</option>
+            <option>Проблемы с сетью</option>
+            <option>Другое</option>
+        </select>
+        <input id="reasonOtherDesktop" placeholder="Уточните причину" style="display:none;">
+      </div>
+    </div>
+    <button class="nrp-btn" id="uploadCreateBtn" type="button" style="position:absolute; left:16px; right:16px; bottom:16px; border-radius:18px; padding:14px; font-size:40px; font-weight:700; background:#f8dd00;">Создать слоты</button>
+    <button class="nrp-btn" id="addBtnDesktop" type="button" style="display:none; position:absolute; left:16px; right:16px; bottom:16px; border-radius:18px; padding:14px; font-size:40px; font-weight:700; background:#f8dd00;">Добавить</button>
 </div>
 
 <div class="nrp-card" id="editFormCard" style="display:none; position: fixed; right: 0; top: 0; bottom: 0; z-index: 10001; width:min(375px, 96vw); border-radius:18px 0 0 18px; background:#f6f6f6; padding:16px 12px; box-shadow: var(--shadow-lg);">
@@ -287,7 +295,18 @@ document.getElementById('closeSidebarNrp')?.addEventListener('click',()=>{
     document.getElementById('mobileSidebarOverlayNrp').classList.remove('open');
 });
 
-function openUploadModal(){document.getElementById('uploadModalCard').style.display='block';document.getElementById('uploadOverlay').style.display='block';}
+function setUploadTab(tab) {
+    const isSingle = tab === 'single';
+    document.getElementById('uploadMassPanel')?.classList.toggle('active', !isSingle);
+    document.getElementById('uploadSinglePanel')?.classList.toggle('active', isSingle);
+    document.getElementById('uploadTabMass')?.classList.toggle('active', !isSingle);
+    document.getElementById('uploadTabSingle')?.classList.toggle('active', isSingle);
+    const massBtn = document.getElementById('uploadCreateBtn');
+    const singleBtn = document.getElementById('addBtnDesktop');
+    if (massBtn) massBtn.style.display = isSingle ? 'none' : 'block';
+    if (singleBtn) singleBtn.style.display = isSingle ? 'block' : 'none';
+}
+function openUploadModal(){setUploadTab('mass');document.getElementById('uploadModalCard').style.display='block';document.getElementById('uploadOverlay').style.display='block';}
 function closeUploadModal(){document.getElementById('uploadModalCard').style.display='none';document.getElementById('uploadOverlay').style.display='none';}
 document.getElementById('openUploadModalBtn')?.addEventListener('click', openUploadModal);
 document.getElementById('closeUploadModalBtn')?.addEventListener('click', closeUploadModal);
@@ -352,10 +371,8 @@ function getTrackerDisplay(record) {
     const tracker = (record.tracker || '').trim();
     if (!tracker) return '';
     const label = `${tracker.substring(0, 50)}${tracker.length > 50 ? '...' : ''}`;
-    if (/^https?:\/\//i.test(tracker)) {
-        return `<a href="${escapeHtml(tracker)}" target="_blank" rel="noopener noreferrer" class="tracker-link">${escapeHtml(label)}</a>`;
-    }
-    return escapeHtml(label);
+    const href = /^https?:\/\//i.test(tracker) ? tracker : `https://${tracker}`;
+    return `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer" class="tracker-link">${escapeHtml(label)}</a>`;
 }
 
 async function renderTables() {
@@ -630,7 +647,8 @@ async function addManual(isDesktop = false) {
             placeName: document.getElementById(`placeName${prefix}`).value,
             displayNumber: displayNumber,
             address: document.getElementById(`address${prefix}`).value,
-            reason: finalReason
+            reason: finalReason,
+            tracker: document.getElementById(`tracker${prefix}`)?.value || ''
         })
     });
     
@@ -638,8 +656,11 @@ async function addManual(isDesktop = false) {
     document.getElementById(`placeName${prefix}`).value = '';
     document.getElementById(`displayNumber${prefix}`).value = '';
     document.getElementById(`address${prefix}`).value = '';
+    const trackerInput = document.getElementById(`tracker${prefix}`);
+    if (trackerInput) trackerInput.value = '';
     document.getElementById(`reason${prefix}`).value = '';
     document.getElementById(`reasonOther${prefix}`).value = '';
+    if (isDesktop) closeUploadModal();
     
     await renderTables();
 }
@@ -726,6 +747,8 @@ document.addEventListener('click', () => {
 document.getElementById('uploadBtnMobile')?.addEventListener('click', uploadNrpMobile);
 document.getElementById('downloadBtnMobile')?.addEventListener('click', downloadNrp);
 document.getElementById('addBtnMobile')?.addEventListener('click', () => addManual(false));
+document.getElementById('uploadTabMass')?.addEventListener('click', () => setUploadTab('mass'));
+document.getElementById('uploadTabSingle')?.addEventListener('click', () => setUploadTab('single'));
 document.getElementById('uploadBtnDesktop')?.addEventListener('click', () => document.getElementById('nrpFileDesktop')?.click());
 document.getElementById('uploadCreateBtn')?.addEventListener('click', uploadNrpDesktop);
 document.getElementById('downloadBtnDesktop')?.addEventListener('click', downloadNrp);
