@@ -5,6 +5,7 @@ const { logAudit, listAuditLogs } = require('../services/auditService');
 const { 
     readNrpRecords, 
     saveNrpRecords, 
+    getNrpStorageStatus,
     parseFlexibleBuffer, 
     validateNrpCsvHeaders,
     findRecordsMissingRequiredFields,
@@ -77,8 +78,10 @@ function filterNrpRecords(records, { tab = 'tracker', query = '' } = {}) {
 
 router.get('/', async (req, res) => {
     try {
+        const storage = await getNrpStorageStatus();
         const records = sortNrpRecords(await readNrpRecords());
-        console.log(`📤 GET /api/nrp: returning ${records.length} records`);
+        res.setHeader('X-NRP-Data-Source', storage.source);
+        console.log(`📤 GET /api/nrp: returning ${records.length} records from ${storage.source}`);
         res.json(records);
     } catch (error) {
         console.error('❌ Error in GET /:', error.message);
@@ -86,6 +89,15 @@ router.get('/', async (req, res) => {
     }
 });
 
+
+
+router.get('/source', async (req, res) => {
+    try {
+        res.json(await getNrpStorageStatus());
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
 
 router.get('/:displayNumber/history', async (req, res) => {
     try {
@@ -296,14 +308,16 @@ router.get('/check-db', async (req, res) => {
     try {
         const pool = await getPool();
         if (!pool) {
-            return res.json({ connected: false, error: 'DB not connected' });
+            const storage = await getNrpStorageStatus();
+            return res.json({ connected: false, error: 'DB not connected', storage });
         }
         const [rows] = await pool.query('SELECT COUNT(*) as count FROM nrp_records');
         const [sample] = await pool.query('SELECT * FROM nrp_records LIMIT 5');
         res.json({ 
             connected: true, 
             count: rows[0].count,
-            sample: sample 
+            sample: sample,
+            storage: await getNrpStorageStatus()
         });
     } catch (error) {
         console.error('❌ Error in GET /check-db:', error.message);

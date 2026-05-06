@@ -53,6 +53,37 @@ function saveJsonFile(filePath, records) {
     fs.writeFileSync(filePath, JSON.stringify(records.map(normalizeRecord), null, 2), 'utf8');
 }
 
+
+async function getNrpStorageStatus() {
+    const jsonRecords = readJsonFile(DATA_FILE);
+    const status = {
+        source: 'json',
+        dbConnected: false,
+        dbCount: null,
+        jsonCount: jsonRecords.filter((record) => !record.deletedAt).length,
+        jsonFile: DATA_FILE,
+        fallbackEnabled: isDevFallbackEnabled(),
+        error: ''
+    };
+
+    try {
+        const pool = await getPool();
+        if (!pool) {
+            status.error = 'DB not connected; using JSON fallback when allowed';
+            return status;
+        }
+        const [[{ count }]] = await pool.query('SELECT COUNT(*) AS count FROM nrp_records WHERE deleted_at IS NULL');
+        status.source = 'mysql';
+        status.dbConnected = true;
+        status.dbCount = Number(count || 0);
+        status.error = '';
+        return status;
+    } catch (error) {
+        status.error = error.message;
+        return status;
+    }
+}
+
 async function readNrpRecords({ includeDeleted = false } = {}) {
     try {
         const pool = await getPool();
@@ -482,6 +513,7 @@ module.exports = {
     readNrpRecords,
     saveNrpRecords,
     clearAllRecords,
+    getNrpStorageStatus,
     normalizeRecord,
     normalizeProcessingStatus,
     NRP_PROCESSING_STATUSES,
