@@ -17,14 +17,21 @@ function uniqueExistingOrder(paths) {
     });
 }
 
+function envPathFromRoot(rootPath) {
+  return rootPath ? path.join(rootPath, '.env') : null;
+}
+
 function getEnvCandidatePaths(explicitPath) {
   return uniqueExistingOrder([
     explicitPath,
     process.env.ENV_FILE,
     process.env.DOTENV_CONFIG_PATH,
+    envPathFromRoot(process.env.APP_ROOT),
+    envPathFromRoot(process.env.PROJECT_ROOT),
     path.join(process.cwd(), '.env'),
     path.join(__dirname, '../.env'),
     path.join(__dirname, '.env'),
+    process.platform === 'win32' ? 'C:/app/.env' : null,
   ]);
 }
 
