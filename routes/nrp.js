@@ -6,6 +6,7 @@ const {
     saveNrpRecords, 
     parseFlexibleBuffer, 
     validateNrpCsvHeaders,
+    findRecordsMissingRequiredFields,
     normalizeRecord, 
     toCsv, 
     readBaseRecords, 
@@ -152,12 +153,21 @@ router.post('/upload', upload.single('file'), async (req, res) => {
         const headerCheck = validateNrpCsvHeaders(req.file.buffer);
         if (!headerCheck.valid) {
             return res.status(400).json({
-                error: `Файл должен содержать те же поля, что CSV выгрузка NRP. Не хватает: ${headerCheck.missing.map((item) => item.title).join(', ')}`
+                error: `Файл должен содержать обязательные поля: display_number, place_name, address. Не хватает: ${headerCheck.missing.map((item) => item.title).join(', ')}`
             });
         }
 
         const login = currentLogin(req);
         const parsed = parseFlexibleBuffer(req.file.buffer);
+        if (!parsed.length) {
+            return res.status(400).json({ error: 'В файле нет записей для загрузки' });
+        }
+        const rowsWithMissingFields = findRecordsMissingRequiredFields(parsed);
+        if (rowsWithMissingFields.length) {
+            return res.status(400).json({
+                error: `В файле есть строки без обязательных полей: ${rowsWithMissingFields.slice(0, 5).map((item) => `строка ${item.row}: ${item.missingFields.join(', ')}`).join('; ')}`
+            });
+        }
         console.log(`📁 Parsed ${parsed.length} records from file`);
         
         const existing = await readNrpRecords();

@@ -7,6 +7,12 @@ const DATA_FILE = path.join(__dirname, '../data/nrp.json');
 const BASE_FILE = path.join(__dirname, '../data/nrp_base.json');
 const MASTER_FILE = process.env.MASTER_APPARATUS_FILE || process.env.MASTER_APPARATUS_JSON || path.join(__dirname, '../data/apparatus_master.cvs');
 
+const REQUIRED_NRP_IMPORT_FIELDS = [
+    ['displayNumber', 'display_number'],
+    ['placeName', 'place_name'],
+    ['address', 'address']
+];
+
 const CSV_HEADERS = [
     ['displayNumber', 'Номер аппарата'],
     ['placeName', 'Название'],
@@ -308,10 +314,20 @@ function getCsvFields(buffer) {
 
 function validateNrpCsvHeaders(buffer) {
     const fields = new Set(getCsvFields(buffer).filter(Boolean));
-    const missing = CSV_HEADERS
+    const missing = REQUIRED_NRP_IMPORT_FIELDS
         .map(([field, title]) => ({ field, title }))
         .filter(({ field }) => !fields.has(field));
     return { valid: missing.length === 0, missing };
+}
+
+function findRecordsMissingRequiredFields(records) {
+    return records.map(normalizeRecord).reduce((missingRows, record, index) => {
+        const missingFields = REQUIRED_NRP_IMPORT_FIELDS
+            .filter(([field]) => !record[field])
+            .map(([, title]) => title);
+        if (missingFields.length) missingRows.push({ row: index + 2, missingFields });
+        return missingRows;
+    }, []);
 }
 
 function parseFlexibleBuffer(buffer) {
@@ -472,6 +488,7 @@ module.exports = {
     normalizeRecord,
     parseFlexibleBuffer,
     validateNrpCsvHeaders,
+    findRecordsMissingRequiredFields,
     toCsv,
     readBaseRecords,
     saveBaseRecords,
