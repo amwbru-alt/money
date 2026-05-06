@@ -704,7 +704,16 @@ async function addManual(isDesktop = false) {
     await renderTables();
 }
 
-function downloadNrp() { window.location.href = '/api/nrp/download'; }
+function currentNrpSearchQuery() {
+    return (document.getElementById('searchDisplayDesktop')?.value || document.getElementById('searchDisplayMobile')?.value || '').trim();
+}
+
+function downloadNrp() {
+    const params = new URLSearchParams({ tab: activeTab });
+    const query = currentNrpSearchQuery();
+    if (query) params.set('q', query);
+    window.location.href = `/api/nrp/download?${params.toString()}`;
+}
 
 async function editRow(displayNumber) {
     const response = await fetch('/api/nrp');

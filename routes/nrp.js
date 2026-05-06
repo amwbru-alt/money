@@ -21,6 +21,50 @@ function currentLogin(req) {
     return req.authUser?.login || 'unknown';
 }
 
+function hasTracker(record) {
+    return Boolean((record.tracker || '').trim());
+}
+
+function isTrackerGroup(record) {
+    return hasTracker(record) || Boolean(record.isTrackerTask);
+}
+
+function isAnyNrpGroup(record) {
+    return isTrackerGroup(record) || Boolean(record.isObserved) || Boolean(record.isImportant);
+}
+
+function matchesNrpSearch(record, query) {
+    if (!query) return true;
+    const normalizedQuery = query.toLowerCase();
+    const haystack = [
+        record.displayNumber,
+        record.placeName,
+        record.address,
+        record.reason,
+        record.tracker,
+        record.status,
+        record.franchiseeName,
+        record.b2b,
+        record.createdBy
+    ].map((value) => String(value || '').toLowerCase()).join(' ');
+    return haystack.includes(normalizedQuery);
+}
+
+function getFirstQueryValue(value) {
+    return Array.isArray(value) ? value[0] : value;
+}
+
+function filterNrpRecords(records, { tab = 'tracker', query = '' } = {}) {
+    const requestTab = String(getFirstQueryValue(tab) || 'tracker');
+    const normalizedTab = ['tracker', 'observed', 'important'].includes(requestTab) ? requestTab : 'tracker';
+    const normalizedQuery = String(getFirstQueryValue(query) || '').trim();
+    const source = normalizedQuery ? records.filter(isAnyNrpGroup) : records.filter((record) => {
+        if (normalizedTab === 'observed') return Boolean(record.isObserved);
+        if (normalizedTab === 'important') return Boolean(record.isImportant);
+        return isTrackerGroup(record);
+    });
+    return source.filter((record) => matchesNrpSearch(record, normalizedQuery));
+}
 
 router.get('/', async (req, res) => {
     try {
@@ -124,7 +168,11 @@ router.post('/upload', upload.single('file'), async (req, res) => {
 router.get('/download', async (req, res) => {
     try {
         const records = sortNrpRecords(await readNrpRecords());
-        const csv = toCsv(records);
+        const filtered = filterNrpRecords(records, {
+            tab: req.query.tab,
+            query: req.query.q || req.query.search
+        });
+        const csv = toCsv(filtered);
         res.setHeader('Content-Type', 'text/csv; charset=utf-8');
         res.setHeader('Content-Disposition', 'attachment; filename="nrp_export.csv"');
         res.send(csv);
