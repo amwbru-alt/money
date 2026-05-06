@@ -4,8 +4,8 @@ const fs = require('fs');
 const https = require('https');
 const crypto = require('crypto');
 const routes = require('./routes');
-const BASIC_AUTH_USERS = require('./config/authUsers');
 const { initDb, hasConfig } = require('./services/db');
+const { findActiveUser, verifyCredentials } = require('./services/authService');
 
 const app = express();
 const PORT = parseInt(process.env.PORT || '443', 10);
@@ -31,8 +31,7 @@ function verifyAuthToken(token) {
     if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
     try {
         const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
-        const user = BASIC_AUTH_USERS.find((item) => item.login === parsed.login);
-        return user ? { login: user.login } : null;
+        return findActiveUser(parsed.login);
     } catch (e) {
         return null;
     }
@@ -82,8 +81,7 @@ function getValidBasicAuthUser(req) {
     const separatorIndex = decoded.indexOf(':');
     const login = separatorIndex >= 0 ? decoded.slice(0, separatorIndex) : '';
     const password = separatorIndex >= 0 ? decoded.slice(separatorIndex + 1) : '';
-    const user = BASIC_AUTH_USERS.find((item) => item.login === login && item.password === password);
-    return user ? { login: user.login } : null;
+    return verifyCredentials(login, password);
 }
 
 function requireAuthForActions(req, res, next) {
@@ -108,7 +106,7 @@ app.use('/api', requireAuthForActions);
 
 app.post('/api/login', (req, res) => {
     const { login, password } = req.body || {};
-    const user = BASIC_AUTH_USERS.find((u) => u.login === login && u.password === password);
+    const user = verifyCredentials(login, password);
     if (!user) return res.status(401).json({ error: 'Неверные данные' });
     res.setHeader('Set-Cookie', `${AUTH_COOKIE}=${encodeURIComponent(signAuth(user.login))}; Path=/; HttpOnly; SameSite=Lax`);
     return res.json({ success: true, user: { login: user.login } });
