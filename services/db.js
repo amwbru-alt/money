@@ -1,4 +1,4 @@
-require('./env');
+const { getEnvLoadStatus } = require('./env');
 const fs = require('fs');
 const path = require('path');
 const mysql = require('mysql2/promise');
@@ -23,11 +23,16 @@ async function getPool() {
   }
   
   if (!hasConfig()) {
+    const envStatus = getEnvLoadStatus();
     console.log('❌ hasConfig() = false');
     console.log('Check env:', {
       host: process.env.MYSQL_HOST,
       user: process.env.MYSQL_USER,
-      database: process.env.MYSQL_DATABASE
+      database: process.env.MYSQL_DATABASE,
+      envLoaded: envStatus.loaded,
+      envPath: envStatus.loadedPath,
+      cwd: envStatus.cwd,
+      triedEnvPaths: envStatus.triedPaths,
     });
     return null;
   }
