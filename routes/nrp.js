@@ -5,11 +5,12 @@ const {
     readNrpRecords, 
     saveNrpRecords, 
     parseFlexibleBuffer, 
+    validateNrpCsvHeaders,
     normalizeRecord, 
     toCsv, 
     readBaseRecords, 
     saveBaseRecords, 
-    replaceWithIncomingByDisplayNumber, 
+    appendNewByDisplayNumber,
     sortNrpRecords, 
     syncNrpFromMasterJson 
 } = require('../services/nrpService');
@@ -29,8 +30,13 @@ function isTrackerGroup(record) {
     return hasTracker(record) || Boolean(record.isTrackerTask);
 }
 
-function isAnyNrpGroup(record) {
-    return isTrackerGroup(record) || Boolean(record.isObserved) || Boolean(record.isImportant);
+function activeNrpFilterCount(record) {
+    return [isTrackerGroup(record), Boolean(record.isObserved), Boolean(record.isImportant)]
+        .filter(Boolean).length;
+}
+
+function isUnprocessed(record) {
+    return Boolean(record.isNew) || activeNrpFilterCount(record) !== 1;
 }
 
 function matchesNrpSearch(record, query) {
@@ -56,11 +62,12 @@ function getFirstQueryValue(value) {
 
 function filterNrpRecords(records, { tab = 'tracker', query = '' } = {}) {
     const requestTab = String(getFirstQueryValue(tab) || 'tracker');
-    const normalizedTab = ['tracker', 'observed', 'important'].includes(requestTab) ? requestTab : 'tracker';
+    const normalizedTab = ['tracker', 'observed', 'important', 'unprocessed'].includes(requestTab) ? requestTab : 'tracker';
     const normalizedQuery = String(getFirstQueryValue(query) || '').trim();
-    const source = normalizedQuery ? records.filter(isAnyNrpGroup) : records.filter((record) => {
+    const source = records.filter((record) => {
         if (normalizedTab === 'observed') return Boolean(record.isObserved);
         if (normalizedTab === 'important') return Boolean(record.isImportant);
+        if (normalizedTab === 'unprocessed') return isUnprocessed(record);
         return isTrackerGroup(record);
     });
     return source.filter((record) => matchesNrpSearch(record, normalizedQuery));
@@ -83,6 +90,9 @@ router.post('/', async (req, res) => {
         const record = normalizeRecord({ ...(req.body || {}), createdBy: currentLogin(req) });
         if (!record.placeName || !record.displayNumber) {
             return res.status(400).json({ error: 'PlaceName и DisplayNumber обязательны' });
+        }
+        if (records.some((item) => (item.displayNumber || '').trim() === record.displayNumber)) {
+            return res.status(409).json({ error: `Аппарат ${record.displayNumber} уже есть в базе` });
         }
         records.unshift(record);
         await saveNrpRecords(records);
@@ -139,26 +149,26 @@ router.post('/upload', upload.single('file'), async (req, res) => {
             return res.status(400).json({ error: 'Файл не загружен' });
         }
         
-        const parsed = parseFlexibleBuffer(req.file.buffer).map((item) => ({ ...item, createdBy: currentLogin(req) }));
+        const headerCheck = validateNrpCsvHeaders(req.file.buffer);
+        if (!headerCheck.valid) {
+            return res.status(400).json({
+                error: `Файл должен содержать те же поля, что CSV выгрузка NRP. Не хватает: ${headerCheck.missing.map((item) => item.title).join(', ')}`
+            });
+        }
+
+        const login = currentLogin(req);
+        const parsed = parseFlexibleBuffer(req.file.buffer);
         console.log(`📁 Parsed ${parsed.length} records from file`);
         
         const existing = await readNrpRecords();
-
-        if (existing.length === 0) {
-            const baseRecords = parsed.map(item => ({ ...item, isNew: false, createdBy: currentLogin(req) }));
-            saveBaseRecords(baseRecords);
-            await saveNrpRecords(baseRecords);
-            return res.json({ success: true, uploaded: parsed.length, added: 0, total: baseRecords.length, baselineCreated: true });
-        }
-
-        const { records, addedCount } = replaceWithIncomingByDisplayNumber(existing, parsed);
+        const { records, addedCount, duplicateCount } = appendNewByDisplayNumber(existing, parsed, login);
         await saveNrpRecords(records);
         
         if (readBaseRecords().length === 0) {
             saveBaseRecords(existing);
         }
         
-        res.json({ success: true, uploaded: parsed.length, added: addedCount, total: records.length, removed: Math.max(existing.length - (records.length - addedCount), 0) });
+        res.json({ success: true, uploaded: parsed.length, added: addedCount, skippedDuplicates: duplicateCount, total: records.length });
     } catch (error) {
         console.error('❌ Error in POST /upload:', error.message);
         res.status(500).json({ error: error.message });

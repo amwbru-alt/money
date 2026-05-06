@@ -296,6 +296,24 @@ function parseBoolean(value) {
     return ['1', 'true', 'yes', 'да', 'истина', 'важный', 'новый'].includes(normalized);
 }
 
+function getCsvFields(buffer) {
+    const text = decodeBuffer(buffer);
+    const rows = splitRows(text);
+    if (!rows.length) return [];
+
+    const delimiter = detectDelimiter(rows[0]);
+    const headers = parseDelimitedLine(rows[0], delimiter);
+    return headers.map(fieldForHeader);
+}
+
+function validateNrpCsvHeaders(buffer) {
+    const fields = new Set(getCsvFields(buffer).filter(Boolean));
+    const missing = CSV_HEADERS
+        .map(([field, title]) => ({ field, title }))
+        .filter(({ field }) => !fields.has(field));
+    return { valid: missing.length === 0, missing };
+}
+
 function parseFlexibleBuffer(buffer) {
     const text = decodeBuffer(buffer);
     const rows = splitRows(text);
@@ -377,6 +395,34 @@ function replaceWithIncomingByDisplayNumber(existingRecords, incomingRecords) {
     return { records, addedCount };
 }
 
+function appendNewByDisplayNumber(existingRecords, incomingRecords, createdBy) {
+    const existing = existingRecords.map(normalizeRecord);
+    const seenDisplayNumbers = new Set(existing.map((record) => record.displayNumber).filter(Boolean));
+    const added = [];
+    let duplicateCount = 0;
+
+    incomingRecords.map(normalizeRecord).forEach((incoming) => {
+        if (!incoming.displayNumber) return;
+        if (seenDisplayNumbers.has(incoming.displayNumber)) {
+            duplicateCount += 1;
+            return;
+        }
+
+        seenDisplayNumbers.add(incoming.displayNumber);
+        added.push(normalizeRecord({
+            ...incoming,
+            isNew: true,
+            createdBy
+        }));
+    });
+
+    return {
+        records: [...added, ...existing],
+        addedCount: added.length,
+        duplicateCount
+    };
+}
+
 function parseMasterFile() {
     if (!fs.existsSync(MASTER_FILE)) return [];
     const buffer = fs.readFileSync(MASTER_FILE);
@@ -425,10 +471,12 @@ module.exports = {
     clearAllRecords,
     normalizeRecord,
     parseFlexibleBuffer,
+    validateNrpCsvHeaders,
     toCsv,
     readBaseRecords,
     saveBaseRecords,
     replaceWithIncomingByDisplayNumber,
+    appendNewByDisplayNumber,
     sortNrpRecords,
     syncNrpFromMasterJson
 };
