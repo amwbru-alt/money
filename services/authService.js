@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const { getPool } = require('./db');
+const { getPool, isDevFallbackEnabled } = require('./db');
 const CONFIG_AUTH_USERS = require('../config/authUsers');
 
 const PBKDF2_ITERATIONS = 120000;
@@ -68,9 +68,47 @@ function getSeedUsers() {
     .map((user) => ({
       login: normalizeLogin(user.login),
       password: normalizePassword(user.password),
-      role: normalizeRole(user.role || 'admin')
+      passwordHash: user.passwordHash || user.password_hash || '',
+      passwordSalt: user.passwordSalt || user.password_salt || '',
+      role: normalizeRole(user.role || 'admin'),
+      permissions: user.permissions || null
     }))
-    .filter((user) => user.login && user.password);
+    .filter((user) => user.login && (user.password || (user.passwordHash && user.passwordSalt)));
+}
+
+
+function configUserToSafeUser(user, index = 0) {
+  const role = normalizeRole(user.role || 'admin');
+  return {
+    id: `config:${index}`,
+    login: normalizeLogin(user.login),
+    role,
+    permissions: normalizePermissions(role, user.permissions),
+    isActive: true
+  };
+}
+
+function findConfigUser(login) {
+  const normalizedLogin = normalizeLogin(login);
+  if (!isDevFallbackEnabled() || !normalizedLogin) return null;
+  const users = getSeedUsers();
+  const index = users.findIndex((user) => normalizeLogin(user.login) === normalizedLogin);
+  if (index === -1) return null;
+  return { user: users[index], index };
+}
+
+function verifyConfigCredentials(login, password) {
+  const match = findConfigUser(login);
+  if (!match) return null;
+  const normalizedPassword = normalizePassword(password);
+  const { user, index } = match;
+  if (user.passwordHash && user.passwordSalt) {
+    const { hash } = hashPassword(normalizedPassword, user.passwordSalt);
+    if (!safeEqualHex(hash, user.passwordHash)) return null;
+  } else if (normalizePassword(user.password) !== normalizedPassword) {
+    return null;
+  }
+  return configUserToSafeUser(user, index);
 }
 
 async function ensureAuthTable() {
@@ -150,14 +188,21 @@ async function findActiveUser(login) {
   const normalizedLogin = normalizeLogin(login);
   if (!normalizedLogin) return null;
 
-  const pool = await ensureAuthTable();
-  const [rows] = await pool.query(
-    'SELECT id, login, role, permissions_json, is_active FROM app_users WHERE login = ? AND is_active = 1 LIMIT 1',
-    [normalizedLogin]
-  );
+  try {
+    const pool = await ensureAuthTable();
+    const [rows] = await pool.query(
+      'SELECT id, login, role, permissions_json, is_active FROM app_users WHERE login = ? AND is_active = 1 LIMIT 1',
+      [normalizedLogin]
+    );
 
-  if (!rows.length) return null;
-  return rowToSafeUser(rows[0]);
+    if (rows.length) return rowToSafeUser(rows[0]);
+  } catch (error) {
+    if (!isDevFallbackEnabled()) throw error;
+    console.warn('⚠️ Auth DB unavailable, using dev config auth fallback:', error.message);
+  }
+
+  const match = findConfigUser(normalizedLogin);
+  return match ? configUserToSafeUser(match.user, match.index) : null;
 }
 
 async function verifyCredentials(login, password) {
@@ -165,19 +210,24 @@ async function verifyCredentials(login, password) {
   const normalizedPassword = normalizePassword(password);
   if (!normalizedLogin || !normalizedPassword) return null;
 
-  const pool = await ensureAuthTable();
-  const [rows] = await pool.query(
-    'SELECT id, login, role, permissions_json, is_active, password_hash, password_salt FROM app_users WHERE login = ? AND is_active = 1 LIMIT 1',
-    [normalizedLogin]
-  );
+  try {
+    const pool = await ensureAuthTable();
+    const [rows] = await pool.query(
+      'SELECT id, login, role, permissions_json, is_active, password_hash, password_salt FROM app_users WHERE login = ? AND is_active = 1 LIMIT 1',
+      [normalizedLogin]
+    );
 
-  if (!rows.length) return null;
+    if (rows.length) {
+      const row = rows[0];
+      const { hash } = hashPassword(normalizedPassword, row.password_salt);
+      return safeEqualHex(hash, row.password_hash) ? rowToSafeUser(row) : null;
+    }
+  } catch (error) {
+    if (!isDevFallbackEnabled()) throw error;
+    console.warn('⚠️ Auth DB unavailable, using dev config credential fallback:', error.message);
+  }
 
-  const row = rows[0];
-  const { hash } = hashPassword(normalizedPassword, row.password_salt);
-  if (!safeEqualHex(hash, row.password_hash)) return null;
-
-  return rowToSafeUser(row);
+  return verifyConfigCredentials(normalizedLogin, normalizedPassword);
 }
 
 async function listUsers() {
@@ -309,6 +359,7 @@ module.exports = {
   ROLE_PERMISSIONS,
   normalizePermissions,
   validatePasswordStrength,
+  verifyConfigCredentials,
   canAccessModule,
   canExportCsv,
   canDeleteRecords
