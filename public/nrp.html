@@ -16,10 +16,14 @@
         .nrp-table { width:100%; border-collapse:collapse; font-size:13px; }
         .nrp-table th,.nrp-table td { border-bottom:1px solid var(--border-color); padding:8px; text-align:left; }
         .st-ok { color:#1f7a1f; font-weight:600; } .st-nr { color:#c62828; font-weight:600; }
-        .nrp-table tr.needs-action td { background:#ffe9e9; }
-        .nrp-table tr.has-tracker td { background:#e7f8eb; }
-        .nrp-table tr.tracker-task td { background:#fff6cc; }
-        .nrp-table tr.observed td { background:#f3e8ff; }
+        .nrp-table tr:hover td { background: var(--bg-hover); }
+        .nrp-status-cell { width: 32px; text-align: center; }
+        .nrp-status-dot { width:14px; height:14px; border-radius:50%; display:inline-block; box-shadow:0 0 0 3px rgba(0,0,0,.03); vertical-align:middle; }
+        .nrp-dot-needs-action { background:#d32f2f; }
+        .nrp-dot-has-tracker { background:#16a34a; }
+        .nrp-dot-tracker-task { background:#f8dd00; }
+        .nrp-dot-observed { background:#8b5cf6; }
+        .nrp-dot-default { background:#9e9e9e; }
         .action-btn {
             width: 32px; height: 32px; border-radius: 50%;
             border: 1px solid var(--border-color); background: #fff; cursor: pointer;
@@ -38,7 +42,7 @@
 
         .nrp-legend { display:flex; flex-wrap:wrap; gap:8px; margin: 10px 0 12px; }
         .nrp-legend-item { display:inline-flex; align-items:center; gap:6px; font-size:15px; color:#333; }
-        .nrp-legend-dot { width:12px; height:12px; border-radius:4px; border:1px solid var(--border-color); }
+        .nrp-legend-dot { width:12px; height:12px; border-radius:50%; border:1px solid var(--border-color); display:inline-block; }
 
         body { background:#efefef; }
         .nrp-shell { background:#efefef; border-radius:18px; }
@@ -137,16 +141,16 @@
                 <button class="nrp-tab-btn" type="button" data-tab="important">Важные</button>
             </div>
             <div class="nrp-legend">
-                <span class="nrp-legend-item"><span class="nrp-legend-dot" style="background:#ffe9e9"></span>Нужно действие</span>
-                <span class="nrp-legend-item"><span class="nrp-legend-dot" style="background:#e7f8eb"></span>Есть трекер</span>
-                <span class="nrp-legend-item"><span class="nrp-legend-dot" style="background:#fff6cc"></span>Трекер-задача</span>
-                <span class="nrp-legend-item"><span class="nrp-legend-dot" style="background:#f3e8ff"></span>Наблюдение</span>
+                <span class="nrp-legend-item"><span class="nrp-legend-dot nrp-dot-needs-action"></span>Нужно действие</span>
+                <span class="nrp-legend-item"><span class="nrp-legend-dot nrp-dot-has-tracker"></span>Есть трекер</span>
+                <span class="nrp-legend-item"><span class="nrp-legend-dot nrp-dot-tracker-task"></span>Трекер-задача</span>
+                <span class="nrp-legend-item"><span class="nrp-legend-dot nrp-dot-observed"></span>Наблюдение</span>
             </div>
             <table class="nrp-table" id="nrpTable"></table>
         </div>
         <div class="nrp-card">
-            <label>Поиск по номеру аппарата:</label>
-            <input id="searchDisplayMobile" placeholder="Введите номер аппарата" oninput="renderTables()" style="margin-top:8px;padding:8px;border:1px solid var(--border-color);border-radius:8px;width:100%;">
+            <label>Поиск по всем спискам:</label>
+            <input id="searchDisplayMobile" placeholder="Поиск по номеру, адресу, трекеру, причине" oninput="renderTables()" style="margin-top:8px;padding:8px;border:1px solid var(--border-color);border-radius:8px;width:100%;">
         </div>
     </div>
 </div>
@@ -159,7 +163,7 @@
                 <div class="ap-header">
                     <h2 class="ap-title">Аппараты NRP</h2>
                     <button class="ap-plus" type="button" id="openUploadModalBtn">+</button>
-                    <input class="ap-search" id="searchDisplayDesktop" placeholder="Поиск по номеру аппарата" oninput="renderTables()">
+                    <input class="ap-search" id="searchDisplayDesktop" placeholder="Поиск по номеру, адресу, трекеру, причине" oninput="renderTables()">
                 </div>
                 <div class="ap-stats" id="apStats"><span>Всего <b>0</b></span><span>С трекером <b>0</b></span><span>Без трекера <b>0</b></span></div>
                 <div class="nrp-card" style="display:flex;justify-content:space-between;align-items:center;">
@@ -202,10 +206,10 @@
                         <button class="nrp-tab-btn" type="button" data-tab="important">Важные</button>
                     </div>
                     <div class="nrp-legend">
-                        <span class="nrp-legend-item"><span class="nrp-legend-dot" style="background:#ffe9e9"></span>Нужно действие</span>
-                        <span class="nrp-legend-item"><span class="nrp-legend-dot" style="background:#e7f8eb"></span>Есть трекер</span>
-                        <span class="nrp-legend-item"><span class="nrp-legend-dot" style="background:#fff6cc"></span>Трекер-задача</span>
-                        <span class="nrp-legend-item"><span class="nrp-legend-dot" style="background:#f3e8ff"></span>Наблюдение</span>
+                        <span class="nrp-legend-item"><span class="nrp-legend-dot nrp-dot-needs-action"></span>Нужно действие</span>
+                        <span class="nrp-legend-item"><span class="nrp-legend-dot nrp-dot-has-tracker"></span>Есть трекер</span>
+                        <span class="nrp-legend-item"><span class="nrp-legend-dot nrp-dot-tracker-task"></span>Трекер-задача</span>
+                        <span class="nrp-legend-item"><span class="nrp-legend-dot nrp-dot-observed"></span>Наблюдение</span>
                     </div>
                     <table class="nrp-table" id="nrpTableDesktop"></table>
                 </div>
@@ -294,10 +298,65 @@ document.querySelectorAll('.nrp-tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
         activeTab = btn.getAttribute('data-tab') || 'tracker';
         document.querySelectorAll('.nrp-tab-btn').forEach((item) => item.classList.remove('active'));
-        btn.classList.add('active');
+        document.querySelectorAll(`.nrp-tab-btn[data-tab="${activeTab}"]`).forEach((item) => item.classList.add('active'));
         renderTables();
     });
 });
+
+function escapeHtml(value) {
+    return String(value || '').replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#039;'
+    }[m]));
+}
+
+function hasTracker(record) {
+    return !!(record.tracker || '').trim();
+}
+
+function isTrackerGroup(record) {
+    return hasTracker(record) || !!record.isTrackerTask;
+}
+
+function isAnyNrpGroup(record) {
+    return isTrackerGroup(record) || !!record.isObserved || !!record.isImportant;
+}
+
+function getNrpStatus(record) {
+    if (record.isObserved) return { className: 'nrp-dot-observed', label: 'Наблюдение' };
+    if (record.isTrackerTask) return { className: 'nrp-dot-tracker-task', label: 'Трекер-задача' };
+    if (hasTracker(record)) return { className: 'nrp-dot-has-tracker', label: 'Есть трекер' };
+    if (record.isNew || record.isImportant) return { className: 'nrp-dot-needs-action', label: 'Нужно действие' };
+    return { className: 'nrp-dot-default', label: 'Обычная запись' };
+}
+
+function matchesNrpSearch(record, query) {
+    if (!query) return true;
+    const haystack = [
+        record.displayNumber,
+        record.placeName,
+        record.address,
+        record.reason,
+        record.tracker,
+        record.status,
+        record.franchiseeName,
+        record.b2b
+    ].map((value) => String(value || '').toLowerCase()).join(' ');
+    return haystack.includes(query.toLowerCase());
+}
+
+function getTrackerDisplay(record) {
+    const tracker = (record.tracker || '').trim();
+    if (!tracker) return '';
+    const label = `${tracker.substring(0, 50)}${tracker.length > 50 ? '...' : ''}`;
+    if (/^https?:\/\//i.test(tracker)) {
+        return `<a href="${escapeHtml(tracker)}" target="_blank" rel="noopener noreferrer" class="tracker-link">${escapeHtml(label)}</a>`;
+    }
+    return escapeHtml(label);
+}
 
 async function renderTables() {
   const t1 = document.getElementById('nrpTable');
@@ -308,34 +367,27 @@ async function renderTables() {
     const data = await response.json();
     
     const query = (document.getElementById('searchDisplayDesktop')?.value || document.getElementById('searchDisplayMobile')?.value || '').trim();
-    const tabFiltered = data.filter((r) => {
+    const source = query ? data.filter(isAnyNrpGroup) : data.filter((r) => {
         if (activeTab === 'observed') return !!r.isObserved;
         if (activeTab === 'important') return !!r.isImportant;
-        return !!(r.tracker || '').trim();
+        return isTrackerGroup(r);
     });
-    const filtered = query ? tabFiltered.filter(r => (r.displayNumber || '').includes(query)) : tabFiltered;
-    const withTracker = filtered.filter(r => (r.tracker || '').trim()).length;
+    const filtered = source.filter((r) => matchesNrpSearch(r, query));
+    const withTracker = filtered.filter(isTrackerGroup).length;
     
     const stats = document.getElementById('apStats');
     if (stats) stats.innerHTML = `<span>Всего <b>${filtered.length}</b></span><span>С трекером <b>${withTracker}</b></span><span>Без трекера <b>${filtered.length - withTracker}</b></span>`;
     
     const rows = filtered.map(r => {
-        const rowClass = r.isObserved
-            ? 'observed'
-            : (r.isTrackerTask
-                ? 'tracker-task'
-                : ((r.tracker || '').trim() ? 'has-tracker' : ((r.isNew || r.isImportant) ? 'needs-action' : '')));
+        const status = getNrpStatus(r);
+        const trackerDisplay = getTrackerDisplay(r);
         
-        // Форматируем трекер как ссылку если это URL
-        const trackerDisplay = r.tracker && r.tracker.trim() 
-            ? `<a href="${r.tracker}" target="_blank" class="tracker-link">${r.tracker.substring(0, 50)}${r.tracker.length > 50 ? '...' : ''}</a>`
-            : '';
-        
-        return `<tr class="${rowClass}">
-            <td>${r.displayNumber || ''}</td>
-            <td>${r.placeName || ''}</td>
-            <td>${r.address || ''}</td>
-            <td>${r.reason || ''}</td>
+        return `<tr>
+            <td class="nrp-status-cell"><span class="nrp-status-dot ${status.className}" title="${escapeHtml(status.label)}"></span></td>
+            <td>${escapeHtml(r.displayNumber)}</td>
+            <td>${escapeHtml(r.placeName)}</td>
+            <td>${escapeHtml(r.address)}</td>
+            <td>${escapeHtml(r.reason)}</td>
             <td>${trackerDisplay}</td>
             <td>
                 <div class="actions-wrap">
@@ -366,6 +418,7 @@ async function renderTables() {
     
     const html = `<thead>
         <tr>
+            <th></th>
             <th>Номер аппарата</th>
             <th>PlaceName</th>
             <th>Адрес</th>
@@ -374,27 +427,22 @@ async function renderTables() {
             <th>Действия</th>
         </tr>
     </thead>
-    <tbody>${rows || '<tr><td colspan="6">Нет данных</td></tr>'}</tbody>`;
+    <tbody>${rows || '<tr><td colspan="7">Нет данных</td></tr>'}</tbody>`;
 
     const mobileRows = filtered.map((r, index) => {
-        const rowClass = r.isObserved
-            ? 'observed'
-            : (r.isTrackerTask
-                ? 'tracker-task'
-                : ((r.tracker || '').trim() ? 'has-tracker' : ((r.isNew || r.isImportant) ? 'needs-action' : '')));
+        const status = getNrpStatus(r);
         const detailId = `nrp-mobile-detail-${index}`;
-        const trackerDisplay = r.tracker && r.tracker.trim()
-            ? `<a href="${r.tracker}" target="_blank" class="tracker-link">${r.tracker.substring(0, 50)}${r.tracker.length > 50 ? '...' : ''}</a>`
-            : '—';
+        const trackerDisplay = getTrackerDisplay(r) || '—';
         return `
-        <tr class="${rowClass} mobile-main-row" data-detail-id="${detailId}">
-            <td>${r.displayNumber || ''}</td>
-            <td>${r.address || ''}<span class="mobile-expand-icon">▾</span></td>
+        <tr class="mobile-main-row" data-detail-id="${detailId}">
+            <td class="nrp-status-cell"><span class="nrp-status-dot ${status.className}" title="${escapeHtml(status.label)}"></span></td>
+            <td>${escapeHtml(r.displayNumber)}</td>
+            <td>${escapeHtml(r.address)}<span class="mobile-expand-icon">▾</span></td>
         </tr>
         <tr class="mobile-detail-row" id="${detailId}">
-            <td colspan="2" class="mobile-detail-content">
-                <p><b>PlaceName:</b> ${r.placeName || '—'}</p>
-                <p><b>Причина:</b> ${r.reason || '—'}</p>
+            <td colspan="3" class="mobile-detail-content">
+                <p><b>PlaceName:</b> ${escapeHtml(r.placeName) || '—'}</p>
+                <p><b>Причина:</b> ${escapeHtml(r.reason) || '—'}</p>
                 <p><b>Трекер:</b> ${trackerDisplay}</p>
                 <div class="mobile-actions">
                     <button class="menu-btn edit-row-btn" data-display="${encodeURIComponent(r.displayNumber || '')}">✏️ Редактировать</button>
@@ -409,11 +457,12 @@ async function renderTables() {
 
     const mobileHtml = `<thead>
         <tr>
+            <th></th>
             <th>Номер аппарата</th>
             <th>Адрес</th>
         </tr>
     </thead>
-    <tbody>${mobileRows || '<tr><td colspan="2">Нет данных</td></tr>'}</tbody>`;
+    <tbody>${mobileRows || '<tr><td colspan="3">Нет данных</td></tr>'}</tbody>`;
 
     if (t1) t1.innerHTML = mobileHtml;
     if (t2) t2.innerHTML = html;
