@@ -5,7 +5,7 @@ const https = require('https');
 const crypto = require('crypto');
 const routes = require('./routes');
 const { initDb, hasConfig } = require('./services/db');
-const { findActiveUser, verifyCredentials, seedAuthUsersFromConfig } = require('./services/authService');
+const { findActiveUser, verifyCredentials, seedAuthUsersFromConfig, canManageUsers, canMutateData } = require('./services/authService');
 
 const app = express();
 const PORT = parseInt(process.env.PORT || '443', 10);
@@ -63,7 +63,13 @@ async function requirePageAuth(req, res, next) {
     const openPaths = ['/login', '/api/login', '/style.css'];
     if (openPaths.includes(req.path)) return next();
     try {
-        if (await hasSessionAuth(req)) return next();
+        const user = await getSessionUser(req);
+        if (setRequestUser(req, user)) {
+            if (req.path === '/settings.html' && !canManageUsers(user)) {
+                return res.status(403).send('Недостаточно прав: нужны права администратора');
+            }
+            return next();
+        }
     } catch (error) {
         console.error('Auth check failed:', error.message);
     }
@@ -94,12 +100,28 @@ async function requireAuthForActions(req, res, next) {
     if (isReadOnlyMethod) return next();
 
     try {
-        if (await hasSessionAuth(req) || setRequestUser(req, await getValidBasicAuthUser(req))) return next();
+        const user = await getSessionUser(req) || await getValidBasicAuthUser(req);
+        if (!setRequestUser(req, user)) {
+            return res.status(401).json({ error: 'Требуется авторизация для изменения данных' });
+        }
+        if (!canMutateData(user)) {
+            return res.status(403).json({ error: 'Недостаточно прав для изменения данных' });
+        }
+        return next();
     } catch (error) {
         console.error('Auth check failed:', error.message);
     }
 
     return res.status(401).json({ error: 'Требуется авторизация для изменения данных' });
+}
+
+async function requireAdminPage(req, res, next) {
+    try {
+        if (canManageUsers(req.authUser || await getSessionUser(req))) return next();
+    } catch (error) {
+        console.error('Admin page check failed:', error.message);
+    }
+    return res.status(403).send('Недостаточно прав: нужны права администратора');
 }
 
 // Настройка путей
@@ -118,7 +140,7 @@ app.post('/api/login', async (req, res) => {
         const user = await verifyCredentials(login, password);
         if (!user) return res.status(401).json({ error: 'Неверные данные' });
         res.setHeader('Set-Cookie', `${AUTH_COOKIE}=${encodeURIComponent(signAuth(user.login))}; Path=/; HttpOnly; SameSite=Lax`);
-        return res.json({ success: true, user: { login: user.login } });
+        return res.json({ success: true, user });
     } catch (error) {
         console.error('Login failed:', error.message);
         return res.status(500).json({ error: 'Ошибка авторизации' });
@@ -171,6 +193,10 @@ app.get('/consumables', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'consumables.html'));
 });
 
+app.get('/settings', requireAdminPage, (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'settings.html'));
+});
+
 async function startServer() {
     if (hasConfig()) {
         try {
@@ -204,6 +230,7 @@ async function startServer() {
             console.log(`➕ Компенсации: https://${DOMAIN}:${PORT}/compensations`);
             console.log(`🚨 Красный список: https://${DOMAIN}:${PORT}/red-list`);
             console.log(`📦 Расходники: https://${DOMAIN}:${PORT}/consumables`);
+            console.log(`⚙️ Настройки: https://${DOMAIN}:${PORT}/settings`);
             console.log(`📁 SSL key: ${sslKeyPath}`);
             console.log(`📁 SSL cert: ${sslCertPath}\n`);
         });
@@ -218,6 +245,7 @@ async function startServer() {
     console.log(`➕ Компенсации: http://${DOMAIN}:${PORT}/compensations`);
     console.log(`🚨 Красный список: http://${DOMAIN}:${PORT}/red-list`);
     console.log(`📦 Расходники: http://${DOMAIN}:${PORT}/consumables`);
+    console.log(`⚙️ Настройки: http://${DOMAIN}:${PORT}/settings`);
     console.log(`📁 CSV файл ожидается: ${app.locals.csvPath}`);
     console.log(`📁 Workshifts директория: ${app.locals.workshiftsDir}\n`);
     });

@@ -69,10 +69,12 @@ async function initDb() {
       login VARCHAR(128) NOT NULL UNIQUE,
       password_hash VARCHAR(255) NOT NULL,
       password_salt VARCHAR(64) NOT NULL,
+      role VARCHAR(32) NOT NULL DEFAULT 'viewer',
       is_active TINYINT(1) NOT NULL DEFAULT 1,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-      INDEX idx_app_users_login_active (login, is_active)
+      INDEX idx_app_users_login_active (login, is_active),
+      INDEX idx_app_users_role (role)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
 
     await pool.query(`CREATE TABLE IF NOT EXISTS nrp_records (
@@ -97,6 +99,11 @@ async function initDb() {
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
+
+    const [appUserRoleColumns] = await pool.query("SHOW COLUMNS FROM app_users LIKE 'role'");
+    if (!appUserRoleColumns.length) {
+      await pool.query("ALTER TABLE app_users ADD COLUMN role VARCHAR(32) NOT NULL DEFAULT 'viewer' AFTER password_salt");
+    }
 
     const [nrpCreatedByColumns] = await pool.query("SHOW COLUMNS FROM nrp_records LIKE 'created_by'");
     if (!nrpCreatedByColumns.length) {
