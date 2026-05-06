@@ -113,6 +113,20 @@ async function initDb() {
       INDEX idx_red_list_specialization (specialization),
       INDEX idx_red_list_fio (fio)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
+
+
+    await pool.query(`CREATE TABLE IF NOT EXISTS consumables_records (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      fio VARCHAR(255) NOT NULL,
+      item_name VARCHAR(255) NOT NULL,
+      quantity DECIMAL(12,2) NOT NULL,
+      status VARCHAR(32) NOT NULL DEFAULT 'issued',
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      INDEX idx_consumables_status (status),
+      INDEX idx_consumables_fio (fio),
+      INDEX idx_consumables_item_name (item_name)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
     console.log('✅ Database initialized successfully');
     return true;
   } catch (error) {
