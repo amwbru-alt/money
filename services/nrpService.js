@@ -1,13 +1,53 @@
 const fs = require('fs');
 const path = require('path');
+const { TextDecoder } = require('util');
 const { getPool } = require('./db');
 
+const DATA_FILE = path.join(__dirname, '../data/nrp.json');
+const BASE_FILE = path.join(__dirname, '../data/nrp_base.json');
 const MASTER_FILE = process.env.MASTER_APPARATUS_FILE || process.env.MASTER_APPARATUS_JSON || path.join(__dirname, '../data/apparatus_master.cvs');
+
+const CSV_HEADERS = [
+    ['displayNumber', 'Номер аппарата'],
+    ['placeName', 'Название'],
+    ['address', 'Адрес'],
+    ['reason', 'Причина'],
+    ['tracker', 'Трекер'],
+    ['status', 'Статус'],
+    ['isNew', 'Новый'],
+    ['isImportant', 'Важный'],
+    ['isTrackerTask', 'Трекер-задача'],
+    ['isObserved', 'Наблюдение'],
+    ['createdBy', 'Создал'],
+    ['vendingType', 'Тип аппарата'],
+    ['cellsTotal', 'Всего ячеек'],
+    ['lastDisconnection', 'Последнее отключение'],
+    ['daysOffline', 'Дней офлайн'],
+    ['franchiseeName', 'Франчайзи'],
+    ['b2b', 'B2B'],
+    ['reportDate', 'Дата отчета']
+];
+
+function readJsonFile(filePath) {
+    try {
+        if (!fs.existsSync(filePath)) return [];
+        const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+        return Array.isArray(parsed) ? parsed.map(normalizeRecord) : [];
+    } catch (error) {
+        console.error(`❌ Error reading ${filePath}:`, error.message);
+        return [];
+    }
+}
+
+function saveJsonFile(filePath, records) {
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.writeFileSync(filePath, JSON.stringify(records.map(normalizeRecord), null, 2), 'utf8');
+}
 
 async function readNrpRecords() {
     try {
         const pool = await getPool();
-        if (!pool) return [];
+        if (!pool) return readJsonFile(DATA_FILE);
         
         const [rows] = await pool.query('SELECT * FROM nrp_records ORDER BY created_at DESC');
         
@@ -33,18 +73,26 @@ async function readNrpRecords() {
         }));
     } catch (error) {
         console.error('❌ Error reading records:', error.message);
-        return [];
+        return readJsonFile(DATA_FILE);
     }
 }
 
 async function saveNrpRecords(records) {
+    const normalized = Array.from(
+        new Map(records.map(normalizeRecord).filter((r) => r.displayNumber).map((record) => [record.displayNumber, record])).values()
+    );
+
     try {
         const pool = await getPool();
-        if (!pool) return false;
+        if (!pool) {
+            saveJsonFile(DATA_FILE, normalized);
+            return true;
+        }
 
-        if (!records.length) return true;
+        await pool.query('DELETE FROM nrp_records');
+        if (!normalized.length) return true;
 
-        const values = records.map((r) => [
+        const values = normalized.map((r) => [
             r.displayNumber,
             r.placeName || '',
             r.address || '',
@@ -70,43 +118,24 @@ async function saveNrpRecords(records) {
                 display_number, place_name, address, vending_type, cells_total, 
                 last_disconnection, days_offline, franchisee_name, b2b, reason, 
                 tracker, status, report_date, is_new, is_important, is_tracker_task, is_observed, created_by
-            ) VALUES ?
-            ON DUPLICATE KEY UPDATE
-                place_name = VALUES(place_name),
-                address = VALUES(address),
-                vending_type = VALUES(vending_type),
-                cells_total = VALUES(cells_total),
-                last_disconnection = VALUES(last_disconnection),
-                days_offline = VALUES(days_offline),
-                franchisee_name = VALUES(franchisee_name),
-                b2b = VALUES(b2b),
-                reason = VALUES(reason),
-                tracker = VALUES(tracker),
-                status = VALUES(status),
-                report_date = VALUES(report_date),
-                is_new = VALUES(is_new),
-                is_important = VALUES(is_important),
-                is_tracker_task = VALUES(is_tracker_task),
-                is_observed = VALUES(is_observed),
-                created_by = COALESCE(NULLIF(VALUES(created_by), ''), created_by)
-            `,
+            ) VALUES ?`,
             [values]
         );
 
-        console.log(`✅ Saved/updated ${records.length} records`);
+        console.log(`✅ Saved ${normalized.length} records`);
         return true;
     } catch (error) {
         console.error('❌ Error saving records:', error.message);
-        return false;
+        saveJsonFile(DATA_FILE, normalized);
+        return true;
     }
 }
 
 async function clearAllRecords() {
     try {
         const pool = await getPool();
-        if (!pool) return false;
-
-        await pool.query('DELETE FROM nrp_records');
+        if (pool) await pool.query('DELETE FROM nrp_records');
+        saveJsonFile(DATA_FILE, []);
         console.log('🗑️ All records cleared');
         return true;
     } catch (error) {
@@ -157,10 +186,249 @@ function sortNrpRecords(records) {
     });
 }
 
+function decodeBuffer(buffer) {
+    if (!buffer || !buffer.length) return '';
+    if (buffer[0] === 0xff && buffer[1] === 0xfe) return new TextDecoder('utf-16le').decode(buffer.subarray(2));
+    if (buffer[0] === 0xfe && buffer[1] === 0xff) return new TextDecoder('utf-16be').decode(buffer.subarray(2));
+    if (buffer[0] === 0xef && buffer[1] === 0xbb && buffer[2] === 0xbf) return buffer.subarray(3).toString('utf8');
+    if (buffer.subarray(0, Math.min(buffer.length, 200)).includes(0)) return new TextDecoder('utf-16le').decode(buffer);
+    return buffer.toString('utf8');
+}
+
+function parseDelimitedLine(line, delimiter) {
+    const cells = [];
+    let cell = '';
+    let inQuotes = false;
+
+    for (let i = 0; i < line.length; i++) {
+        const char = line[i];
+        const next = line[i + 1];
+        if (char === '"') {
+            if (inQuotes && next === '"') {
+                cell += '"';
+                i += 1;
+            } else {
+                inQuotes = !inQuotes;
+            }
+        } else if (char === delimiter && !inQuotes) {
+            cells.push(cell);
+            cell = '';
+        } else {
+            cell += char;
+        }
+    }
+    cells.push(cell);
+    return cells;
+}
+
+function splitRows(text) {
+    const rows = [];
+    let row = '';
+    let inQuotes = false;
+
+    for (let i = 0; i < text.length; i++) {
+        const char = text[i];
+        const next = text[i + 1];
+        if (char === '"') {
+            row += char;
+            if (inQuotes && next === '"') {
+                row += next;
+                i += 1;
+            } else {
+                inQuotes = !inQuotes;
+            }
+        } else if ((char === '\n' || char === '\r') && !inQuotes) {
+            if (row.trim()) rows.push(row.replace(/\r$/, ''));
+            row = '';
+            if (char === '\r' && next === '\n') i += 1;
+        } else {
+            row += char;
+        }
+    }
+    if (row.trim()) rows.push(row.replace(/\r$/, ''));
+    return rows;
+}
+
+function detectDelimiter(headerLine) {
+    const delimiters = [';', '\t', ','];
+    return delimiters
+        .map((delimiter) => ({ delimiter, count: parseDelimitedLine(headerLine, delimiter).length }))
+        .sort((a, b) => b.count - a.count)[0].delimiter;
+}
+
+function normalizeHeader(header) {
+    return String(header || '')
+        .replace(/^\uFEFF/, '')
+        .trim()
+        .toLowerCase()
+        .replace(/[ё]/g, 'е')
+        .replace(/[\s_\-.()]+/g, '');
+}
+
+const HEADER_ALIASES = {
+    placeName: ['placename', 'place', 'name', 'название', 'место', 'заведение', 'точка'],
+    address: ['address', 'адрес'],
+    displayNumber: ['displaynumber', 'номер', 'номераппарата', 'аппарат', 'станция'],
+    vendingType: ['vendingtype', 'типаппарата', 'тип'],
+    cellsTotal: ['cellstotal', 'всегоячеек', 'ячейки'],
+    lastDisconnection: ['lastdisconnection', 'последнееотключение', 'отключение'],
+    daysOffline: ['daysoffline', 'днейофлайн', 'дниофлайн'],
+    franchiseeName: ['franchiseename', 'франчайзи'],
+    b2b: ['b2b'],
+    reason: ['reason', 'причина'],
+    tracker: ['tracker', 'трекер', 'ссылканатрекер'],
+    status: ['status', 'статус'],
+    reportDate: ['reportdate', 'датаотчета', 'дата'],
+    createdBy: ['createdby', 'создал', 'автор'],
+    isNew: ['isnew', 'новый'],
+    isImportant: ['isimportant', 'важный'],
+    isTrackerTask: ['istrackertask', 'трекерзадача'],
+    isObserved: ['isobserved', 'наблюдение']
+};
+
+function fieldForHeader(header) {
+    const normalized = normalizeHeader(header);
+    return Object.entries(HEADER_ALIASES).find(([, aliases]) => aliases.includes(normalized))?.[0] || null;
+}
+
+function parseBoolean(value) {
+    const normalized = String(value || '').trim().toLowerCase();
+    return ['1', 'true', 'yes', 'да', 'истина', 'важный', 'новый'].includes(normalized);
+}
+
+function parseFlexibleBuffer(buffer) {
+    const text = decodeBuffer(buffer);
+    const rows = splitRows(text);
+    if (!rows.length) return [];
+
+    const delimiter = detectDelimiter(rows[0]);
+    const headers = parseDelimitedLine(rows[0], delimiter);
+    const fields = headers.map(fieldForHeader);
+
+    return rows.slice(1).map((line) => {
+        const cells = parseDelimitedLine(line, delimiter);
+        const record = {};
+
+        cells.forEach((value, index) => {
+            const field = fields[index];
+            if (!field) return;
+            if (field === 'isNew') record.isNew = parseBoolean(value);
+            else if (field === 'isImportant') record.isImportant = parseBoolean(value);
+            else if (field === 'isTrackerTask') record.isTrackerTask = parseBoolean(value);
+            else if (field === 'isObserved') record.isObserved = parseBoolean(value);
+            else record[field] = value;
+        });
+
+        if (!record.displayNumber && cells[0] && /^\d+$/.test(cells[0].trim())) {
+            record.displayNumber = cells[0];
+        }
+
+        return normalizeRecord(record);
+    }).filter((record) => record.displayNumber);
+}
+
+function csvEscape(value) {
+    const stringValue = String(value ?? '');
+    if (/[";\r\n]/.test(stringValue)) return `"${stringValue.replace(/"/g, '""')}"`;
+    return stringValue;
+}
+
+function toCsv(records) {
+    const lines = [CSV_HEADERS.map(([, title]) => csvEscape(title)).join(';')];
+    records.map(normalizeRecord).forEach((record) => {
+        lines.push(CSV_HEADERS.map(([field]) => {
+            const value = typeof record[field] === 'boolean' ? (record[field] ? 'Да' : 'Нет') : record[field];
+            return csvEscape(value);
+        }).join(';'));
+    });
+    return `\uFEFF${lines.join('\n')}`;
+}
+
+function readBaseRecords() {
+    return readJsonFile(BASE_FILE);
+}
+
+function saveBaseRecords(records) {
+    saveJsonFile(BASE_FILE, records);
+}
+
+function mergeIncomingRecord(existing, incoming) {
+    return normalizeRecord({
+        ...incoming,
+        reason: existing?.reason || incoming.reason,
+        tracker: existing?.tracker || incoming.tracker,
+        status: existing?.status || incoming.status,
+        isNew: !existing,
+        isImportant: existing?.isImportant || false,
+        isTrackerTask: existing?.isTrackerTask || false,
+        isObserved: existing?.isObserved || false,
+        createdBy: existing?.createdBy || incoming.createdBy
+    });
+}
+
+function replaceWithIncomingByDisplayNumber(existingRecords, incomingRecords) {
+    const existingByDisplay = new Map(existingRecords.map((record) => [record.displayNumber, normalizeRecord(record)]));
+    let addedCount = 0;
+    const records = incomingRecords.map((incoming) => {
+        const existing = existingByDisplay.get(incoming.displayNumber);
+        if (!existing) addedCount += 1;
+        return mergeIncomingRecord(existing, incoming);
+    });
+    return { records, addedCount };
+}
+
+function parseMasterFile() {
+    if (!fs.existsSync(MASTER_FILE)) return [];
+    const buffer = fs.readFileSync(MASTER_FILE);
+    if (/\.json$/i.test(MASTER_FILE)) {
+        const parsed = JSON.parse(decodeBuffer(buffer));
+        return Array.isArray(parsed) ? parsed.map(normalizeRecord).filter((record) => record.displayNumber) : [];
+    }
+    return parseFlexibleBuffer(buffer);
+}
+
+async function syncNrpFromMasterJson() {
+    const masterRecords = parseMasterFile();
+    const masterByDisplay = new Map(masterRecords.map((record) => [record.displayNumber, record]));
+    const currentRecords = await readNrpRecords();
+    let updated = 0;
+    let skipped = 0;
+
+    const records = currentRecords.map((record) => {
+        const master = masterByDisplay.get(record.displayNumber);
+        if (!master) {
+            skipped += 1;
+            return record;
+        }
+        updated += 1;
+        return normalizeRecord({
+            ...record,
+            placeName: master.placeName || record.placeName,
+            address: master.address || record.address,
+            vendingType: master.vendingType || record.vendingType,
+            cellsTotal: master.cellsTotal || record.cellsTotal,
+            lastDisconnection: master.lastDisconnection || record.lastDisconnection,
+            daysOffline: master.daysOffline || record.daysOffline,
+            franchiseeName: master.franchiseeName || record.franchiseeName,
+            b2b: master.b2b || record.b2b,
+            reportDate: master.reportDate || record.reportDate
+        });
+    });
+
+    await saveNrpRecords(records);
+    return { updated, skipped, total: records.length };
+}
+
 module.exports = {
     readNrpRecords,
     saveNrpRecords,
     clearAllRecords,
     normalizeRecord,
-    sortNrpRecords
+    parseFlexibleBuffer,
+    toCsv,
+    readBaseRecords,
+    saveBaseRecords,
+    replaceWithIncomingByDisplayNumber,
+    sortNrpRecords,
+    syncNrpFromMasterJson
 };
