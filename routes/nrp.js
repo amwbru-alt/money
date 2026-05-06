@@ -59,6 +59,24 @@ function matchesNrpSearch(record, query) {
     return haystack.includes(normalizedQuery);
 }
 
+
+function hasOwn(object, key) {
+    return Object.prototype.hasOwnProperty.call(object || {}, key);
+}
+
+function bodyHasStatusOverride(body = {}) {
+    return hasOwn(body, 'processingStatus') || hasOwn(body, 'processing_status') || hasOwn(body, 'isTrackerTask') || hasOwn(body, 'isObserved') || hasOwn(body, 'isImportant') || hasOwn(body, 'isNew');
+}
+
+function applyTrackerStatusFromEdit(current, body = {}) {
+    if (!hasOwn(body, 'tracker') || bodyHasStatusOverride(body)) return body;
+
+    const tracker = String(body.tracker || '').trim();
+    if (tracker) return { ...body, processingStatus: 'tracker', isTrackerTask: true };
+    if ((current.processingStatus || '') === 'tracker') return { ...body, processingStatus: 'new', isTrackerTask: false };
+    return body;
+}
+
 function getFirstQueryValue(value) {
     return Array.isArray(value) ? value[0] : value;
 }
@@ -140,9 +158,10 @@ router.put('/:displayNumber', async (req, res) => {
         }
 
         const current = records[idx];
+        const body = applyTrackerStatusFromEdit(current, req.body || {});
         const updated = normalizeRecord({
             ...current,
-            ...req.body,
+            ...body,
             displayNumber: current.displayNumber
         });
         records[idx] = updated;

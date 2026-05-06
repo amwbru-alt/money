@@ -454,7 +454,7 @@ function appendNewByDisplayNumber(existingRecords, incomingRecords, createdBy) {
         seenDisplayNumbers.add(incoming.displayNumber);
         added.push(normalizeRecord({
             ...incoming,
-            processingStatus: 'new',
+            processingStatus: incoming.tracker ? 'tracker' : 'new',
             createdBy
         }));
     });
