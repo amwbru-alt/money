@@ -69,6 +69,7 @@
 </template>
 
 <script src="/shared-menu.js"></script>
+<script src="/ui-utils.js"></script>
 <script>
 const SPECIALIZATIONS = ['Мувер МСК', 'Инженер МСК', 'Курьер'];
 const INDICATORS = [
@@ -192,11 +193,11 @@ async function updateIndicator(ctx, id, indicator){
   current.indicator = indicator;
   render(ctx);
   const res = await fetch(`/api/red-list/${id}/indicator`, {method:'PATCH', headers:{'Content-Type':'application/json'}, body: JSON.stringify({indicator})});
-  if(!res.ok){current.indicator = previous; render(ctx); alert('Не удалось обновить категорию'); return;}
+  if(!res.ok){current.indicator = previous; render(ctx); AppUI.notify('Не удалось обновить категорию','error'); return;}
   await loadRecords(ctx);
 }
 async function deleteRecord(ctx, id){
-  if(!confirm('Удалить исполнителя из красного списка?')) return;
+  if(!(await AppUI.confirmDanger('Удалить исполнителя из красного списка?'))) return;
   await fetch(`/api/red-list/${id}`, {method:'DELETE'});
   await loadRecords(ctx);
 }
@@ -210,5 +211,6 @@ document.getElementById('closeSidebarRed')?.addEventListener('click',()=>{mobile
 document.getElementById('mobileSidebarOverlayRed')?.addEventListener('click',()=>{mobileSidebarRed.classList.remove('open');mobileSidebarOverlayRed.classList.remove('open')});
 document.querySelectorAll('[data-go]').forEach(item => item.addEventListener('click', () => go(item.dataset.go)));
 </script>
+<script src="/shared-mobile-menu.js"></script>
 </body>
 </html>
