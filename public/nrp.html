@@ -88,6 +88,51 @@
         .upload-single-grid input,.upload-single-grid select { padding:12px; border:1px solid #ddd; border-radius:12px; background:#fff; font-family:inherit; }
         .user-badge { display:inline-flex; align-items:center; gap:6px; border-radius:999px; padding:4px 9px; font-size:12px; font-weight:700; color:#1d1d1f; }
         .user-badge-dot { width:8px; height:8px; border-radius:50%; display:inline-block; }
+
+        .nrp-modal-overlay { display:none; position:fixed; inset:0; background:rgba(15,23,42,.42); z-index:10000; backdrop-filter: blur(2px); }
+        .nrp-drawer {
+            display:none;
+            position:fixed;
+            top:0;
+            right:0;
+            bottom:0;
+            z-index:10001;
+            width:min(420px, 96vw);
+            overflow-y:auto;
+            background:#fff;
+            border:0;
+            border-left:1px solid var(--border-color);
+            border-radius:22px 0 0 22px;
+            padding:20px;
+            padding-bottom:96px;
+            box-shadow:-14px 0 40px rgba(15,23,42,.18);
+        }
+        .nrp-modal-header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:18px; }
+        .nrp-modal-title { margin:0; font-size:24px; line-height:1.15; font-weight:800; color:#1d1d1f; }
+        .nrp-close-btn { width:36px; height:36px; padding:0; border-radius:50%; background:#f3f4f6; color:#333; font-size:18px; }
+        .nrp-close-btn:hover { background:#e7e8ec; }
+        .upload-tab-switch { display:flex; gap:4px; background:#f1f2f4; border-radius:14px; padding:4px; margin-bottom:18px; }
+        .upload-tab-switch .upload-tab-btn { flex:1; border-radius:11px; padding:10px 12px; background:transparent; color:#6b7280; font-size:14px; font-weight:700; }
+        .upload-tab-switch .upload-tab-btn.active { background:#fff !important; color:#1f2937 !important; box-shadow:0 1px 3px rgba(15,23,42,.10); }
+        .nrp-section-title { margin:0 0 10px; font-size:16px; font-weight:800; color:#1f2937; }
+        .nrp-dropzone { border:1.5px dashed #cfd4dc; border-radius:16px; padding:16px; margin-bottom:10px; text-align:center; background:#fafafa; }
+        .nrp-file-btn { width:100%; background:#fff; border:1px solid var(--border-color); border-radius:14px; padding:12px; font-size:15px; }
+        .nrp-template-row { text-align:center; margin-top:10px; }
+        .nrp-template-link { color:#475569; font-size:13px; font-weight:700; text-decoration:none; }
+        .nrp-template-link:hover { text-decoration:underline; }
+        .nrp-modal-info { min-height:20px; font-size:13px; color:#64748b; line-height:1.4; }
+        .nrp-modal-footer { position:fixed; right:20px; bottom:18px; width:min(380px, calc(96vw - 40px)); display:grid; gap:8px; z-index:10002; }
+        .nrp-modal-footer.two-cols { grid-template-columns:1fr 1fr; }
+        .nrp-modal-submit { border-radius:14px; padding:12px 14px; font-size:15px; font-weight:800; background:#f8dd00; }
+        .nrp-modal-secondary { border-radius:14px; padding:12px 14px; font-size:15px; font-weight:800; background:#e5e7eb; }
+        .nrp-modal-grid { display:grid; grid-template-columns:1fr; gap:10px; }
+        .nrp-modal-grid input,.nrp-modal-grid select { padding:12px; border:1px solid #d8dce3; border-radius:12px; background:#fff; font-family:inherit; font-size:14px; }
+        .nrp-modal-grid input:disabled { background:#f1f2f4; color:#6b7280; }
+        @media (max-width: 640px) {
+            .nrp-drawer { left:10px; right:10px; top:10px; bottom:10px; width:auto; border-radius:20px; padding:16px; padding-bottom:92px; }
+            .nrp-modal-footer { left:26px; right:26px; width:auto; bottom:24px; }
+            .nrp-modal-title { font-size:21px; }
+        }
     </style>
 </head>
 <body data-page="nrp">
@@ -219,29 +264,29 @@
     </div>
 </div>
 
-<div id="uploadOverlay" style="display:none; position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 10000;"></div>
-<div class="nrp-card" id="uploadModalCard" style="display:none; position: fixed; right: 0; top: 0; bottom: 0; z-index:10001; width:min(375px, 96vw); border-radius:18px 0 0 18px; background:#f6f6f6; padding:16px 12px; box-shadow: var(--shadow-lg);">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-        <h3 style="margin:0;font-size:42px; font-weight:700; line-height:1;">Новый слот</h3>
-        <button type="button" class="nrp-btn" id="closeUploadModalBtn" style="background:transparent; font-size:20px; padding:2px 10px;">✕</button>
+<div id="uploadOverlay" class="nrp-modal-overlay"></div>
+<div class="nrp-drawer" id="uploadModalCard">
+    <div class="nrp-modal-header">
+        <h3 class="nrp-modal-title">Новый слот</h3>
+        <button type="button" class="nrp-btn nrp-close-btn" id="closeUploadModalBtn" aria-label="Закрыть">✕</button>
     </div>
-    <div style="display:flex; background:#e8e8e8; border-radius:14px; padding:3px; margin-bottom:16px;">
-      <button class="nrp-btn upload-tab-btn active" id="uploadTabMass" type="button" data-upload-tab="mass" style="flex:1; background:#fff; border-radius:11px; font-size:32px;">Массовое</button>
-      <button class="nrp-btn upload-tab-btn" id="uploadTabSingle" type="button" data-upload-tab="single" style="flex:1; background:transparent; color:#8a8a8a; font-size:32px;">Одиночные</button>
+    <div class="upload-tab-switch">
+      <button class="nrp-btn upload-tab-btn active" id="uploadTabMass" type="button" data-upload-tab="mass">Массовое</button>
+      <button class="nrp-btn upload-tab-btn" id="uploadTabSingle" type="button" data-upload-tab="single">Одиночные</button>
     </div>
     <div class="upload-tab-panel active" id="uploadMassPanel">
-      <h3 style="margin-bottom:8px; font-size:38px; font-weight:500;">Список слотов</h3>
-      <div style="border:2px dashed #cfcfcf; border-radius:18px; padding:14px; min-height:56px; margin-bottom:8px; text-align:center;">
+      <h3 class="nrp-section-title">Список слотов</h3>
+      <div class="nrp-dropzone">
         <input type="file" id="nrpFileDesktop" accept=".csv,.txt" style="display:none;">
-        <button class="nrp-btn" id="uploadBtnDesktop" type="button" style="width:100%; background:transparent; border:0; font-size:36px;">📎 Файл</button>
-        <div style="text-align:right; margin-top:8px;"><a href="/api/nrp/template.csv" style="color:#888; font-size:20px;">Скачать шаблон NRP</a></div>
+        <button class="nrp-btn nrp-file-btn" id="uploadBtnDesktop" type="button">📎 Выбрать файл</button>
+        <div class="nrp-template-row"><a href="/api/nrp/template.csv" class="nrp-template-link">Скачать шаблон NRP</a></div>
       </div>
-      <div id="uploadInfoDesktop" style="min-height:20px; font-size:20px; color:#666;"></div>
+      <div id="uploadInfoDesktop" class="nrp-modal-info"></div>
         <div id="uploadPreviewDesktop" class="upload-preview" style="display:none;"></div>
     </div>
     <div class="upload-tab-panel" id="uploadSinglePanel">
-      <h3 style="margin-bottom:8px; font-size:38px; font-weight:500;">Одиночный NRP</h3>
-      <div class="upload-single-grid">
+      <h3 class="nrp-section-title">Одиночный NRP</h3>
+      <div class="nrp-modal-grid">
         <input id="placeNameDesktop" placeholder="Название">
         <input id="displayNumberDesktop" placeholder="Номер аппарата">
         <input id="addressDesktop" placeholder="Адрес">
@@ -272,20 +317,22 @@
         <input id="reasonOtherDesktop" placeholder="Уточните причину" style="display:none;">
       </div>
     </div>
-    <button class="nrp-btn" id="uploadCreateBtn" type="button" style="position:absolute; left:16px; right:16px; bottom:16px; border-radius:18px; padding:14px; font-size:40px; font-weight:700; background:#f8dd00;">Создать слоты</button>
-    <button class="nrp-btn" id="addBtnDesktop" type="button" style="display:none; position:absolute; left:16px; right:16px; bottom:16px; border-radius:18px; padding:14px; font-size:40px; font-weight:700; background:#f8dd00;">Добавить</button>
+    <div class="nrp-modal-footer">
+        <button class="nrp-btn nrp-modal-submit" id="uploadCreateBtn" type="button">Создать слоты</button>
+        <button class="nrp-btn nrp-modal-submit" id="addBtnDesktop" type="button" style="display:none;">Добавить</button>
+    </div>
 </div>
 
-<div class="nrp-card" id="editFormCard" style="display:none; position: fixed; right: 0; top: 0; bottom: 0; z-index: 10001; width:min(375px, 96vw); border-radius:18px 0 0 18px; background:#f6f6f6; padding:16px 12px; box-shadow: var(--shadow-lg);">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-        <h3 style="margin:0;font-size:42px;line-height:1;">Редактирование</h3>
-        <button type="button" class="nrp-btn" id="cancelEditBtnTop" style="background:transparent; font-size:20px; padding:2px 10px;">✕</button>
+<div class="nrp-drawer" id="editFormCard">
+    <div class="nrp-modal-header">
+        <h3 class="nrp-modal-title">Редактирование</h3>
+        <button type="button" class="nrp-btn nrp-close-btn" id="cancelEditBtnTop" aria-label="Закрыть">✕</button>
     </div>
-    <div class="nrp-grid" style="grid-template-columns:1fr; gap:10px; margin-top:10px;">
-        <input id="editDisplayNumber" placeholder="Номер аппарата" disabled style="padding:12px;border:1px solid #ddd;border-radius:12px;background:#eee;">
-        <input id="editPlaceName" placeholder="Название" style="padding:12px;border:1px solid #ddd;border-radius:12px;background:#fff;">
-        <input id="editAddress" placeholder="Адрес" style="padding:12px;border:1px solid #ddd;border-radius:12px;background:#fff;">
-        <select id="editReason" style="padding:12px;border:1px solid #ddd;border-radius:12px;background:#fff; font-weight:600;">
+    <div class="nrp-modal-grid">
+        <input id="editDisplayNumber" placeholder="Номер аппарата" disabled>
+        <input id="editPlaceName" placeholder="Название">
+        <input id="editAddress" placeholder="Адрес">
+        <select id="editReason">
             <option value="">Причина</option>
             <option>Администрация выключает</option>
             <option>Заведение Закрыто</option>
@@ -300,14 +347,14 @@
             <option>Другое</option>
         </select>
         <input id="editReasonOther" placeholder="Уточните причину" style="display:none;">
-        <input id="editTracker" placeholder="Трекер" style="padding:12px;border:1px solid #ddd;border-radius:12px;background:#fff;">
+        <input id="editTracker" placeholder="Трекер">
     </div>
-    <div class="nrp-actions" style="position:absolute;left:12px;right:12px;bottom:16px;display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-        <button type="button" class="nrp-btn" id="cancelEditBtn" style="background:#ddd;border-radius:16px;padding:12px;">Отмена</button>
-        <button type="button" class="nrp-btn" id="saveEditBtn" style="background:#f8dd00;border-radius:16px;padding:12px;">Сохранить</button>
+    <div class="nrp-modal-footer two-cols">
+        <button type="button" class="nrp-btn nrp-modal-secondary" id="cancelEditBtn">Отмена</button>
+        <button type="button" class="nrp-btn nrp-modal-submit" id="saveEditBtn">Сохранить</button>
     </div>
 </div>
-<div id="editOverlay" style="display:none; position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 10000;"></div>
+<div id="editOverlay" class="nrp-modal-overlay"></div>
 
 <script src="/ui-utils.js"></script>
 <script>
