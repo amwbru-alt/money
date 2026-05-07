@@ -19,8 +19,9 @@ async function readBookings(csvPath, options = {}) {
   }
 
   const parsed = parseCsvFile(csvPath, { headers: false, delimiter: '\t' });
-  const allowedZones = Array.isArray(options.allowedZones) ? options.allowedZones.map(normalizeZone) : null;
-  const isZoneAllowed = (zone) => allowedZones ? allowedZones.includes(normalizeZone(zone)) : isAllowedZone(zone);
+  const allowedZones = Array.isArray(options.allowedZones) ? new Set(options.allowedZones.map(normalizeZone)) : null;
+  const selectedDates = options.dates ? new Set(Array.from(options.dates).map((date) => String(date || '').trim()).filter(Boolean)) : null;
+  const isZoneAllowed = (zone) => allowedZones ? allowedZones.has(normalizeZone(zone)) : isAllowedZone(zone);
   const bookings = [];
 
   for (const row of parsed.rows) {
@@ -37,6 +38,7 @@ async function readBookings(csvPath, options = {}) {
     const role = values[6] ? values[6].trim() : '';
 
     if (!fullname || !zone || !date) continue;
+    if (selectedDates && !selectedDates.has(date)) continue;
     if (status === 'Отменён') continue;
 
     if (isZoneAllowed(zone)) {

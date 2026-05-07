@@ -80,22 +80,19 @@ function getLocalCandidateDirs(app) {
 
 function findNewestLocalWorkshiftsFile(app) {
     const candidateDirs = getLocalCandidateDirs(app);
+    let newest = null;
 
     for (const dir of candidateDirs) {
         if (!fs.existsSync(dir)) continue;
-        const candidates = fs.readdirSync(dir)
-            .filter(isWorkshiftsFile)
-            .map((name) => {
-                const fullPath = path.join(dir, name);
-                const stat = fs.statSync(fullPath);
-                return { fullPath, mtimeMs: stat.mtimeMs };
-            })
-            .sort((a, b) => b.mtimeMs - a.mtimeMs);
-
-        if (candidates.length > 0) return candidates[0].fullPath;
+        for (const name of fs.readdirSync(dir)) {
+            if (!isWorkshiftsFile(name)) continue;
+            const fullPath = path.join(dir, name);
+            const stat = fs.statSync(fullPath);
+            if (!newest || stat.mtimeMs > newest.mtimeMs) newest = { fullPath, mtimeMs: stat.mtimeMs };
+        }
     }
 
-    return '';
+    return newest?.fullPath || '';
 }
 
 function getRemoteWorkshiftsUrl() {
@@ -277,6 +274,14 @@ function defaultZones(roleType) {
     }));
 }
 
+function valuesPlaceholders(rows, columns) {
+    return rows.map(() => `(${Array.from({ length: columns }, () => '?').join(', ')})`).join(', ');
+}
+
+function flattenRows(rows) {
+    return rows.flatMap((row) => row);
+}
+
 async function ensureScheduleZoneTable(pool) {
     await pool.query(`CREATE TABLE IF NOT EXISTS schedule_zones (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -290,15 +295,16 @@ async function ensureScheduleZoneTable(pool) {
         INDEX idx_schedule_zones_name (name)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
 
-    for (const [roleType, zones] of Object.entries(ZONES_BY_ROLE)) {
-        for (const zone of zones) {
-            const normalizedZone = normalizeZone(zone);
-            await pool.query(
-                `INSERT IGNORE INTO schedule_zones (name, normalized_name, role_type, is_active)
-                 VALUES (?, ?, ?, 1)`,
-                [normalizedZone, normalizeWorkerName(normalizedZone), roleType]
-            );
-        }
+    const zoneRows = Object.entries(ZONES_BY_ROLE).flatMap(([roleType, zones]) => zones.map((zone) => {
+        const normalizedZone = normalizeZone(zone);
+        return [normalizedZone, normalizeWorkerName(normalizedZone), roleType];
+    }));
+    if (zoneRows.length) {
+        await pool.query(
+            `INSERT IGNORE INTO schedule_zones (name, normalized_name, role_type, is_active)
+             VALUES ${valuesPlaceholders(zoneRows, 3).replace(/\)/g, ', 1)')}`,
+            flattenRows(zoneRows)
+        );
     }
 }
 
@@ -337,6 +343,8 @@ async function ensureScheduleTables() {
             ON DELETE CASCADE ON UPDATE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
 
+    const [statusColumns] = await pool.query('SHOW COLUMNS FROM schedule_day_statuses');
+    const existingStatusColumns = new Set(statusColumns.map((column) => column.Field));
     const scheduleStatusColumns = [
         ['start_time', "ALTER TABLE schedule_day_statuses ADD COLUMN start_time VARCHAR(16) NULL AFTER status"],
         ['end_time', "ALTER TABLE schedule_day_statuses ADD COLUMN end_time VARCHAR(16) NULL AFTER start_time"],
@@ -344,24 +352,24 @@ async function ensureScheduleTables() {
         ['zone_name', "ALTER TABLE schedule_day_statuses ADD COLUMN zone_name VARCHAR(255) NULL AFTER zone_id"]
     ];
     for (const [column, statement] of scheduleStatusColumns) {
-        const [columns] = await pool.query(`SHOW COLUMNS FROM schedule_day_statuses LIKE ?`, [column]);
-        if (!columns.length) await pool.query(statement);
+        if (!existingStatusColumns.has(column)) await pool.query(statement);
     }
 
-    for (const fullname of DEFAULT_SCHEDULE_WORKERS) {
+    const workerRows = DEFAULT_SCHEDULE_WORKERS.map((fullname) => [fullname.trim(), normalizeWorkerName(fullname)]);
+    if (workerRows.length) {
         await pool.query(
             `INSERT IGNORE INTO schedule_workers (fullname, normalized_name, role_type, is_active)
-             VALUES (?, ?, 'engineer', 1)`,
-            [fullname.trim(), normalizeWorkerName(fullname)]
+             VALUES ${valuesPlaceholders(workerRows, 2).replace(/\)/g, ", 'engineer', 1)")}`,
+            flattenRows(workerRows)
         );
     }
 
     return pool;
 }
 
-async function listScheduleWorkers(roleType = 'engineer') {
+async function listScheduleWorkers(roleType = 'engineer', existingPool = null) {
     const normalizedRole = normalizeRoleType(roleType);
-    const pool = await ensureScheduleTables();
+    const pool = existingPool || await ensureScheduleTables();
     if (!pool) return DEFAULT_SCHEDULE_WORKERS.map(workerFromDefaultName).filter((worker) => worker.roleType === normalizedRole);
 
     const [rows] = await pool.query(
@@ -374,9 +382,9 @@ async function listScheduleWorkers(roleType = 'engineer') {
     return rows.map(rowToWorker);
 }
 
-async function listScheduleZones(roleType = 'engineer') {
+async function listScheduleZones(roleType = 'engineer', existingPool = null) {
     const normalizedRole = normalizeRoleType(roleType);
-    const pool = await ensureScheduleTables();
+    const pool = existingPool || await ensureScheduleTables();
     if (!pool) return defaultZones(normalizedRole);
 
     const [rows] = await pool.query(
@@ -389,21 +397,25 @@ async function listScheduleZones(roleType = 'engineer') {
     return rows.map(rowToZone);
 }
 
-async function allowedZoneNames(roleType = 'engineer') {
-    return (await listScheduleZones(roleType)).map((zone) => normalizeZone(zone.name));
+async function allowedZoneNames(roleType = 'engineer', existingPool = null) {
+    return (await listScheduleZones(roleType, existingPool)).map((zone) => normalizeZone(zone.name));
 }
 
-async function allScheduleZoneNames() {
-    const roles = ['courier', 'engineer'];
-    const zones = [];
-    for (const roleType of roles) zones.push(...(await allowedZoneNames(roleType)));
-    return Array.from(new Set(zones));
+async function allScheduleZoneNames(existingPool = null) {
+    const pool = existingPool || await ensureScheduleTables();
+    if (!pool) return Array.from(new Set(['courier', 'engineer'].flatMap((roleType) => getAllowedZonesByRole(roleType).map(normalizeZone))));
+    const [rows] = await pool.query(
+        `SELECT name
+         FROM schedule_zones
+         WHERE is_active = 1`
+    );
+    return Array.from(new Set(rows.map((row) => normalizeZone(row.name))));
 }
 
-async function listScheduleStatuses(workerIds, dates) {
+async function listScheduleStatuses(workerIds, dates, existingPool = null) {
     const numericWorkerIds = workerIds.map(Number).filter((id) => Number.isInteger(id) && id > 0);
     if (!numericWorkerIds.length || !dates.length) return new Map();
-    const pool = await ensureScheduleTables();
+    const pool = existingPool || await ensureScheduleTables();
     if (!pool) return new Map();
 
     const [rows] = await pool.query(
@@ -425,16 +437,18 @@ async function listScheduleStatuses(workerIds, dates) {
     return statuses;
 }
 
-function findWorkerForBooking(booking, workers) {
+function buildWorkerSearchIndex(workers) {
+    return workers.map((worker) => ({ worker, tokens: nameTokens(worker.fullname) })).filter((entry) => entry.tokens.length);
+}
+
+function findWorkerForBooking(booking, workerIndex) {
     const bookingTokens = new Set(nameTokens(booking.fullname));
     let best = null;
-    for (const worker of workers) {
-        const tokens = nameTokens(worker.fullname);
-        if (!tokens.length) continue;
-        const matched = tokens.filter((token) => bookingTokens.has(token)).length;
-        const strongMatch = tokens.length <= 1 ? matched === 1 : matched >= Math.min(tokens.length, 2);
+    for (const entry of workerIndex) {
+        const matched = entry.tokens.filter((token) => bookingTokens.has(token)).length;
+        const strongMatch = entry.tokens.length <= 1 ? matched === 1 : matched >= Math.min(entry.tokens.length, 2);
         if (!strongMatch) continue;
-        if (!best || matched > best.matched || tokens.length > best.tokens.length) best = { worker, matched, tokens };
+        if (!best || matched > best.matched || entry.tokens.length > best.tokens.length) best = { worker: entry.worker, matched, tokens: entry.tokens };
     }
     return best?.worker || null;
 }
@@ -550,18 +564,26 @@ router.get('/schedule/range', async (req, res) => {
         const start = toDate(req.query.start) || toDate(new Date().toISOString().slice(0, 10));
         const days = Math.min(Math.max(Number(req.query.days) || 7, 1), 31);
         const roleType = normalizeRoleType(req.query.roleType);
-        const allowedZones = await allowedZoneNames(roleType);
         const dates = Array.from({ length: days }, (_, index) => formatIsoDate(addDays(start, index)));
         const dateSet = new Set(dates);
         const zonesStart = toDate(req.query.zonesStart) || start;
         const zonesDays = Math.min(Math.max(Number(req.query.zonesDays) || days, 1), 31);
         const zoneDates = Array.from({ length: zonesDays }, (_, index) => formatIsoDate(addDays(zonesStart, index)));
         const zoneDateSet = new Set(zoneDates);
-        const workers = await listScheduleWorkers(roleType);
-        const statuses = await listScheduleStatuses(workers.map((worker) => worker.id), dates);
+        const csvDateSet = new Set([...dates, ...zoneDates]);
+        const pool = await ensureScheduleTables();
+        const [scheduleZones, workers] = await Promise.all([
+            listScheduleZones(roleType, pool),
+            listScheduleWorkers(roleType, pool)
+        ]);
+        const allowedZones = scheduleZones.map((zone) => normalizeZone(zone.name));
+        const [statuses, allZoneNames] = await Promise.all([
+            listScheduleStatuses(workers.map((worker) => worker.id), dates, pool),
+            allScheduleZoneNames(pool)
+        ]);
 
         const csvPath = await resolveBookingsCsvPath(req.app);
-        const bookings = await readBookings(csvPath, { allowedZones: await allScheduleZoneNames() });
+        const bookings = await readBookings(csvPath, { allowedZones: allZoneNames, dates: csvDateSet });
         const rangeBookings = bookings
             .filter((booking) => dateSet.has(booking.date) && allowedZones.includes(booking.zoneFull))
             .map((booking) => ({
@@ -594,8 +616,9 @@ router.get('/schedule/range', async (req, res) => {
             });
         });
 
+        const workerIndex = buildWorkerSearchIndex(workers);
         rangeBookings.forEach((booking) => {
-            const worker = findWorkerForBooking(booking, workers);
+            const worker = findWorkerForBooking(booking, workerIndex);
             const key = worker ? String(worker.id) : `csv:${normalizeWorkerName(booking.fullname)}`;
             if (!performersMap.has(key)) {
                 performersMap.set(key, {
@@ -623,9 +646,14 @@ router.get('/schedule/range', async (req, res) => {
             })
             .sort((a, b) => a.fullname.localeCompare(b.fullname, 'ru'));
 
-        const zoneRangeBookings = bookings.filter((booking) => zoneDateSet.has(booking.date) && allowedZones.includes(booking.zoneFull));
+        const bookedZonesByDate = new Map(zoneDates.map((date) => [date, new Set()]));
+        bookings.forEach((booking) => {
+            if (zoneDateSet.has(booking.date) && allowedZones.includes(booking.zoneFull)) {
+                bookedZonesByDate.get(booking.date).add(booking.zoneFull);
+            }
+        });
         const zoneStats = zoneDates.map((date) => {
-            const bookedZones = new Set(zoneRangeBookings.filter((booking) => booking.date === date).map((booking) => booking.zoneFull));
+            const bookedZones = bookedZonesByDate.get(date) || new Set();
             return {
                 date,
                 busy: bookedZones.size,
@@ -640,7 +668,7 @@ router.get('/schedule/range', async (req, res) => {
             days,
             dates,
             performers,
-            zones: (await listScheduleZones(roleType)),
+            zones: scheduleZones,
             stats: {
                 performers: performers.length,
                 workers: workers.length,
@@ -657,10 +685,11 @@ router.get('/schedule/range', async (req, res) => {
 
 router.get('/:date', async (req, res) => {
     try {
-        const csvPath = await resolveBookingsCsvPath(req.app);
-        const bookings = await readBookings(csvPath, { allowedZones: await allScheduleZoneNames() });
+        const pool = await ensureScheduleTables();
         const roleType = req.query.roleType === 'engineer' ? 'engineer' : 'courier';
-        const allowedZones = await allowedZoneNames(roleType);
+        const [allowedZones, allZoneNames] = await Promise.all([allowedZoneNames(roleType, pool), allScheduleZoneNames(pool)]);
+        const csvPath = await resolveBookingsCsvPath(req.app);
+        const bookings = await readBookings(csvPath, { allowedZones: allZoneNames, dates: [req.params.date] });
         const dateBookings = bookings.filter(b => b.date === req.params.date && allowedZones.includes(b.zoneFull));
         const result = dateBookings.map(b => ({
             fullname: b.fullname,
@@ -681,11 +710,11 @@ router.get('/:date', async (req, res) => {
 
 router.get('/free-zones/:date', async (req, res) => {
     try {
-        const csvPath = await resolveBookingsCsvPath(req.app);
-        const bookings = await readBookings(csvPath, { allowedZones: await allScheduleZoneNames() });
-
+        const pool = await ensureScheduleTables();
         const roleType = req.query.roleType === 'engineer' ? 'engineer' : 'courier';
-        const allowedZones = await allowedZoneNames(roleType);
+        const [allowedZones, allZoneNames] = await Promise.all([allowedZoneNames(roleType, pool), allScheduleZoneNames(pool)]);
+        const csvPath = await resolveBookingsCsvPath(req.app);
+        const bookings = await readBookings(csvPath, { allowedZones: allZoneNames, dates: [req.params.date] });
 
         const bookedZones = bookings
             .filter(b => b.date === req.params.date)
