@@ -5,11 +5,62 @@ const http = require('http');
 const https = require('https');
 const router = express.Router();
 const { readBookings } = require('../services/csvParser');
+const { getPool } = require('../services/db');
 const { getAllowedZonesByRole, getShortZoneName, normalizeZone } = require('../config/zones');
 
 const WORKSHIFTS_PREFIX = 'workshifts_';
 const WORKSHIFTS_EXTENSIONS = ['.csv', '.cvs'];
 const REMOTE_CACHE_DIR = path.join(__dirname, '../uploads/remote_workshifts');
+
+const DEFAULT_SCHEDULE_WORKERS = [
+    'Пёрушкин Михаил Алексеевич',
+    'Нестеренко Герман',
+    'Енцов Е. П.',
+    'Сокуренко Олег Алексеевич',
+    'Еремин Александр Сергеевич',
+    'Иванов Александр Олегович',
+    'Николаенко Алексей Андреевич',
+    'Колесниченко Лев',
+    'Стариков Юрий',
+    'Колпаков Игорь Валентинович',
+    'Киселев Максим Евгеньевич',
+    'Першиков Егор',
+    'Мухлынин Сергей',
+    'Хатыков Александр',
+    'Чистов Cергей',
+    'Ипполитова Елена',
+    'Иванов Борис Александрович',
+    'Третьяков Никита',
+    'Гнучий Никита Романович',
+    'Гнучий Александр Романович',
+    'Зубарев Максим',
+    'Битюкеев Дмитрий',
+    'Соколов Константин Алексеевич',
+    'Кривошеев Виктор',
+    'Ершов Александр',
+    'Варламов Всеволод Игоревич',
+    'Юмик Марат Романович',
+    'Машкоев Захар Андреевич',
+    'Долинян Ваагн Суренович',
+    'Костюковский Александр',
+    'Эйвазов Сархан',
+    'Спирин Артём',
+    'Азизов Рафаэль Рашадат Олгы',
+    'Флотский Р.Ю',
+    'Воронов Евгений',
+    'Фирак Игнат Сергеевич',
+    'Кононов Олег',
+    'Иванов Илья Олегович',
+    'Уволен Никитин И.Н',
+    'Уволен Нурлан .У. А',
+    'Уволился Кабанов А.Г.',
+    'Ермолаев А.А',
+    'Масюков Даниил',
+    'Панин Ярослав Дмитриевич',
+    'Харитонов Александр Сергеевич',
+    'Довлетова Лейла Адамовна'
+];
+
 
 function isWorkshiftsFile(name = '') {
     const lower = String(name || '').toLowerCase();
@@ -167,6 +218,137 @@ function roleLabel(roleType) {
     return roleType === 'engineer' ? 'Муверы/инженеры' : 'Курьеры';
 }
 
+
+function normalizeWorkerName(name) {
+    return String(name || '')
+        .replace(/^увол(ен|ился)\s+/i, '')
+        .replace(/[CС]/g, 'с')
+        .toLowerCase()
+        .replace(/ё/g, 'е')
+        .replace(/[^a-zа-я0-9\s]/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function nameTokens(name) {
+    return normalizeWorkerName(name).split(' ').filter((token) => token.length > 1);
+}
+
+function workerFromDefaultName(name, index) {
+    return {
+        id: `seed-${index + 1}`,
+        fullname: name,
+        roleType: 'engineer',
+        isActive: true,
+        source: 'seed'
+    };
+}
+
+function rowToWorker(row) {
+    return {
+        id: row.id,
+        fullname: row.fullname,
+        roleType: row.role_type,
+        isActive: Boolean(row.is_active),
+        source: 'db'
+    };
+}
+
+async function ensureScheduleTables() {
+    const pool = await getPool();
+    if (!pool) return null;
+
+    await pool.query(`CREATE TABLE IF NOT EXISTS schedule_workers (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        fullname VARCHAR(255) NOT NULL,
+        normalized_name VARCHAR(255) NOT NULL UNIQUE,
+        role_type VARCHAR(32) NOT NULL DEFAULT 'engineer',
+        is_active TINYINT(1) NOT NULL DEFAULT 1,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        INDEX idx_schedule_workers_role_active (role_type, is_active),
+        INDEX idx_schedule_workers_name (fullname)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
+
+    await pool.query(`CREATE TABLE IF NOT EXISTS schedule_day_statuses (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        worker_id INT NOT NULL,
+        work_date DATE NOT NULL,
+        status VARCHAR(32) NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        UNIQUE KEY uniq_schedule_day_status (worker_id, work_date),
+        INDEX idx_schedule_day_status_date (work_date),
+        CONSTRAINT fk_schedule_day_status_worker FOREIGN KEY (worker_id) REFERENCES schedule_workers(id)
+            ON DELETE CASCADE ON UPDATE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
+
+    for (const fullname of DEFAULT_SCHEDULE_WORKERS) {
+        await pool.query(
+            `INSERT IGNORE INTO schedule_workers (fullname, normalized_name, role_type, is_active)
+             VALUES (?, ?, 'engineer', 1)`,
+            [fullname.trim(), normalizeWorkerName(fullname)]
+        );
+    }
+
+    return pool;
+}
+
+async function listScheduleWorkers(roleType = 'engineer') {
+    const normalizedRole = normalizeRoleType(roleType);
+    const pool = await ensureScheduleTables();
+    if (!pool) return DEFAULT_SCHEDULE_WORKERS.map(workerFromDefaultName).filter((worker) => worker.roleType === normalizedRole);
+
+    const [rows] = await pool.query(
+        `SELECT id, fullname, role_type, is_active
+         FROM schedule_workers
+         WHERE role_type = ? AND is_active = 1
+         ORDER BY fullname ASC`,
+        [normalizedRole]
+    );
+    return rows.map(rowToWorker);
+}
+
+async function listScheduleStatuses(workerIds, dates) {
+    const numericWorkerIds = workerIds.map(Number).filter((id) => Number.isInteger(id) && id > 0);
+    if (!numericWorkerIds.length || !dates.length) return new Map();
+    const pool = await ensureScheduleTables();
+    if (!pool) return new Map();
+
+    const [rows] = await pool.query(
+        `SELECT worker_id, DATE_FORMAT(work_date, '%Y-%m-%d') AS work_date, status
+         FROM schedule_day_statuses
+         WHERE worker_id IN (?) AND work_date IN (?)`,
+        [numericWorkerIds, dates]
+    );
+    const statuses = new Map();
+    rows.forEach((row) => statuses.set(`${row.worker_id}:${row.work_date}`, row.status));
+    return statuses;
+}
+
+function findWorkerForBooking(booking, workers) {
+    const bookingTokens = new Set(nameTokens(booking.fullname));
+    let best = null;
+    for (const worker of workers) {
+        const tokens = nameTokens(worker.fullname);
+        if (!tokens.length) continue;
+        const matched = tokens.filter((token) => bookingTokens.has(token)).length;
+        const strongMatch = tokens.length <= 1 ? matched === 1 : matched >= Math.min(tokens.length, 2);
+        if (!strongMatch) continue;
+        if (!best || matched > best.matched || tokens.length > best.tokens.length) best = { worker, matched, tokens };
+    }
+    return best?.worker || null;
+}
+
+function emptyDays(dates) {
+    return Object.fromEntries(dates.map((date) => [date, []]));
+}
+
+function statusLabel(status) {
+    if (status === 'working') return 'Рабочий';
+    return 'Выходной';
+}
+
 async function resolveBookingsCsvPath(app) {
     const fallback = app.locals.csvPath || path.join(__dirname, '../data/bookings.csv');
 
@@ -200,6 +382,57 @@ async function resolveBookingsCsvPath(app) {
 }
 
 
+router.get('/schedule/workers', async (req, res) => {
+    try {
+        res.json(await listScheduleWorkers(req.query.roleType));
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+router.post('/schedule/workers', async (req, res) => {
+    try {
+        const fullname = String(req.body?.fullname || '').trim();
+        const roleType = normalizeRoleType(req.body?.roleType);
+        if (!fullname) return res.status(400).json({ error: 'ФИО обязательно' });
+
+        const pool = await ensureScheduleTables();
+        if (!pool) return res.status(500).json({ error: 'DB not connected' });
+        await pool.query(
+            `INSERT INTO schedule_workers (fullname, normalized_name, role_type, is_active)
+             VALUES (?, ?, ?, 1)
+             ON DUPLICATE KEY UPDATE fullname = VALUES(fullname), role_type = VALUES(role_type), is_active = 1`,
+            [fullname, normalizeWorkerName(fullname), roleType]
+        );
+        res.json({ success: true, workers: await listScheduleWorkers(roleType) });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+router.put('/schedule/day-status', async (req, res) => {
+    try {
+        const workerId = Number(req.body?.workerId);
+        const date = String(req.body?.date || '').trim();
+        const status = req.body?.status === 'working' ? 'working' : 'off';
+        if (!Number.isInteger(workerId) || workerId <= 0 || !toDate(date)) {
+            return res.status(400).json({ error: 'workerId и date обязательны' });
+        }
+
+        const pool = await ensureScheduleTables();
+        if (!pool) return res.status(500).json({ error: 'DB not connected' });
+        await pool.query(
+            `INSERT INTO schedule_day_statuses (worker_id, work_date, status)
+             VALUES (?, ?, ?)
+             ON DUPLICATE KEY UPDATE status = VALUES(status)`,
+            [workerId, date, status]
+        );
+        res.json({ success: true, status });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
 router.get('/schedule/range', async (req, res) => {
     try {
         const start = toDate(req.query.start) || toDate(new Date().toISOString().slice(0, 10));
@@ -208,6 +441,8 @@ router.get('/schedule/range', async (req, res) => {
         const allowedZones = getAllowedZonesByRole(roleType).map(normalizeZone);
         const dates = Array.from({ length: days }, (_, index) => formatIsoDate(addDays(start, index)));
         const dateSet = new Set(dates);
+        const workers = await listScheduleWorkers(roleType);
+        const statuses = await listScheduleStatuses(workers.map((worker) => worker.id), dates);
 
         const csvPath = await resolveBookingsCsvPath(req.app);
         const bookings = await readBookings(csvPath);
@@ -226,24 +461,48 @@ router.get('/schedule/range', async (req, res) => {
             }));
 
         const performersMap = new Map();
+        workers.forEach((worker) => {
+            performersMap.set(String(worker.id), {
+                id: worker.id,
+                fullname: worker.fullname,
+                role: roleLabel(roleType),
+                roleType: worker.roleType,
+                days: emptyDays(dates),
+                dayStatuses: Object.fromEntries(dates.map((date) => {
+                    const status = statuses.get(`${worker.id}:${date}`) || 'off';
+                    return [date, { status, label: statusLabel(status) }];
+                })),
+                totalSlots: 0,
+                workingDays: 0,
+                source: worker.source
+            });
+        });
+
         rangeBookings.forEach((booking) => {
-            const key = booking.fullname.trim().toLowerCase();
+            const worker = findWorkerForBooking(booking, workers);
+            const key = worker ? String(worker.id) : `csv:${normalizeWorkerName(booking.fullname)}`;
             if (!performersMap.has(key)) {
                 performersMap.set(key, {
+                    id: key,
                     fullname: booking.fullname,
                     role: booking.role || roleLabel(roleType),
-                    days: Object.fromEntries(dates.map((date) => [date, []])),
+                    roleType,
+                    days: emptyDays(dates),
+                    dayStatuses: Object.fromEntries(dates.map((date) => [date, { status: 'off', label: 'Выходной' }])),
                     totalSlots: 0,
-                    workingDays: 0
+                    workingDays: 0,
+                    source: 'csv'
                 });
             }
-            performersMap.get(key).days[booking.date].push(booking);
-            performersMap.get(key).totalSlots += 1;
+            const performer = performersMap.get(key);
+            performer.days[booking.date].push({ ...booking, workerId: performer.id });
+            performer.dayStatuses[booking.date] = { status: 'slot', label: 'Слот проставлен' };
+            performer.totalSlots += 1;
         });
 
         const performers = [...performersMap.values()]
             .map((performer) => {
-                performer.workingDays = dates.filter((date) => performer.days[date].length > 0).length;
+                performer.workingDays = dates.filter((date) => performer.days[date].length > 0 || performer.dayStatuses[date]?.status === 'working').length;
                 return performer;
             })
             .sort((a, b) => a.fullname.localeCompare(b.fullname, 'ru'));
@@ -266,8 +525,9 @@ router.get('/schedule/range', async (req, res) => {
             performers,
             stats: {
                 performers: performers.length,
+                workers: workers.length,
                 totalSlots: rangeBookings.length,
-                workingToday: performers.filter((performer) => performer.days[dates[0]]?.length).length,
+                workingToday: performers.filter((performer) => performer.days[dates[0]]?.length || performer.dayStatuses[dates[0]]?.status === 'working').length,
                 withoutSlotToday: performers.filter((performer) => !performer.days[dates[0]]?.length).length,
                 zones: zoneStats
             }
