@@ -1615,3 +1615,37 @@ textarea:focus,
         gap: 10px;
     }
 }
+
+/* Desktop width and sidebar tooltip fixes */
+@media (min-width: 769px) {
+    .desktop-sidebar {
+        overflow: visible;
+        z-index: 12000;
+    }
+
+    .desktop-sidebar .nav-section,
+    .desktop-sidebar .eltgej,
+    .desktop-sidebar .IOtiej {
+        overflow: visible;
+    }
+
+    .desktop-main {
+        width: calc(100% - 92px);
+    }
+
+    .desktop-main > .task-wrap,
+    .desktop-main > .red-wrap,
+    .desktop-main > .comp-container,
+    .desktop-main > .salary-container,
+    .desktop-main > .nrp-container,
+    .desktop-main .settings-wrap,
+    .desktop-table-wrapper,
+    .stats-grid,
+    .zones-grid {
+        max-width: none;
+    }
+
+    .desktop-sidebar .IOtiej[aria-label]::after {
+        z-index: 12001;
+    }
+}
