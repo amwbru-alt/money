@@ -38,6 +38,20 @@
       .task-grid,.task-filter{grid-template-columns:1fr}
       .task-table{font-size:13px}
     }
+    @media(max-width:768px){
+      .task-wrap{padding:12px}
+      .task-card{padding:12px;border-radius:14px}
+      .task-header{align-items:flex-start;gap:10px}
+      .task-title-wrap h2{font-size:20px;margin:0}
+      .task-toolbar input,.task-toolbar .task-btn,.task-toolbar a.task-btn{width:100%;box-sizing:border-box;text-align:center}
+      .task-modal{left:10px;right:10px;top:10px;bottom:10px;width:auto;border-radius:20px;padding:16px;padding-bottom:84px;overflow-y:auto;background:#fff}
+      .task-modal .task-grid{grid-template-columns:1fr}
+      .task-table,.task-table tbody,.task-table tr,.task-table td{display:block;width:100%;box-sizing:border-box}
+      .task-table tr:first-child{display:none}
+      .task-table tr{background:#fff;border:1px solid var(--border-color);border-radius:14px;margin-bottom:10px;padding:10px;box-shadow:var(--shadow-sm)}
+      .task-table td{border-bottom:0;padding:7px 0}.task-table td::before{display:block;margin-bottom:3px;color:var(--text-secondary);font-size:11px;font-weight:800;text-transform:uppercase}
+      .task-table td:nth-child(1)::before{content:'Заявка'} .task-table td:nth-child(2)::before{content:'ID'} .task-table td:nth-child(3)::before{content:'Номер'} .task-table td:nth-child(4)::before{content:'Заведение'} .task-table td:nth-child(5)::before{content:'Адрес'} .task-table td:nth-child(6)::before{content:'Статус'} .task-table td:nth-child(7)::before{content:'Категория'} .task-table td:nth-child(8)::before{content:'Действия'}
+    }
   </style>
 </head>
 <body data-page="tasks">
@@ -84,7 +98,7 @@ function layout(){return `
 
 document.getElementById('tasksContentMobile').innerHTML = layout();
 document.getElementById('tasksContentDesktop').innerHTML = layout();
-const root = document.getElementById('tasksContentDesktop');
+const root = document.getElementById(window.matchMedia('(max-width: 768px)').matches ? 'tasksContentMobile' : 'tasksContentDesktop');
 const ids=['newCategory','addCategory','displayNumber','placeName','address','status','category','addTask','q','fStatus','fCategory','sort','table','openTaskModal','taskModalOverlay','closeTaskModal','csvFile','importStatus','importCategory','importTasksBtn','importInfo','taskModalTitle','exportFilteredCsvBtn'];
 const el={}; ids.forEach(id=>el[id]=root.querySelector('#'+id));
 let editingTaskId = null;
