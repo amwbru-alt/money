@@ -441,6 +441,10 @@ router.get('/schedule/range', async (req, res) => {
         const allowedZones = getAllowedZonesByRole(roleType).map(normalizeZone);
         const dates = Array.from({ length: days }, (_, index) => formatIsoDate(addDays(start, index)));
         const dateSet = new Set(dates);
+        const zonesStart = toDate(req.query.zonesStart) || start;
+        const zonesDays = Math.min(Math.max(Number(req.query.zonesDays) || days, 1), 31);
+        const zoneDates = Array.from({ length: zonesDays }, (_, index) => formatIsoDate(addDays(zonesStart, index)));
+        const zoneDateSet = new Set(zoneDates);
         const workers = await listScheduleWorkers(roleType);
         const statuses = await listScheduleStatuses(workers.map((worker) => worker.id), dates);
 
@@ -507,8 +511,9 @@ router.get('/schedule/range', async (req, res) => {
             })
             .sort((a, b) => a.fullname.localeCompare(b.fullname, 'ru'));
 
-        const zoneStats = dates.map((date) => {
-            const bookedZones = new Set(rangeBookings.filter((booking) => booking.date === date).map((booking) => booking.zoneFull));
+        const zoneRangeBookings = bookings.filter((booking) => zoneDateSet.has(booking.date) && allowedZones.includes(booking.zoneFull));
+        const zoneStats = zoneDates.map((date) => {
+            const bookedZones = new Set(zoneRangeBookings.filter((booking) => booking.date === date).map((booking) => booking.zoneFull));
             return {
                 date,
                 busy: bookedZones.size,

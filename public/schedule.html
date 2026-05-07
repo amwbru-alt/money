@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="https://yastatic.net/s3/fleet/brand/FaviconYandexTaxi.png">
   <link rel="stylesheet" href="/style.css">
   <style>
-    .schedule-wrap{padding:20px;max-width:1480px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+    .schedule-wrap{padding:24px 32px;max-width:none;width:100%;margin:0;display:flex;flex-direction:column;gap:14px}
     .schedule-hero{position:relative;overflow:hidden;background:linear-gradient(135deg,#fff 0%,#fff8bf 54%,#f7f7fb 100%);border:1px solid var(--border-color);border-radius:24px;padding:22px;box-shadow:var(--shadow-card)}
     .schedule-hero:after{content:"";position:absolute;right:-70px;top:-90px;width:260px;height:260px;border-radius:50%;background:rgba(253,224,71,.34)}
     .schedule-hero-content{position:relative;z-index:1;display:flex;justify-content:space-between;gap:18px;align-items:flex-start}
@@ -23,11 +23,11 @@
     .schedule-stats{display:grid;grid-template-columns:repeat(4,minmax(160px,1fr));gap:12px}
     .schedule-stat{background:#fff;border:1px solid var(--border-color);border-radius:20px;padding:16px;box-shadow:var(--shadow-card)}
     .schedule-stat-label{color:var(--text-secondary);font-size:13px;font-weight:700;margin-bottom:8px}.schedule-stat-value{font-size:28px;font-weight:800;line-height:1}.schedule-stat-note{margin-top:6px;color:var(--text-tertiary);font-size:12px}
-    .schedule-main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px;align-items:start}
+    .schedule-main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:start}
     .schedule-card{background:#fff;border:1px solid var(--border-color);border-radius:22px;box-shadow:var(--shadow-card);overflow:hidden}
     .schedule-card-head{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:16px 18px;border-bottom:1px solid var(--border-color)}
     .schedule-card-head h2{margin:0;font-size:20px}.schedule-muted{color:var(--text-secondary);font-size:13px}
-    .schedule-table-scroll{overflow:auto;max-height:calc(100vh - 330px)}
+    .schedule-table-scroll{overflow-x:auto;overflow-y:visible;max-height:none}
     .schedule-table{width:100%;border-collapse:separate;border-spacing:0;min-width:1040px;font-size:14px}
     .schedule-table th{position:sticky;top:0;z-index:2;background:#fafafa;color:var(--text-secondary);font-size:12px;text-transform:uppercase;letter-spacing:.03em;text-align:left;padding:12px;border-bottom:1px solid var(--border-color)}
     .schedule-table th:first-child,.schedule-table td:first-child{position:sticky;left:0;z-index:3;background:#fff;box-shadow:1px 0 0 var(--border-color)}
@@ -60,6 +60,7 @@ const state = { data: null, loading: false };
 function todayIso(){ const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 function addDaysIso(iso, days){ const [y,m,d]=iso.split('-').map(Number); const date=new Date(Date.UTC(y,m-1,d)); date.setUTCDate(date.getUTCDate()+days); return date.toISOString().slice(0,10); }
 function mondayOf(iso){ const [y,m,d]=iso.split('-').map(Number); const date=new Date(Date.UTC(y,m-1,d)); const day=date.getUTCDay() || 7; date.setUTCDate(date.getUTCDate()-day+1); return date.toISOString().slice(0,10); }
+function daysUntilWeekEnd(iso){ const [y,m,d]=iso.split('-').map(Number); const date=new Date(Date.UTC(y,m-1,d)); const day=date.getUTCDay() || 7; return 8 - day; }
 function formatDay(iso){ const [y,m,d]=iso.split('-').map(Number); return new Date(Date.UTC(y,m-1,d)).toLocaleDateString('ru-RU',{day:'2-digit',month:'short'}).replace('.',''); }
 function dayName(iso){ const [y,m,d]=iso.split('-').map(Number); return new Date(Date.UTC(y,m-1,d)).toLocaleDateString('ru-RU',{weekday:'short'}).replace('.',''); }
 function escapeHtml(value){return String(value ?? '').replace(/[&<>"']/g,(char)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[char]));}
@@ -97,7 +98,7 @@ function renderShell(){
         <div class="schedule-table-scroll"><table class="schedule-table" id="scheduleTable"></table></div>
       </div>
       <aside class="schedule-card">
-        <div class="schedule-card-head"><div><h2>Свободные зоны</h2><div class="schedule-muted">По каждому дню периода</div></div></div>
+        <div class="schedule-card-head"><div><h2>Свободные зоны</h2><div class="schedule-muted">С сегодня до конца недели</div></div></div>
         <div id="zonesPanel"><div class="schedule-empty">Загрузка зон...</div></div>
       </aside>
     </section>
@@ -129,7 +130,9 @@ async function loadSchedule(){
   error.classList.remove('show'); error.textContent = '';
   document.getElementById('scheduleTable').innerHTML = '<tr><td class="schedule-empty">Загрузка расписания...</td></tr>';
   try{
-    const response = await fetch(`/api/bookings/schedule/range?roleType=${encodeURIComponent(role)}&start=${encodeURIComponent(start)}&days=7`);
+    const zoneStart = todayIso();
+    const zoneDays = daysUntilWeekEnd(zoneStart);
+    const response = await fetch(`/api/bookings/schedule/range?roleType=${encodeURIComponent(role)}&start=${encodeURIComponent(start)}&days=7&zonesStart=${encodeURIComponent(zoneStart)}&zonesDays=${zoneDays}`);
     const data = await response.json();
     if(!response.ok) throw new Error(data.error || `Ошибка ${response.status}`);
     state.data = data;
