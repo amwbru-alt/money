@@ -12,13 +12,15 @@ const {
 } = require('./csvService');
 
 // Чтение CSV/TSV файла с бронированиями через общий CSV-сервис.
-async function readBookings(csvPath) {
+async function readBookings(csvPath, options = {}) {
   if (!fs.existsSync(csvPath)) {
     console.log('❌ CSV файл не найден:', csvPath);
     return [];
   }
 
   const parsed = parseCsvFile(csvPath, { headers: false, delimiter: '\t' });
+  const allowedZones = Array.isArray(options.allowedZones) ? options.allowedZones.map(normalizeZone) : null;
+  const isZoneAllowed = (zone) => allowedZones ? allowedZones.includes(normalizeZone(zone)) : isAllowedZone(zone);
   const bookings = [];
 
   for (const row of parsed.rows) {
@@ -37,7 +39,7 @@ async function readBookings(csvPath) {
     if (!fullname || !zone || !date) continue;
     if (status === 'Отменён') continue;
 
-    if (isAllowedZone(zone)) {
+    if (isZoneAllowed(zone)) {
       const normalizedZone = normalizeZone(zone);
       const shortZone = getShortZoneName(normalizedZone);
       bookings.push({ fullname, zone: shortZone, zoneFull: normalizedZone, date, startTime, endDate, endTime, status, role });

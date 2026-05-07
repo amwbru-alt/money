@@ -6,7 +6,8 @@ const https = require('https');
 const router = express.Router();
 const { readBookings } = require('../services/csvParser');
 const { getPool } = require('../services/db');
-const { getAllowedZonesByRole, getShortZoneName, normalizeZone } = require('../config/zones');
+const { canManageUsers } = require('../services/authService');
+const { ZONES_BY_ROLE, getAllowedZonesByRole, getShortZoneName, normalizeZone } = require('../config/zones');
 
 const WORKSHIFTS_PREFIX = 'workshifts_';
 const WORKSHIFTS_EXTENSIONS = ['.csv', '.cvs'];
@@ -254,9 +255,58 @@ function rowToWorker(row) {
     };
 }
 
+function rowToZone(row) {
+    return {
+        id: row.id,
+        name: row.name,
+        shortName: getShortZoneName(row.name),
+        roleType: row.role_type,
+        isActive: Boolean(row.is_active),
+        source: 'db'
+    };
+}
+
+function defaultZones(roleType) {
+    return getAllowedZonesByRole(roleType).map((name, index) => ({
+        id: `seed-zone-${roleType}-${index + 1}`,
+        name: normalizeZone(name),
+        shortName: getShortZoneName(name),
+        roleType,
+        isActive: true,
+        source: 'seed'
+    }));
+}
+
+async function ensureScheduleZoneTable(pool) {
+    await pool.query(`CREATE TABLE IF NOT EXISTS schedule_zones (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        name VARCHAR(255) NOT NULL,
+        normalized_name VARCHAR(255) NOT NULL UNIQUE,
+        role_type VARCHAR(32) NOT NULL DEFAULT 'engineer',
+        is_active TINYINT(1) NOT NULL DEFAULT 1,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        INDEX idx_schedule_zones_role_active (role_type, is_active),
+        INDEX idx_schedule_zones_name (name)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
+
+    for (const [roleType, zones] of Object.entries(ZONES_BY_ROLE)) {
+        for (const zone of zones) {
+            const normalizedZone = normalizeZone(zone);
+            await pool.query(
+                `INSERT IGNORE INTO schedule_zones (name, normalized_name, role_type, is_active)
+                 VALUES (?, ?, ?, 1)`,
+                [normalizedZone, normalizeWorkerName(normalizedZone), roleType]
+            );
+        }
+    }
+}
+
 async function ensureScheduleTables() {
     const pool = await getPool();
     if (!pool) return null;
+
+    await ensureScheduleZoneTable(pool);
 
     await pool.query(`CREATE TABLE IF NOT EXISTS schedule_workers (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -309,6 +359,32 @@ async function listScheduleWorkers(roleType = 'engineer') {
     return rows.map(rowToWorker);
 }
 
+async function listScheduleZones(roleType = 'engineer') {
+    const normalizedRole = normalizeRoleType(roleType);
+    const pool = await ensureScheduleTables();
+    if (!pool) return defaultZones(normalizedRole);
+
+    const [rows] = await pool.query(
+        `SELECT id, name, role_type, is_active
+         FROM schedule_zones
+         WHERE role_type = ? AND is_active = 1
+         ORDER BY name ASC`,
+        [normalizedRole]
+    );
+    return rows.map(rowToZone);
+}
+
+async function allowedZoneNames(roleType = 'engineer') {
+    return (await listScheduleZones(roleType)).map((zone) => normalizeZone(zone.name));
+}
+
+async function allScheduleZoneNames() {
+    const roles = ['courier', 'engineer'];
+    const zones = [];
+    for (const roleType of roles) zones.push(...(await allowedZoneNames(roleType)));
+    return Array.from(new Set(zones));
+}
+
 async function listScheduleStatuses(workerIds, dates) {
     const numericWorkerIds = workerIds.map(Number).filter((id) => Number.isInteger(id) && id > 0);
     if (!numericWorkerIds.length || !dates.length) return new Map();
@@ -347,6 +423,12 @@ function emptyDays(dates) {
 function statusLabel(status) {
     if (status === 'working') return 'Рабочий';
     return 'Выходной';
+}
+
+function requireAdmin(req, res) {
+    if (canManageUsers(req.authUser)) return true;
+    res.status(403).json({ error: 'Недостаточно прав: нужны права администратора' });
+    return false;
 }
 
 async function resolveBookingsCsvPath(app) {
@@ -438,7 +520,7 @@ router.get('/schedule/range', async (req, res) => {
         const start = toDate(req.query.start) || toDate(new Date().toISOString().slice(0, 10));
         const days = Math.min(Math.max(Number(req.query.days) || 7, 1), 31);
         const roleType = normalizeRoleType(req.query.roleType);
-        const allowedZones = getAllowedZonesByRole(roleType).map(normalizeZone);
+        const allowedZones = await allowedZoneNames(roleType);
         const dates = Array.from({ length: days }, (_, index) => formatIsoDate(addDays(start, index)));
         const dateSet = new Set(dates);
         const zonesStart = toDate(req.query.zonesStart) || start;
@@ -449,7 +531,7 @@ router.get('/schedule/range', async (req, res) => {
         const statuses = await listScheduleStatuses(workers.map((worker) => worker.id), dates);
 
         const csvPath = await resolveBookingsCsvPath(req.app);
-        const bookings = await readBookings(csvPath);
+        const bookings = await readBookings(csvPath, { allowedZones: await allScheduleZoneNames() });
         const rangeBookings = bookings
             .filter((booking) => dateSet.has(booking.date) && allowedZones.includes(booking.zoneFull))
             .map((booking) => ({
@@ -545,9 +627,9 @@ router.get('/schedule/range', async (req, res) => {
 router.get('/:date', async (req, res) => {
     try {
         const csvPath = await resolveBookingsCsvPath(req.app);
-        const bookings = await readBookings(csvPath);
+        const bookings = await readBookings(csvPath, { allowedZones: await allScheduleZoneNames() });
         const roleType = req.query.roleType === 'engineer' ? 'engineer' : 'courier';
-        const allowedZones = getAllowedZonesByRole(roleType).map(normalizeZone);
+        const allowedZones = await allowedZoneNames(roleType);
         const dateBookings = bookings.filter(b => b.date === req.params.date && allowedZones.includes(b.zoneFull));
         const result = dateBookings.map(b => ({
             fullname: b.fullname,
@@ -569,10 +651,10 @@ router.get('/:date', async (req, res) => {
 router.get('/free-zones/:date', async (req, res) => {
     try {
         const csvPath = await resolveBookingsCsvPath(req.app);
-        const bookings = await readBookings(csvPath);
+        const bookings = await readBookings(csvPath, { allowedZones: await allScheduleZoneNames() });
 
         const roleType = req.query.roleType === 'engineer' ? 'engineer' : 'courier';
-        const allowedZones = getAllowedZonesByRole(roleType);
+        const allowedZones = await allowedZoneNames(roleType);
 
         const bookedZones = bookings
             .filter(b => b.date === req.params.date)
@@ -592,10 +674,58 @@ router.get('/free-zones/:date', async (req, res) => {
     }
 });
 
-router.get('/zones/all', (req, res) => {
-    const roleType = req.query.roleType === 'engineer' ? 'engineer' : 'courier';
-    const shortZones = getAllowedZonesByRole(roleType).map(zone => getShortZoneName(zone));
-    res.json(shortZones);
+router.get('/schedule/zones', async (req, res) => {
+    try {
+        res.json(await listScheduleZones(req.query.roleType));
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+router.post('/schedule/zones', async (req, res) => {
+    try {
+        if (!requireAdmin(req, res)) return;
+        const name = normalizeZone(req.body?.name || '');
+        const roleType = normalizeRoleType(req.body?.roleType);
+        if (!name) return res.status(400).json({ error: 'Название зоны обязательно' });
+
+        const pool = await ensureScheduleTables();
+        if (!pool) return res.status(500).json({ error: 'DB not connected' });
+        await pool.query(
+            `INSERT INTO schedule_zones (name, normalized_name, role_type, is_active)
+             VALUES (?, ?, ?, 1)
+             ON DUPLICATE KEY UPDATE name = VALUES(name), role_type = VALUES(role_type), is_active = 1`,
+            [name, normalizeWorkerName(name), roleType]
+        );
+        res.json({ success: true, zones: await listScheduleZones(roleType) });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+router.delete('/schedule/zones/:id', async (req, res) => {
+    try {
+        if (!requireAdmin(req, res)) return;
+        const zoneId = Number(req.params.id);
+        if (!Number.isInteger(zoneId) || zoneId <= 0) return res.status(400).json({ error: 'id обязателен' });
+
+        const pool = await ensureScheduleTables();
+        if (!pool) return res.status(500).json({ error: 'DB not connected' });
+        await pool.query('UPDATE schedule_zones SET is_active = 0 WHERE id = ?', [zoneId]);
+        res.json({ success: true });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+router.get('/zones/all', async (req, res) => {
+    try {
+        const roleType = req.query.roleType === 'engineer' ? 'engineer' : 'courier';
+        const shortZones = (await listScheduleZones(roleType)).map((zone) => zone.shortName);
+        res.json(shortZones);
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
 });
 
 module.exports = router;

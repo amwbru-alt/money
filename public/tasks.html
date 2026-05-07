@@ -78,7 +78,7 @@
 <body data-page="tasks">
 <div class="mobile-container">
   <div class="mobile-header"><div class="mobile-header-left"><button class="menu-btn" id="mobileMenuBtnTasks">☰</button><img src="https://yastatic.net/s3/fleet/brand/FaviconYandexTaxi.png" class="logo-img"><div class="page-title">Задачи</div></div></div>
-  <div class="mobile-sidebar" id="mobileSidebarTasks"><div class="mobile-sidebar-header"><img src="https://yastatic.net/s3/fleet/brand/FaviconYandexTaxi.png" class="logo-img"><div class="app-name">YANDEX GO</div><button class="close-sidebar" id="closeSidebarTasks">✕</button></div><div class="mobile-nav-section"><div class="mobile-nav-item" id="mobileSlotsTasks"><span class="nav-label">Слоты</span></div><div class="mobile-nav-item" id="mobileEngineersTasks"><span class="nav-label">Мувыры/Инженеры</span></div><div class="mobile-nav-item" id="mobileSalaryTasks"><span class="nav-label">Зарплата</span></div><div class="mobile-nav-item" id="mobileNrpTasks"><span class="nav-label">NRP</span></div></div></div>
+  <div class="mobile-sidebar" id="mobileSidebarTasks"><div class="mobile-sidebar-header"><img src="https://yastatic.net/s3/fleet/brand/FaviconYandexTaxi.png" class="logo-img"><div class="app-name">YANDEX GO</div><button class="close-sidebar" id="closeSidebarTasks">✕</button></div><div class="mobile-nav-section"><div class="mobile-nav-item" id="mobileSlotsTasks"><span class="nav-label">Слоты</span></div><div class="mobile-nav-item" id="mobileScheduleTasks"><span class="nav-label">Расписание</span></div><div class="mobile-nav-item" id="mobileSalaryTasks"><span class="nav-label">Зарплата</span></div><div class="mobile-nav-item" id="mobileNrpTasks"><span class="nav-label">NRP</span></div></div></div>
   <div class="mobile-sidebar-overlay" id="mobileSidebarOverlayTasks"></div>
   <div class="task-wrap" id="tasksContentMobile"></div>
 </div>
@@ -99,7 +99,7 @@ function go(p){window.location.href=p;}
 mobileMenuBtnTasks.onclick=()=>{mobileSidebarTasks.classList.add('open');mobileSidebarOverlayTasks.classList.add('open')};
 closeSidebarTasks.onclick=()=>{mobileSidebarTasks.classList.remove('open');mobileSidebarOverlayTasks.classList.remove('open')};
 mobileSidebarOverlayTasks.onclick=closeSidebarTasks.onclick;
-mobileSlotsTasks.onclick=()=>go('/'); mobileEngineersTasks.onclick=()=>go('/engineers'); mobileSalaryTasks.onclick=()=>go('/salary'); mobileNrpTasks.onclick=()=>go('/nrp');
+mobileSlotsTasks.onclick=()=>go('/'); mobileScheduleTasks.onclick=()=>go('/schedule'); mobileSalaryTasks.onclick=()=>go('/salary'); mobileNrpTasks.onclick=()=>go('/nrp');
 
 let tasks=[], categories=[];
 function layout(){return `
