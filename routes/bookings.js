@@ -133,6 +133,40 @@ async function downloadRemoteWorkshiftsFile(fileUrl, app) {
     return outputPath;
 }
 
+
+function toDate(value) {
+    const match = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!match) return null;
+    const [, year, month, day] = match;
+    const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+    return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function formatIsoDate(date) {
+    return date.toISOString().slice(0, 10);
+}
+
+function addDays(date, days) {
+    const next = new Date(date.getTime());
+    next.setUTCDate(next.getUTCDate() + days);
+    return next;
+}
+
+function normalizeRoleType(roleType) {
+    return roleType === 'engineer' ? 'engineer' : 'courier';
+}
+
+function timeRange(booking) {
+    const start = String(booking.startTime || '').slice(0, 5);
+    const end = String(booking.endTime || '').slice(0, 5);
+    if (start && end) return `${start}–${end}`;
+    return start || end || '';
+}
+
+function roleLabel(roleType) {
+    return roleType === 'engineer' ? 'Муверы/инженеры' : 'Курьеры';
+}
+
 async function resolveBookingsCsvPath(app) {
     const fallback = app.locals.csvPath || path.join(__dirname, '../data/bookings.csv');
 
@@ -165,6 +199,84 @@ async function resolveBookingsCsvPath(app) {
     return fallback;
 }
 
+
+router.get('/schedule/range', async (req, res) => {
+    try {
+        const start = toDate(req.query.start) || toDate(new Date().toISOString().slice(0, 10));
+        const days = Math.min(Math.max(Number(req.query.days) || 7, 1), 31);
+        const roleType = normalizeRoleType(req.query.roleType);
+        const allowedZones = getAllowedZonesByRole(roleType).map(normalizeZone);
+        const dates = Array.from({ length: days }, (_, index) => formatIsoDate(addDays(start, index)));
+        const dateSet = new Set(dates);
+
+        const csvPath = await resolveBookingsCsvPath(req.app);
+        const bookings = await readBookings(csvPath);
+        const rangeBookings = bookings
+            .filter((booking) => dateSet.has(booking.date) && allowedZones.includes(booking.zoneFull))
+            .map((booking) => ({
+                fullname: booking.fullname,
+                zone: booking.zone,
+                zoneFull: booking.zoneFull,
+                date: booking.date,
+                startTime: booking.startTime,
+                endTime: booking.endTime,
+                timeRange: timeRange(booking),
+                role: booking.role,
+                status: booking.status || 'Запланирован'
+            }));
+
+        const performersMap = new Map();
+        rangeBookings.forEach((booking) => {
+            const key = booking.fullname.trim().toLowerCase();
+            if (!performersMap.has(key)) {
+                performersMap.set(key, {
+                    fullname: booking.fullname,
+                    role: booking.role || roleLabel(roleType),
+                    days: Object.fromEntries(dates.map((date) => [date, []])),
+                    totalSlots: 0,
+                    workingDays: 0
+                });
+            }
+            performersMap.get(key).days[booking.date].push(booking);
+            performersMap.get(key).totalSlots += 1;
+        });
+
+        const performers = [...performersMap.values()]
+            .map((performer) => {
+                performer.workingDays = dates.filter((date) => performer.days[date].length > 0).length;
+                return performer;
+            })
+            .sort((a, b) => a.fullname.localeCompare(b.fullname, 'ru'));
+
+        const zoneStats = dates.map((date) => {
+            const bookedZones = new Set(rangeBookings.filter((booking) => booking.date === date).map((booking) => booking.zoneFull));
+            return {
+                date,
+                busy: bookedZones.size,
+                free: allowedZones.filter((zone) => !bookedZones.has(zone)).map(getShortZoneName),
+                total: allowedZones.length
+            };
+        });
+
+        res.json({
+            roleType,
+            start: formatIsoDate(start),
+            days,
+            dates,
+            performers,
+            stats: {
+                performers: performers.length,
+                totalSlots: rangeBookings.length,
+                workingToday: performers.filter((performer) => performer.days[dates[0]]?.length).length,
+                withoutSlotToday: performers.filter((performer) => !performer.days[dates[0]]?.length).length,
+                zones: zoneStats
+            }
+        });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
 router.get('/:date', async (req, res) => {
     try {
         const csvPath = await resolveBookingsCsvPath(req.app);
@@ -177,6 +289,9 @@ router.get('/:date', async (req, res) => {
             zone: b.zone,
             zoneFull: b.zoneFull,
             date: b.date,
+            startTime: b.startTime,
+            endTime: b.endTime,
+            timeRange: timeRange(b),
             role: b.role,
             status: b.status
         }));

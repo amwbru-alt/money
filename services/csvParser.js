@@ -29,6 +29,9 @@ async function readBookings(csvPath) {
     const status = values[3] ? values[3].trim() : '';
     const zone = values[5] ? values[5].trim() : '';
     const date = values[10] ? values[10].trim() : '';
+    const startTime = values[11] ? values[11].trim() : '';
+    const endDate = values[12] ? values[12].trim() : '';
+    const endTime = values[13] ? values[13].trim() : '';
     const role = values[6] ? values[6].trim() : '';
 
     if (!fullname || !zone || !date) continue;
@@ -37,7 +40,7 @@ async function readBookings(csvPath) {
     if (isAllowedZone(zone)) {
       const normalizedZone = normalizeZone(zone);
       const shortZone = getShortZoneName(normalizedZone);
-      bookings.push({ fullname, zone: shortZone, zoneFull: normalizedZone, date, status, role });
+      bookings.push({ fullname, zone: shortZone, zoneFull: normalizedZone, date, startTime, endDate, endTime, status, role });
     }
   }
 
