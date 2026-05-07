@@ -325,6 +325,10 @@ async function ensureScheduleTables() {
         worker_id INT NOT NULL,
         work_date DATE NOT NULL,
         status VARCHAR(32) NOT NULL,
+        start_time VARCHAR(16) NULL,
+        end_time VARCHAR(16) NULL,
+        zone_id INT NULL,
+        zone_name VARCHAR(255) NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         UNIQUE KEY uniq_schedule_day_status (worker_id, work_date),
@@ -332,6 +336,17 @@ async function ensureScheduleTables() {
         CONSTRAINT fk_schedule_day_status_worker FOREIGN KEY (worker_id) REFERENCES schedule_workers(id)
             ON DELETE CASCADE ON UPDATE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
+
+    const scheduleStatusColumns = [
+        ['start_time', "ALTER TABLE schedule_day_statuses ADD COLUMN start_time VARCHAR(16) NULL AFTER status"],
+        ['end_time', "ALTER TABLE schedule_day_statuses ADD COLUMN end_time VARCHAR(16) NULL AFTER start_time"],
+        ['zone_id', "ALTER TABLE schedule_day_statuses ADD COLUMN zone_id INT NULL AFTER end_time"],
+        ['zone_name', "ALTER TABLE schedule_day_statuses ADD COLUMN zone_name VARCHAR(255) NULL AFTER zone_id"]
+    ];
+    for (const [column, statement] of scheduleStatusColumns) {
+        const [columns] = await pool.query(`SHOW COLUMNS FROM schedule_day_statuses LIKE ?`, [column]);
+        if (!columns.length) await pool.query(statement);
+    }
 
     for (const fullname of DEFAULT_SCHEDULE_WORKERS) {
         await pool.query(
@@ -392,13 +407,21 @@ async function listScheduleStatuses(workerIds, dates) {
     if (!pool) return new Map();
 
     const [rows] = await pool.query(
-        `SELECT worker_id, DATE_FORMAT(work_date, '%Y-%m-%d') AS work_date, status
+        `SELECT worker_id, DATE_FORMAT(work_date, '%Y-%m-%d') AS work_date, status, start_time, end_time, zone_id, zone_name
          FROM schedule_day_statuses
          WHERE worker_id IN (?) AND work_date IN (?)`,
         [numericWorkerIds, dates]
     );
     const statuses = new Map();
-    rows.forEach((row) => statuses.set(`${row.worker_id}:${row.work_date}`, row.status));
+    rows.forEach((row) => statuses.set(`${row.worker_id}:${row.work_date}`, {
+        status: row.status,
+        label: statusLabel(row.status),
+        startTime: row.start_time || '',
+        endTime: row.end_time || '',
+        timeRange: row.start_time && row.end_time ? `${String(row.start_time).slice(0, 5)}–${String(row.end_time).slice(0, 5)}` : '',
+        zoneId: row.zone_id || null,
+        zoneName: row.zone_name || ''
+    }));
     return statuses;
 }
 
@@ -497,19 +520,26 @@ router.put('/schedule/day-status', async (req, res) => {
         const workerId = Number(req.body?.workerId);
         const date = String(req.body?.date || '').trim();
         const status = req.body?.status === 'working' ? 'working' : 'off';
+        const startTime = status === 'working' ? String(req.body?.startTime || '').trim() : '';
+        const endTime = status === 'working' ? String(req.body?.endTime || '').trim() : '';
+        const zoneId = status === 'working' ? Number(req.body?.zoneId || 0) : 0;
+        const zoneName = status === 'working' ? normalizeZone(req.body?.zoneName || '') : '';
         if (!Number.isInteger(workerId) || workerId <= 0 || !toDate(date)) {
             return res.status(400).json({ error: 'workerId и date обязательны' });
+        }
+        if (status === 'working' && (!startTime || !endTime || !zoneName)) {
+            return res.status(400).json({ error: 'Для рабочего дня укажите время и локацию' });
         }
 
         const pool = await ensureScheduleTables();
         if (!pool) return res.status(500).json({ error: 'DB not connected' });
         await pool.query(
-            `INSERT INTO schedule_day_statuses (worker_id, work_date, status)
-             VALUES (?, ?, ?)
-             ON DUPLICATE KEY UPDATE status = VALUES(status)`,
-            [workerId, date, status]
+            `INSERT INTO schedule_day_statuses (worker_id, work_date, status, start_time, end_time, zone_id, zone_name)
+             VALUES (?, ?, ?, ?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE status = VALUES(status), start_time = VALUES(start_time), end_time = VALUES(end_time), zone_id = VALUES(zone_id), zone_name = VALUES(zone_name)`,
+            [workerId, date, status, startTime || null, endTime || null, zoneId || null, zoneName || null]
         );
-        res.json({ success: true, status });
+        res.json({ success: true, status, startTime, endTime, zoneId: zoneId || null, zoneName });
     } catch (error) {
         res.status(500).json({ error: error.message });
     }
@@ -555,8 +585,8 @@ router.get('/schedule/range', async (req, res) => {
                 roleType: worker.roleType,
                 days: emptyDays(dates),
                 dayStatuses: Object.fromEntries(dates.map((date) => {
-                    const status = statuses.get(`${worker.id}:${date}`) || 'off';
-                    return [date, { status, label: statusLabel(status) }];
+                    const dayStatus = statuses.get(`${worker.id}:${date}`) || { status: 'off', label: 'Выходной', startTime: '', endTime: '', timeRange: '', zoneId: null, zoneName: '' };
+                    return [date, dayStatus];
                 })),
                 totalSlots: 0,
                 workingDays: 0,
@@ -610,6 +640,7 @@ router.get('/schedule/range', async (req, res) => {
             days,
             dates,
             performers,
+            zones: (await listScheduleZones(roleType)),
             stats: {
                 performers: performers.length,
                 workers: workers.length,
