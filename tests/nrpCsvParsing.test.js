@@ -1,5 +1,5 @@
 const assert = require('assert');
-const { parseFlexibleBuffer, validateNrpCsvHeaders } = require('../services/nrpService');
+const { parseFlexibleBuffer, validateNrpCsvHeaders, analyzeImportBuffer } = require('../services/nrpService');
 
 (function testHeaderlessRows() {
   const input = Buffer.from('75902\tВкусВилл\tДмитровское шоссе 13а\n80371\tКафе Есенин\tРоссия, Москва');
@@ -32,3 +32,8 @@ const { parseFlexibleBuffer, validateNrpCsvHeaders } = require('../services/nrpS
 })();
 
 console.log('nrpService CSV parsing tests passed');
+
+(function testAnalyzeHeaderlessMeta() {
+  const meta = analyzeImportBuffer(Buffer.from('123\tQWERTY\tZXCV'));
+  assert.strictEqual(meta.headerMode, 'headerless');
+})();

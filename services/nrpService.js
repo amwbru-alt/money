@@ -369,6 +369,23 @@ function findRecordsMissingRequiredFields(records) {
     }, []);
 }
 
+
+function analyzeImportBuffer(buffer) {
+    const text = decodeBuffer(buffer);
+    const rows = splitRows(text);
+    if (!rows.length) return { delimiter: ',', headerMode: 'empty', headers: [] };
+    const delimiter = detectDelimiter(rows[0]);
+    const headerCells = parseDelimitedLine(rows[0], delimiter);
+    const mappedHeaderFields = headerCells.map(fieldForHeader);
+    const hasKnownHeaders = mappedHeaderFields.some(Boolean);
+    const firstCellLooksLikeData = looksLikeDisplayNumber(headerCells[0]);
+    return {
+        delimiter,
+        headerMode: (!hasKnownHeaders && firstCellLooksLikeData) ? 'headerless' : 'header',
+        headers: headerCells
+    };
+}
+
 function parseFlexibleBuffer(buffer) {
     const text = decodeBuffer(buffer);
     const rows = splitRows(text);
@@ -549,5 +566,6 @@ module.exports = {
     replaceWithIncomingByDisplayNumber,
     appendNewByDisplayNumber,
     sortNrpRecords,
-    syncNrpFromMasterJson
+    syncNrpFromMasterJson,
+    analyzeImportBuffer
 };

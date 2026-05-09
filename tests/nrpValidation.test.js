@@ -6,6 +6,9 @@ const { validateCreateOrUpdateNrp, mapValidationErrors } = require('../services/
   assert.strictEqual(invalid.valid, false);
   assert.ok(invalid.errors.some((e) => e.field === 'displayNumber'));
 
+  const invalidFormat = validateCreateOrUpdateNrp({ displayNumber: '12A', placeName: 'A', address: 'B' }, { isUpdate: false });
+  assert.strictEqual(invalidFormat.valid, false);
+
   const valid = validateCreateOrUpdateNrp({ displayNumber: '123', placeName: 'A', address: 'B' }, { isUpdate: false });
   assert.strictEqual(valid.valid, true);
 })();

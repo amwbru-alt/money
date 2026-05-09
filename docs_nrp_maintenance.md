@@ -11,3 +11,5 @@
 ## Tests
 - Full: `npm test`
 - NRP only: `npm run test:nrp`
+
+- JSON dry-run: `npm run migrate:nrp-json:jsondry`

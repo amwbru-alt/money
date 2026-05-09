@@ -10,6 +10,7 @@
     "migrate:nrp-json": "node scripts/migrate-nrp-json-to-mysql.js",
     "test": "node tests/nrpValidation.test.js && node tests/nrpCsvParsing.test.js",
     "test:nrp": "node tests/nrpValidation.test.js && node tests/nrpCsvParsing.test.js",
-    "migrate:nrp-json:dry": "node scripts/migrate-nrp-json-to-mysql.js --dry-run"
+    "migrate:nrp-json:dry": "node scripts/migrate-nrp-json-to-mysql.js --dry-run",
+    "migrate:nrp-json:jsondry": "node scripts/migrate-nrp-json-to-mysql.js --dry-run --json"
   }
 }

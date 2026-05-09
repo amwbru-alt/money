@@ -17,7 +17,8 @@ const {
     saveBaseRecords, 
     appendNewByDisplayNumber,
     sortNrpRecords, 
-    syncNrpFromMasterJson 
+    syncNrpFromMasterJson,
+    analyzeImportBuffer 
 } = require('../services/nrpService');
 
 const router = express.Router();
@@ -221,6 +222,7 @@ router.post('/:displayNumber/restore', async (req, res) => {
 router.post('/upload/preview', upload.single('file'), async (req, res) => {
     try {
         if (!req.file) return res.status(400).json({ error: 'Файл не загружен', errors: [{ row: 0, column: 'file', value: '', reason: 'Файл не загружен' }] });
+        const importMeta = analyzeImportBuffer(req.file.buffer);
         const headerCheck = validateNrpCsvHeaders(req.file.buffer);
         const parsed = headerCheck.valid ? parseFlexibleBuffer(req.file.buffer) : [];
         const rowsWithMissingFields = headerCheck.valid ? findRecordsMissingRequiredFields(parsed) : [];
@@ -241,6 +243,8 @@ router.post('/upload/preview', upload.single('file'), async (req, res) => {
             missingRows: rowsWithMissingFields.slice(0, 20),
             errors: [...(headerCheck.missing || []).map((item) => ({ row: 1, column: item.title, value: '', reason: 'Обязательная колонка отсутствует' })), ...rowsWithMissingFields.flatMap((item) => item.errors || [])].slice(0, 50),
             uploaded: parsed.length,
+            detectedDelimiter: importMeta.delimiter,
+            headerMode: importMeta.headerMode,
             added,
             skippedDuplicates: duplicates
         });
@@ -256,6 +260,7 @@ router.post('/upload', upload.single('file'), async (req, res) => {
             return res.status(400).json({ error: 'Файл не загружен', errors: [{ row: 0, column: 'file', value: '', reason: 'Файл не загружен' }] });
         }
         
+        const importMeta = analyzeImportBuffer(req.file.buffer);
         const headerCheck = validateNrpCsvHeaders(req.file.buffer);
         if (!headerCheck.valid) {
             return res.status(400).json({
