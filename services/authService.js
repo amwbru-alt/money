@@ -6,11 +6,11 @@ const PBKDF2_ITERATIONS = 120000;
 const KEY_LENGTH = 64;
 const DIGEST = 'sha512';
 const ROLES = ['admin', 'manager', 'viewer'];
-const PERMISSIONS = ['nrp', 'salary', 'compensations', 'consumables', 'csvExport', 'deleteRecords'];
+const PERMISSIONS = ['slots', 'heatmap', 'nrp', 'salary', 'compensations', 'consumables', 'csvExport', 'deleteRecords'];
 const ROLE_PERMISSIONS = {
   admin: Object.fromEntries(PERMISSIONS.map((permission) => [permission, true])),
-  manager: { nrp: true, salary: true, compensations: true, consumables: true, csvExport: true, deleteRecords: false },
-  viewer: { nrp: true, salary: true, compensations: true, consumables: true, csvExport: false, deleteRecords: false }
+  manager: { slots: true, heatmap: true, nrp: true, salary: true, compensations: true, consumables: true, csvExport: true, deleteRecords: false },
+  viewer: { slots: true, heatmap: true, nrp: true, salary: true, compensations: true, consumables: true, csvExport: false, deleteRecords: false }
 };
 
 let authTablePromise = null;

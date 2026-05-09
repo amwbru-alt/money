@@ -80,7 +80,7 @@ function renderShell(){
     </section>
     <section class="schedule-controls">
       <div class="schedule-field"><label>Поиск ФИО</label><input id="scheduleSearch" placeholder="Введите имя исполнителя"></div>
-      <div class="schedule-field"><label>Тип слотов</label><select id="scheduleRole"><option value="engineer">Муверы/инженеры</option><option value="courier">Курьеры</option></select></div>
+      <div class="schedule-field"><label>Тип слотов</label><select id="scheduleRole"><option value="engineer">Муверы/инженеры</option></select></div>
       <div class="schedule-field"><label>Начало периода</label><input id="scheduleStart" type="date" value="${start}"></div>
       <button class="schedule-btn" id="scheduleRefresh" type="button">Обновить</button>
       <button class="schedule-btn" id="openWorkerModal" type="button">Добавить работника</button>
@@ -110,7 +110,7 @@ function renderShell(){
         <div class="schedule-modal-head"><h3>Добавить работника</h3><button class="schedule-close" id="closeWorkerModal" type="button">✕</button></div>
         <div class="schedule-modal-grid">
           <div class="schedule-field"><label>ФИО</label><input id="workerFullname" placeholder="Например: Иванов Иван Иванович"></div>
-          <div class="schedule-field"><label>Тип</label><select id="workerRole"><option value="engineer">Муверы/инженеры</option><option value="courier">Курьеры</option></select></div>
+          <div class="schedule-field"><label>Тип</label><select id="workerRole"><option value="engineer">Муверы/инженеры</option></select></div>
           <div class="schedule-modal-message" id="workerModalMessage"></div>
           <button class="schedule-btn" id="saveWorker" type="button">Сохранить</button>
         </div>

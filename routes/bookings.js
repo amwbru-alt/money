@@ -202,7 +202,7 @@ function addDays(date, days) {
 }
 
 function normalizeRoleType(roleType) {
-    return roleType === 'engineer' ? 'engineer' : 'courier';
+    return 'engineer';
 }
 
 function timeRange(booking) {
@@ -213,7 +213,7 @@ function timeRange(booking) {
 }
 
 function roleLabel(roleType) {
-    return roleType === 'engineer' ? 'Муверы/инженеры' : 'Курьеры';
+    return 'Муверы/инженеры';
 }
 
 
@@ -403,7 +403,7 @@ async function allowedZoneNames(roleType = 'engineer', existingPool = null) {
 
 async function allScheduleZoneNames(existingPool = null) {
     const pool = existingPool || await ensureScheduleTables();
-    if (!pool) return Array.from(new Set(['courier', 'engineer'].flatMap((roleType) => getAllowedZonesByRole(roleType).map(normalizeZone))));
+    if (!pool) return Array.from(new Set(['engineer'].flatMap((roleType) => getAllowedZonesByRole(roleType).map(normalizeZone))));
     const [rows] = await pool.query(
         `SELECT name
          FROM schedule_zones
@@ -687,7 +687,7 @@ router.get('/schedule/range', async (req, res) => {
 router.get('/:date', async (req, res) => {
     try {
         const pool = await ensureScheduleTables();
-        const roleType = req.query.roleType === 'engineer' ? 'engineer' : 'courier';
+        const roleType = 'engineer';
         const [allowedZones, allZoneNames] = await Promise.all([allowedZoneNames(roleType, pool), allScheduleZoneNames(pool)]);
         const allowedZoneSet = new Set(allowedZones);
         const csvPath = await resolveBookingsCsvPath(req.app);
@@ -713,7 +713,7 @@ router.get('/:date', async (req, res) => {
 router.get('/free-zones/:date', async (req, res) => {
     try {
         const pool = await ensureScheduleTables();
-        const roleType = req.query.roleType === 'engineer' ? 'engineer' : 'courier';
+        const roleType = 'engineer';
         const [allowedZones, allZoneNames] = await Promise.all([allowedZoneNames(roleType, pool), allScheduleZoneNames(pool)]);
         const csvPath = await resolveBookingsCsvPath(req.app);
         const bookings = await readBookings(csvPath, { allowedZones: allZoneNames, dates: [req.params.date] });
@@ -782,7 +782,7 @@ router.delete('/schedule/zones/:id', async (req, res) => {
 
 router.get('/zones/all', async (req, res) => {
     try {
-        const roleType = req.query.roleType === 'engineer' ? 'engineer' : 'courier';
+        const roleType = 'engineer';
         const shortZones = (await listScheduleZones(roleType)).map((zone) => zone.shortName);
         res.json(shortZones);
     } catch (error) {
