@@ -162,6 +162,7 @@ async function loadSchedule(){
     error.classList.add('show');
     document.getElementById('scheduleTable').innerHTML = '<tr><td class="schedule-empty">Не удалось загрузить данные</td></tr>';
     document.getElementById('zonesPanel').innerHTML = '<div class="schedule-empty">Нет данных по зонам</div>';
+    const sk = document.getElementById('scheduleSkeleton'); if (sk) sk.style.display = 'none';
   }
 }
 

@@ -318,7 +318,7 @@
             <div class="nrp-actions">
                 <input type="file" id="nrpFile" accept=".csv,.txt">
                 <button class="nrp-btn" id="uploadBtnMobile">Загрузить файл</button>
-                <button class="nrp-btn" id="downloadBtnMobile">Скачать CSV</button>
+                <button class="nrp-btn" id="downloadBtnMobile">Скачать CSV</button><span id="nrpSourceBadgeMobile" class="nrp-template-link" style="margin-left:8px;">Источник: ...</span>
                 <span id="uploadInfo"></span>
             </div>
         </div>
@@ -395,7 +395,7 @@
                     <h3 style="margin:0;">Файлы NRP</h3>
                     <div style="display:flex; gap:8px;">
                         <button class="nrp-btn" id="syncMasterBtnDesktop">Синхронизировать JSON</button>
-                        <button class="nrp-btn" id="downloadBtnDesktop">Скачать CSV</button>
+                        <button class="nrp-btn" id="downloadBtnDesktop">Скачать CSV</button><span id="nrpSourceBadgeDesktop" class="nrp-template-link" style="margin-left:8px;">Источник: ...</span>
                     </div>
                 </div>
 
@@ -1022,6 +1022,9 @@ async function refreshStorageSourceHint() {
         const hint = source === 'mysql' ? 'MySQL' : 'JSON fallback';
         document.getElementById('downloadBtnDesktop')?.setAttribute('title', `Источник данных: ${hint}`);
         document.getElementById('downloadBtnMobile')?.setAttribute('title', `Источник данных: ${hint}`);
+        const badgeText = `Источник: ${hint}`;
+        const bd = document.getElementById('nrpSourceBadgeDesktop'); if (bd) bd.textContent = badgeText;
+        const bm = document.getElementById('nrpSourceBadgeMobile'); if (bm) bm.textContent = badgeText;
     } catch (_) {}
 }
 
