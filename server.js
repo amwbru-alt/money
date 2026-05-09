@@ -133,6 +133,7 @@ async function hasSessionAuth(req) {
 
 function moduleForPath(pathname) {
     if (pathname.startsWith('/api/nrp') || pathname === '/nrp' || pathname === '/nrp.html') return 'nrp';
+    if (pathname.startsWith('/api/heatmap') || pathname === '/heatmap' || pathname === '/heatmap.html') return 'nrp';
     if (pathname.startsWith('/api/salary') || pathname === '/salary' || pathname === '/salary.html') return 'salary';
     if (pathname.startsWith('/api/compensations') || pathname === '/compensations' || pathname === '/compensations.html') return 'compensations';
     if (pathname.startsWith('/api/consumables') || pathname === '/consumables' || pathname === '/consumables.html') return 'consumables';
@@ -322,6 +323,10 @@ app.get('/consumables', (req, res) => {
 
 app.get('/settings', requireAdminPage, (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'settings.html'));
+});
+
+app.get('/heatmap', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'heatmap.html'));
 });
 
 async function startServer() {
