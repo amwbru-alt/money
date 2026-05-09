@@ -8,6 +8,7 @@ const compensationsRouter = require('./compensations');
 const redListRouter = require('./redList');
 const consumablesRouter = require('./consumables');
 const settingsRouter = require('./settings');
+const heatmapRouter = require('./heatmap');
 
 router.use('/api/bookings', bookingsRouter);
 router.use('/api/salary', salaryRouter);
@@ -17,5 +18,6 @@ router.use('/api/compensations', compensationsRouter);
 router.use('/api/red-list', redListRouter);
 router.use('/api/consumables', consumablesRouter);
 router.use('/api/settings', settingsRouter);
+router.use('/api/heatmap', heatmapRouter);
 
 module.exports = router;
