@@ -315,6 +315,22 @@ function fieldForHeader(header) {
     return Object.entries(HEADER_ALIASES).find(([, aliases]) => aliases.includes(normalized))?.[0] || null;
 }
 
+
+
+function looksLikeDisplayNumber(value) {
+    return /^\d{3,}$/.test(String(value || '').trim());
+}
+
+function mapColumnsByPosition(headers, mappedFields) {
+    const fallback = [...mappedFields];
+    const need = ['displayNumber', 'placeName', 'address'];
+    need.forEach((field, index) => {
+        if (!fallback[index]) fallback[index] = field;
+    });
+    if (!fallback.some(Boolean)) return headers.map((_, index) => need[index] || null);
+    return fallback;
+}
+
 function parseBoolean(value) {
     const normalized = String(value || '').trim().toLowerCase();
     return ['1', 'true', 'yes', 'да', 'истина', 'важный', 'новый'].includes(normalized);
@@ -327,7 +343,8 @@ function getCsvFields(buffer) {
 
     const delimiter = detectDelimiter(rows[0]);
     const headers = parseDelimitedLine(rows[0], delimiter);
-    return headers.map(fieldForHeader);
+    const mappedFields = headers.map(fieldForHeader);
+    return mapColumnsByPosition(headers, mappedFields);
 }
 
 function validateNrpCsvHeaders(buffer) {
@@ -358,10 +375,14 @@ function parseFlexibleBuffer(buffer) {
     if (!rows.length) return [];
 
     const delimiter = detectDelimiter(rows[0]);
-    const headers = parseDelimitedLine(rows[0], delimiter);
-    const fields = headers.map(fieldForHeader);
+    const headerCells = parseDelimitedLine(rows[0], delimiter);
+    const mappedHeaderFields = headerCells.map(fieldForHeader);
+    const hasKnownHeaders = mappedHeaderFields.some(Boolean);
+    const firstCellLooksLikeData = looksLikeDisplayNumber(headerCells[0]);
+    const fields = mapColumnsByPosition(headerCells, mappedHeaderFields);
+    const dataRows = (!hasKnownHeaders && firstCellLooksLikeData) ? rows : rows.slice(1);
 
-    return rows.slice(1).map((line) => {
+    return dataRows.map((line) => {
         const cells = parseDelimitedLine(line, delimiter);
         const record = {};
 

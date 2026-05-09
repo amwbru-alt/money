@@ -2,6 +2,7 @@ const express = require('express');
 const multer = require('multer');
 const { getPool } = require('../services/db');
 const { logAudit, listAuditLogs } = require('../services/auditService');
+const { validateCreateOrUpdateNrp, mapValidationErrors } = require('../services/nrpValidation');
 const { 
     readNrpRecords, 
     saveNrpRecords, 
@@ -132,10 +133,11 @@ router.get('/:displayNumber/history', async (req, res) => {
 router.post('/', async (req, res) => {
     try {
         const records = await readNrpRecords({ includeDeleted: true });
-        const record = normalizeRecord({ ...(req.body || {}), createdBy: currentLogin(req) });
-        if (!record.placeName || !record.displayNumber) {
-            return res.status(400).json({ error: 'PlaceName и DisplayNumber обязательны' });
+        const validation = validateCreateOrUpdateNrp(req.body || {}, { isUpdate: false });
+        if (!validation.valid) {
+            return res.status(400).json({ error: 'Некорректные данные', errors: mapValidationErrors(validation.errors) });
         }
+        const record = normalizeRecord({ ...(req.body || {}), createdBy: currentLogin(req) });
         if (records.some((item) => (item.displayNumber || '').trim() === record.displayNumber && !item.deletedAt)) {
             return res.status(409).json({ error: `Аппарат ${record.displayNumber} уже есть в базе` });
         }
@@ -159,6 +161,10 @@ router.put('/:displayNumber', async (req, res) => {
         }
 
         const current = records[idx];
+        const validation = validateCreateOrUpdateNrp({ ...current, ...(req.body || {}) }, { isUpdate: true });
+        if (!validation.valid) {
+            return res.status(400).json({ error: 'Некорректные данные', errors: mapValidationErrors(validation.errors) });
+        }
         const body = applyTrackerStatusFromEdit(current, req.body || {});
         const updated = normalizeRecord({
             ...current,
@@ -298,13 +304,19 @@ router.get('/download', async (req, res) => {
 
     try {
         const records = sortNrpRecords(await readNrpRecords());
-        const filtered = filterNrpRecords(records, {
-            tab: req.query.tab,
-            query: req.query.q || req.query.search
-        });
+        const requestTab = String(req.query.tab || '').trim();
+        const shouldExportAll = !requestTab || requestTab === 'all';
+        const filtered = shouldExportAll
+            ? records.filter((record) => matchesNrpSearch(record, String(req.query.q || req.query.search || '').trim()))
+            : filterNrpRecords(records, {
+                tab: requestTab,
+                query: req.query.q || req.query.search
+            });
         const csv = toCsv(filtered);
         const suffix = new Date().toISOString().slice(0, 10);
-        const tabName = { tracker: 'tracker', pending_tracker: 'pending_tracker', observed: 'observed', important: 'important', unprocessed: 'new' }[String(req.query.tab || 'tracker')] || 'tracker';
+        const tabName = shouldExportAll
+            ? 'all'
+            : ({ tracker: 'tracker', pending_tracker: 'pending_tracker', observed: 'observed', important: 'important', unprocessed: 'new' }[requestTab] || 'tracker');
         res.setHeader('Content-Type', 'text/csv; charset=utf-8');
         res.setHeader('Content-Disposition', `attachment; filename="nrp_${tabName}_${suffix}.csv"`);
         res.send(csv);
