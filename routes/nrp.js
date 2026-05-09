@@ -2,6 +2,7 @@ const express = require('express');
 const multer = require('multer');
 const { getPool } = require('../services/db');
 const { logAudit, listAuditLogs } = require('../services/auditService');
+const { validateCreateOrUpdateNrp, mapValidationErrors } = require('../services/nrpValidation');
 const { 
     readNrpRecords, 
     saveNrpRecords, 
@@ -132,10 +133,11 @@ router.get('/:displayNumber/history', async (req, res) => {
 router.post('/', async (req, res) => {
     try {
         const records = await readNrpRecords({ includeDeleted: true });
-        const record = normalizeRecord({ ...(req.body || {}), createdBy: currentLogin(req) });
-        if (!record.placeName || !record.displayNumber) {
-            return res.status(400).json({ error: 'PlaceName и DisplayNumber обязательны' });
+        const validation = validateCreateOrUpdateNrp(req.body || {}, { isUpdate: false });
+        if (!validation.valid) {
+            return res.status(400).json({ error: 'Некорректные данные', errors: mapValidationErrors(validation.errors) });
         }
+        const record = normalizeRecord({ ...(req.body || {}), createdBy: currentLogin(req) });
         if (records.some((item) => (item.displayNumber || '').trim() === record.displayNumber && !item.deletedAt)) {
             return res.status(409).json({ error: `Аппарат ${record.displayNumber} уже есть в базе` });
         }
@@ -159,6 +161,10 @@ router.put('/:displayNumber', async (req, res) => {
         }
 
         const current = records[idx];
+        const validation = validateCreateOrUpdateNrp({ ...current, ...(req.body || {}) }, { isUpdate: true });
+        if (!validation.valid) {
+            return res.status(400).json({ error: 'Некорректные данные', errors: mapValidationErrors(validation.errors) });
+        }
         const body = applyTrackerStatusFromEdit(current, req.body || {});
         const updated = normalizeRecord({
             ...current,

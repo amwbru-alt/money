@@ -1013,6 +1013,18 @@ function currentNrpSearchQuery() {
     return (document.getElementById('searchDisplayDesktop')?.value || document.getElementById('searchDisplayMobile')?.value || '').trim();
 }
 
+
+async function refreshStorageSourceHint() {
+    try {
+        const response = await fetch('/api/nrp/source');
+        const data = await response.json();
+        const source = (data && data.source) ? String(data.source) : 'unknown';
+        const hint = source === 'mysql' ? 'MySQL' : 'JSON fallback';
+        document.getElementById('downloadBtnDesktop')?.setAttribute('title', `Источник данных: ${hint}`);
+        document.getElementById('downloadBtnMobile')?.setAttribute('title', `Источник данных: ${hint}`);
+    } catch (_) {}
+}
+
 function downloadNrp() {
     const doneLoading = AppUI.setLoading(document.getElementById('downloadBtnDesktop') || document.getElementById('downloadBtnMobile'), 'Формируем CSV...');
     setTimeout(doneLoading, 1200);
@@ -1117,6 +1129,7 @@ document.getElementById('uploadBtnDesktop')?.addEventListener('click', () => doc
 document.getElementById('nrpFileDesktop')?.addEventListener('change', () => previewNrpUpload('nrpFileDesktop'));
 document.getElementById('uploadCreateBtn')?.addEventListener('click', uploadNrpDesktop);
 document.getElementById('downloadBtnDesktop')?.addEventListener('click', downloadNrp);
+refreshStorageSourceHint();
 document.getElementById('syncMasterBtnDesktop')?.addEventListener('click', () => syncFromMaster());
 document.getElementById('addBtnDesktop')?.addEventListener('click', () => addManual(true));
 document.getElementById('saveEditBtn')?.addEventListener('click', saveEditForm);
