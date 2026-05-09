@@ -105,7 +105,7 @@
           </div>
           <form class="settings-grid" id="zoneForm">
             <div class="settings-field"><label>Название зоны</label><input id="zoneName" placeholder="Например: МУВ_МСК Новая зона" required></div>
-            <div class="settings-field"><label>Тип</label><select id="zoneRole"><option value="engineer">Муверы/инженеры</option><option value="courier">Курьеры</option></select></div>
+            <div class="settings-field"><label>Тип</label><select id="zoneRole"><option value="engineer">Муверы/инженеры</option></select></div>
             <button class="settings-btn" type="submit">Добавить зону</button>
           </form>
           <div class="settings-message" id="zonesMessage"></div>
@@ -133,8 +133,8 @@
 <script src="/ui-utils.js"></script>
 <script>
 const ROLE_LABELS = { admin: 'Администратор', manager: 'Менеджер', viewer: 'Только просмотр' };
-const PERMISSION_LABELS = { nrp: 'NRP', salary: 'Зарплата', compensations: 'Компенсации', consumables: 'Расходники', csvExport: 'Выгрузка CSV', deleteRecords: 'Удаление записей' };
-const ZONE_ROLE_LABELS = { engineer: 'Муверы/инженеры', courier: 'Курьеры' };
+const PERMISSION_LABELS = { slots: 'Слоты', heatmap: 'Теплокарта', nrp: 'NRP', salary: 'Зарплата', compensations: 'Компенсации', consumables: 'Расходники', csvExport: 'Выгрузка CSV', deleteRecords: 'Удаление записей' };
+const ZONE_ROLE_LABELS = { engineer: 'Муверы/инженеры' };
 let roles = ['admin', 'manager', 'viewer'];
 let permissions = Object.keys(PERMISSION_LABELS);
 let rolePermissions = {};

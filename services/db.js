@@ -4,7 +4,7 @@ const path = require('path');
 const mysql = require('mysql2/promise');
 
 const DB_ENABLED = process.env.DB_ENABLED !== 'false';
-const DEV_FALLBACK_ENABLED = process.env.NODE_ENV !== 'production' && process.env.ALLOW_JSON_FALLBACK !== 'false';
+const DEV_FALLBACK_ENABLED = process.env.NODE_ENV === 'development' && process.env.ALLOW_JSON_FALLBACK === 'true';
 
 let pool = null;
 
