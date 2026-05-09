@@ -104,7 +104,7 @@ function securityHeaders(req, res, next) {
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
     res.setHeader('Content-Security-Policy', [
         "default-src 'self'",
-        "script-src 'self' 'unsafe-inline' https://api-maps.yandex.ru",
+        "script-src 'self' 'unsafe-inline' https://api-maps.yandex.ru https://yastatic.net",
         "style-src 'self' 'unsafe-inline' https://yastatic.net https://fleet.yandex.ru",
         "font-src 'self' https://yastatic.net https://fleet.yandex.ru data:",
         "img-src 'self' https://yastatic.net https://*.maps.yandex.net data:",
