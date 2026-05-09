@@ -1016,7 +1016,7 @@ function currentNrpSearchQuery() {
 function downloadNrp() {
     const doneLoading = AppUI.setLoading(document.getElementById('downloadBtnDesktop') || document.getElementById('downloadBtnMobile'), 'Формируем CSV...');
     setTimeout(doneLoading, 1200);
-    const params = new URLSearchParams({ tab: activeTab });
+    const params = new URLSearchParams();
     const query = currentNrpSearchQuery();
     if (query) params.set('q', query);
     window.location.href = `/api/nrp/download?${params.toString()}`;
