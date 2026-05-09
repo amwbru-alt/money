@@ -298,13 +298,19 @@ router.get('/download', async (req, res) => {
 
     try {
         const records = sortNrpRecords(await readNrpRecords());
-        const filtered = filterNrpRecords(records, {
-            tab: req.query.tab,
-            query: req.query.q || req.query.search
-        });
+        const requestTab = String(req.query.tab || '').trim();
+        const shouldExportAll = !requestTab || requestTab === 'all';
+        const filtered = shouldExportAll
+            ? records.filter((record) => matchesNrpSearch(record, String(req.query.q || req.query.search || '').trim()))
+            : filterNrpRecords(records, {
+                tab: requestTab,
+                query: req.query.q || req.query.search
+            });
         const csv = toCsv(filtered);
         const suffix = new Date().toISOString().slice(0, 10);
-        const tabName = { tracker: 'tracker', pending_tracker: 'pending_tracker', observed: 'observed', important: 'important', unprocessed: 'new' }[String(req.query.tab || 'tracker')] || 'tracker';
+        const tabName = shouldExportAll
+            ? 'all'
+            : ({ tracker: 'tracker', pending_tracker: 'pending_tracker', observed: 'observed', important: 'important', unprocessed: 'new' }[requestTab] || 'tracker');
         res.setHeader('Content-Type', 'text/csv; charset=utf-8');
         res.setHeader('Content-Disposition', `attachment; filename="nrp_${tabName}_${suffix}.csv"`);
         res.send(csv);
