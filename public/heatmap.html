@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Тепловая карта операций</title>
+  <link rel="stylesheet" href="/style.css" />
+  <script src="https://api-maps.yandex.ru/2.1/?apikey=af322294-4703-4231-9453-02793a8f897c&lang=ru_RU" type="text/javascript"></script>
+  <style>
+    .heatmap-wrap{padding:20px 32px;display:flex;flex-direction:column;gap:12px}
+    .heatmap-card{background:#fff;border:1px solid var(--border-color);border-radius:18px;padding:16px;box-shadow:var(--shadow-card)}
+    #heatmapMap{height:75vh;border-radius:16px;border:1px solid var(--border-color);background:#fff}
+    @media(max-width:768px){.heatmap-wrap{padding:12px}#heatmapMap{height:65vh}}
+  </style>
+</head>
+<body data-page="heatmap">
+<div class="mobile-container"></div>
+<div class="desktop-container"><div class="desktop-wrapper"><aside class="desktop-sidebar" id="sharedDesktopSidebar"></aside><main class="desktop-main">
+<div class="heatmap-wrap">
+  <div class="heatmap-card"><h2 style="margin:0 0 8px">Тепловая карта по операциям аппаратов</h2><div id="meta">Загрузка...</div></div>
+  <div id="heatmapMap"></div>
+</div>
+</main></div></div>
+<script>
+function colorFor(count, max){
+  const t = Math.min(1, count / Math.max(1, max));
+  if (t < 0.5) {
+    const k = t / 0.5;
+    const r = Math.round(255 - (255-34)*k);
+    const g = Math.round(255 - (255-197)*k);
+    const b = Math.round(255 - (255-94)*k);
+    return { rgb:`rgb(${r},${g},${b})`, rgba:`rgba(${r},${g},${b},0.35)` };
+  }
+  const k = (t - 0.5) / 0.5;
+  const r = Math.round(34 + (239-34)*k);
+  const g = Math.round(197 + (68-197)*k);
+  const b = Math.round(94 + (68-94)*k);
+  return { rgb:`rgb(${r},${g},${b})`, rgba:`rgba(${r},${g},${b},0.35)` };
+}
+
+async function init(){
+  const r = await fetch('/api/heatmap/operations');
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.error || 'Ошибка загрузки');
+  document.getElementById('meta').textContent = `Файл: ${data.operationsFile}. Точек: ${data.matchedPoints}. Операций: ${data.totalOperations}`;
+  ymaps.ready(() => {
+    const center = data.points.length ? [data.points[0].lat, data.points[0].lon] : [55.75, 37.61];
+    const map = new ymaps.Map('heatmapMap', { center, zoom: 10 });
+    const max = Math.max(...data.points.map((x) => x.count), 1);
+    data.points.forEach((p) => {
+      const c = colorFor(p.count, max);
+      const radius = 140 + Math.min(550, p.count * 35);
+      const circle = new ymaps.Circle([[p.lat, p.lon], radius], {
+        hintContent: `${p.displayNumber}: ${p.count}`,
+        balloonContent: `Аппарат ${p.displayNumber}<br>Операций: ${p.count}`
+      }, { fillColor: c.rgba, strokeColor: c.rgb, strokeOpacity: 0.08, strokeWidth: 1 });
+      map.geoObjects.add(circle);
+    });
+  });
+}
+init().catch((e)=>{document.getElementById('meta').textContent=e.message});
+</script>
+<script src="/shared-menu.js"></script><script src="/shared-mobile-menu.js"></script>
+</body></html>
