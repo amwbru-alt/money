@@ -1,5 +1,5 @@
 let currentDate = getCurrentDate();
-let currentRole = window.APP_ROLE === 'engineer' ? 'engineer' : 'courier';
+let currentRole = 'engineer';
 
 // API базовый URL
 const API_BASE = window.location.origin;
@@ -51,7 +51,7 @@ function isMskZone(zoneName) {
 }
 
 function updatePageTitle() {
-    const title = currentRole === 'courier' ? 'Расписание курьеров САО' : 'Расписание муверов/инженеров САО';
+    const title = 'Расписание муверов/инженеров САО';
     const pageTitle = document.getElementById('pageTitle');
     if (pageTitle) pageTitle.textContent = title;
 }
