@@ -144,10 +144,38 @@ function render(){let arr=[...tasks];const qv=el.q.value.toLowerCase().trim();if
 }
 
 function parseCsvRows(raw){
-  return raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).map(line=>{
-    const delim = line.includes('\t') ? '\t' : (line.includes(';') ? ';' : ',');
-    return line.split(delim).map(v=>v.trim().replace(/^"|"$/g,''));
-  }).map(cols=>{
+  const lines = raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  if(!lines.length) return [];
+
+  const detectDelimiter = (line)=> line.includes('\t') ? '\t' : (line.includes(';') ? ';' : ',');
+  const stripQuotes = (value)=> value.trim().replace(/^"|"$/g,'');
+  const normalizeHeader = (value)=> stripQuotes(value).toLowerCase().replace(/\s+/g,'').replace(/ё/g,'е');
+
+  const firstDelimiter = detectDelimiter(lines[0]);
+  const firstCols = lines[0].split(firstDelimiter).map(stripQuotes);
+  const headerMap = {};
+  firstCols.forEach((col, index)=>{
+    const key = normalizeHeader(col);
+    if(['display_number','displaynumber','номер'].includes(key)) headerMap.displayNumber = index;
+    if(['place_name','placename','название','названиеточки','заведение'].includes(key)) headerMap.placeName = index;
+    if(['address','адрес'].includes(key)) headerMap.address = index;
+  });
+
+  const hasHeader = Number.isInteger(headerMap.displayNumber) && Number.isInteger(headerMap.placeName) && Number.isInteger(headerMap.address);
+  const dataLines = hasHeader ? lines.slice(1) : lines;
+
+  return dataLines.map(line=>{
+    const delimiter = detectDelimiter(line);
+    const cols = line.split(delimiter).map(stripQuotes);
+
+    if (hasHeader) {
+      const displayNumber = cols[headerMap.displayNumber] || '';
+      const placeName = cols[headerMap.placeName] || '';
+      const address = cols[headerMap.address] || '';
+      if (address && displayNumber && placeName) return { address, displayNumber, placeName };
+      return null;
+    }
+
     const nonEmptyIdx = cols.map((v,i)=>v?i:-1).filter(i=>i>=0);
     if (nonEmptyIdx.length < 3) return null;
 
