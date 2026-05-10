@@ -635,3 +635,15 @@ bindReasonSelect('editReason', 'editReasonOther');
 
 // Загружаем данные
 renderTables();
+async function onRepairClick(e) {
+    const displayNumber = decodeURIComponent(e.currentTarget.getAttribute('data-display') || '');
+    const value = e.currentTarget.getAttribute('data-repair') !== '1';
+    await fetch(`/api/nrp/${encodeURIComponent(displayNumber)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ processingStatus: value ? 'repair' : 'new', reason: value ? 'Закрылось на ремонт' : '' })
+    });
+    await renderTables();
+}
+
+
