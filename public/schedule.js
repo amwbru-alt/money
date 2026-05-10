@@ -115,6 +115,24 @@ async function loadSchedule(){
   }
 }
 
+
+function collectOverlapZones(data, performers){
+  const counter = new Map();
+  performers.forEach((person)=>{
+    data.dates.forEach((date)=>{
+      const slots = person.days?.[date] || [];
+      slots.forEach((slot)=>{
+        const key = `${date}::${(slot.zone || '').trim().toLowerCase()}`;
+        if (!slot.zone) return;
+        counter.set(key, (counter.get(key) || 0) + 1);
+      });
+    });
+  });
+  const overlaps = new Set();
+  counter.forEach((count,key)=>{ if(count>1) overlaps.add(key); });
+  return overlaps;
+}
+
 function renderData(){
   const data = state.data;
   if(!data) return;
@@ -126,10 +144,11 @@ function renderData(){
   document.querySelector('[data-stat="off"]').textContent = data.stats.withoutSlotToday;
   document.getElementById('scheduleCaption').textContent = `${roleLabel(data.roleType)} · ${formatDay(data.dates[0])} — ${formatDay(data.dates[data.dates.length-1])}`;
 
+  const overlaps = collectOverlapZones(data, performers);
   const head = `<tr><th>ФИО</th>${data.dates.map((date)=>`<th><span class="schedule-day-head"><span class="schedule-day-name">${escapeHtml(dayName(date))}</span><span class="schedule-day-date">${escapeHtml(formatDay(date))}</span></span></th>`).join('')}</tr>`;
   const rows = performers.map((person)=>`<tr>
     <td class="schedule-person"><div class="schedule-person-name">${escapeHtml(person.fullname)}</div><div class="schedule-person-meta">${escapeHtml(person.role || roleLabel(data.roleType))} · ${person.workingDays}/7 дней</div></td>
-    ${data.dates.map((date)=>renderDayCell(person, date)).join('')}
+    ${data.dates.map((date)=>renderDayCell(person, date, overlaps)).join('')}
   </tr>`).join('');
   document.getElementById('scheduleTable').innerHTML = head + (rows || `<tr><td colspan="8" class="schedule-empty">По фильтру никого не найдено</td></tr>`);
   document.querySelectorAll('[data-status-worker]').forEach((btn)=>btn.addEventListener('click',()=>saveDayStatus(btn)));
@@ -148,9 +167,9 @@ function renderMobileCards(data, performers){
   list.innerHTML = performers.map((person)=>`<div class="schedule-mobile-card"><div class="schedule-mobile-name">${escapeHtml(person.fullname)}</div>${data.dates.map((date)=>{const slots=person.days[date]||[];const label=slots.length?slots.map((slot)=>`${slot.zone} ${slot.timeRange||''}`.trim()).join(', '):'Выходной';return `<div class="schedule-mobile-day"><span>${escapeHtml(dayName(date))} ${escapeHtml(formatDay(date))}</span><span>${escapeHtml(label)}</span></div>`;}).join('')}</div>`).join('') || '<div class="schedule-empty">По фильтру никого не найдено</div>';
 }
 
-function renderDayCell(person, date){
+function renderDayCell(person, date, overlaps = new Set()){
   const slots = person.days[date] || [];
-  if(slots.length) return `<td>${slots.map((slot)=>`<div class="slot-card"><div class="slot-top"><span class="slot-status">Работает</span><span class="slot-time">${escapeHtml(slot.timeRange || 'время —')}</span></div><div class="slot-zone">${escapeHtml(slot.zone)}</div><div class="slot-role">${escapeHtml(slot.status || 'Запланирован')}</div></div>`).join('')}</td>`;
+  if(slots.length) return `<td>${slots.map((slot)=>{ const overlapKey = `${date}::${(slot.zone || '').trim().toLowerCase()}`; const overlapClass = overlaps.has(overlapKey) ? ' slot-overlap' : ''; return `<div class="slot-card${overlapClass}"><div class="slot-top"><span class="slot-status">Работает</span><span class="slot-time">${escapeHtml(slot.timeRange || 'время —')}</span></div><div class="slot-zone">${escapeHtml(slot.zone)}</div><div class="slot-role">${escapeHtml(slot.status || 'Запланирован')}</div>${overlaps.has(overlapKey) ? '<div class="slot-overlap-badge">Совпадение полигона</div>' : ''}</div>`;}).join('')}</td>`;
   const dayStatus = person.dayStatuses?.[date] || { status: 'off', label: 'Выходной', timeRange: '', zoneName: '' };
   const status = dayStatus.status === 'working' ? 'working' : 'off';
   const label = status === 'working' ? 'Рабочий' : 'Выходной';
