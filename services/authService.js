@@ -1,12 +1,13 @@
 const crypto = require('crypto');
 const { getPool, isDevFallbackEnabled } = require('./db');
 const CONFIG_AUTH_USERS = require('../config/authUsers');
+const { MODULES } = require('../config/modules');
 
 const PBKDF2_ITERATIONS = 120000;
 const KEY_LENGTH = 64;
 const DIGEST = 'sha512';
 const ROLES = ['admin', 'manager', 'viewer'];
-const PERMISSIONS = ['slots', 'heatmap', 'nrp', 'salary', 'compensations', 'consumables', 'csvExport', 'deleteRecords'];
+const PERMISSIONS = MODULES.map((module) => module.key);
 const ROLE_PERMISSIONS = {
   admin: Object.fromEntries(PERMISSIONS.map((permission) => [permission, true])),
   manager: { slots: true, heatmap: true, nrp: true, salary: true, compensations: true, consumables: true, csvExport: true, deleteRecords: false },
