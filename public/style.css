@@ -1578,6 +1578,22 @@ textarea:focus,
 }
 
 @media (max-width: 768px) {
+    html,
+    body {
+        width: 100%;
+        max-width: 100%;
+        overflow-x: hidden;
+        touch-action: pan-y;
+    }
+
+    .desktop-container,
+    .desktop-wrapper,
+    .desktop-main {
+        width: 100%;
+        max-width: 100%;
+        overflow-x: hidden;
+    }
+
     .mobile-sidebar-overlay {
         backdrop-filter: blur(3px);
     }
