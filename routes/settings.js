@@ -2,6 +2,8 @@ const express = require('express');
 const { listUsers, createUser, updateUser, canManageUsers, ROLES, PERMISSIONS, ROLE_PERMISSIONS } = require('../services/authService');
 const { getSalarySettings, updateSalarySettings } = require('../services/salarySettings');
 const { listAuditLogs, logAudit } = require('../services/auditService');
+const { MODULES } = require('../config/modules');
+const { validateUserPayload } = require('../services/requestValidation');
 
 const router = express.Router();
 
@@ -16,7 +18,7 @@ router.use(requireAdmin);
 
 router.get('/users', async (req, res) => {
   try {
-    res.json({ users: await listUsers(), roles: ROLES, permissions: PERMISSIONS, rolePermissions: ROLE_PERMISSIONS });
+    res.json({ users: await listUsers(), roles: ROLES, permissions: PERMISSIONS, rolePermissions: ROLE_PERMISSIONS, modules: MODULES });
   } catch (error) {
     console.error('❌ Error in GET /api/settings/users:', error.message);
     res.status(500).json({ error: error.message });
@@ -25,6 +27,8 @@ router.get('/users', async (req, res) => {
 
 router.post('/users', async (req, res) => {
   try {
+    const check = validateUserPayload(req.body || {}, true);
+    if (!check.valid) return res.status(400).json({ error: check.errors.join('; ') });
     const user = await createUser(req.body || {});
     await logAudit({ entityType: 'user', entityId: user.id, action: 'create', createdBy: req.authUser?.login, after: user });
     res.status(201).json({ success: true, user });
@@ -37,6 +41,8 @@ router.post('/users', async (req, res) => {
 router.put('/users/:id', async (req, res) => {
   try {
     const before = (await listUsers()).find((user) => String(user.id) === String(req.params.id));
+    const check = validateUserPayload(req.body || {}, false);
+    if (!check.valid) return res.status(400).json({ error: check.errors.join('; ') });
     const user = await updateUser(req.params.id, req.body || {}, req.authUser);
     await logAudit({ entityType: 'user', entityId: user.id, action: 'update', createdBy: req.authUser?.login, before, after: user });
     res.json({ success: true, user });

@@ -2,6 +2,7 @@ const express = require('express');
 const multer = require('multer');
 const { getPool } = require('../services/db');
 const { logAudit, listAuditLogs } = require('../services/auditService');
+const { validateCreateOrUpdateNrp, mapValidationErrors } = require('../services/nrpValidation');
 const { 
     readNrpRecords, 
     saveNrpRecords, 
@@ -16,7 +17,8 @@ const {
     saveBaseRecords, 
     appendNewByDisplayNumber,
     sortNrpRecords, 
-    syncNrpFromMasterJson 
+    syncNrpFromMasterJson,
+    analyzeImportBuffer 
 } = require('../services/nrpService');
 
 const router = express.Router();
@@ -99,8 +101,14 @@ router.get('/', async (req, res) => {
     try {
         const storage = await getNrpStorageStatus();
         const records = sortNrpRecords(await readNrpRecords());
+        const page = Math.max(1, Number(req.query.page || 1));
+        const size = Math.max(1, Math.min(500, Number(req.query.size || records.length || 1)));
+        const offset = (page - 1) * size;
+        const paged = records.slice(offset, offset + size);
+        const usePagination = req.query.page || req.query.size;
         res.setHeader('X-NRP-Data-Source', storage.source);
-        console.log(`📤 GET /api/nrp: returning ${records.length} records from ${storage.source}`);
+        console.log(`📤 GET /api/nrp: returning ${usePagination ? paged.length : records.length} records from ${storage.source}`);
+        if (usePagination) return res.json({ items: paged, page, size, total: records.length, pages: Math.ceil(records.length / size) });
         res.json(records);
     } catch (error) {
         console.error('❌ Error in GET /:', error.message);
@@ -132,10 +140,11 @@ router.get('/:displayNumber/history', async (req, res) => {
 router.post('/', async (req, res) => {
     try {
         const records = await readNrpRecords({ includeDeleted: true });
-        const record = normalizeRecord({ ...(req.body || {}), createdBy: currentLogin(req) });
-        if (!record.placeName || !record.displayNumber) {
-            return res.status(400).json({ error: 'PlaceName и DisplayNumber обязательны' });
+        const validation = validateCreateOrUpdateNrp(req.body || {}, { isUpdate: false });
+        if (!validation.valid) {
+            return res.status(400).json({ error: 'Некорректные данные', errors: mapValidationErrors(validation.errors) });
         }
+        const record = normalizeRecord({ ...(req.body || {}), createdBy: currentLogin(req) });
         if (records.some((item) => (item.displayNumber || '').trim() === record.displayNumber && !item.deletedAt)) {
             return res.status(409).json({ error: `Аппарат ${record.displayNumber} уже есть в базе` });
         }
@@ -159,6 +168,10 @@ router.put('/:displayNumber', async (req, res) => {
         }
 
         const current = records[idx];
+        const validation = validateCreateOrUpdateNrp({ ...current, ...(req.body || {}) }, { isUpdate: true });
+        if (!validation.valid) {
+            return res.status(400).json({ error: 'Некорректные данные', errors: mapValidationErrors(validation.errors) });
+        }
         const body = applyTrackerStatusFromEdit(current, req.body || {});
         const updated = normalizeRecord({
             ...current,
@@ -215,6 +228,7 @@ router.post('/:displayNumber/restore', async (req, res) => {
 router.post('/upload/preview', upload.single('file'), async (req, res) => {
     try {
         if (!req.file) return res.status(400).json({ error: 'Файл не загружен', errors: [{ row: 0, column: 'file', value: '', reason: 'Файл не загружен' }] });
+        const importMeta = analyzeImportBuffer(req.file.buffer);
         const headerCheck = validateNrpCsvHeaders(req.file.buffer);
         const parsed = headerCheck.valid ? parseFlexibleBuffer(req.file.buffer) : [];
         const rowsWithMissingFields = headerCheck.valid ? findRecordsMissingRequiredFields(parsed) : [];
@@ -235,6 +249,8 @@ router.post('/upload/preview', upload.single('file'), async (req, res) => {
             missingRows: rowsWithMissingFields.slice(0, 20),
             errors: [...(headerCheck.missing || []).map((item) => ({ row: 1, column: item.title, value: '', reason: 'Обязательная колонка отсутствует' })), ...rowsWithMissingFields.flatMap((item) => item.errors || [])].slice(0, 50),
             uploaded: parsed.length,
+            detectedDelimiter: importMeta.delimiter,
+            headerMode: importMeta.headerMode,
             added,
             skippedDuplicates: duplicates
         });
@@ -250,6 +266,7 @@ router.post('/upload', upload.single('file'), async (req, res) => {
             return res.status(400).json({ error: 'Файл не загружен', errors: [{ row: 0, column: 'file', value: '', reason: 'Файл не загружен' }] });
         }
         
+        const importMeta = analyzeImportBuffer(req.file.buffer);
         const headerCheck = validateNrpCsvHeaders(req.file.buffer);
         if (!headerCheck.valid) {
             return res.status(400).json({
@@ -298,13 +315,19 @@ router.get('/download', async (req, res) => {
 
     try {
         const records = sortNrpRecords(await readNrpRecords());
-        const filtered = filterNrpRecords(records, {
-            tab: req.query.tab,
-            query: req.query.q || req.query.search
-        });
+        const requestTab = String(req.query.tab || '').trim();
+        const shouldExportAll = !requestTab || requestTab === 'all';
+        const filtered = shouldExportAll
+            ? records.filter((record) => matchesNrpSearch(record, String(req.query.q || req.query.search || '').trim()))
+            : filterNrpRecords(records, {
+                tab: requestTab,
+                query: req.query.q || req.query.search
+            });
         const csv = toCsv(filtered);
         const suffix = new Date().toISOString().slice(0, 10);
-        const tabName = { tracker: 'tracker', pending_tracker: 'pending_tracker', observed: 'observed', important: 'important', unprocessed: 'new' }[String(req.query.tab || 'tracker')] || 'tracker';
+        const tabName = shouldExportAll
+            ? 'all'
+            : ({ tracker: 'tracker', pending_tracker: 'pending_tracker', observed: 'observed', important: 'important', unprocessed: 'new' }[requestTab] || 'tracker');
         res.setHeader('Content-Type', 'text/csv; charset=utf-8');
         res.setHeader('Content-Disposition', `attachment; filename="nrp_${tabName}_${suffix}.csv"`);
         res.send(csv);

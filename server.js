@@ -104,10 +104,10 @@ function securityHeaders(req, res, next) {
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
     res.setHeader('Content-Security-Policy', [
         "default-src 'self'",
-        "script-src 'self' 'unsafe-inline'",
+        "script-src 'self' 'unsafe-inline' https://api-maps.yandex.ru https://yastatic.net",
         "style-src 'self' 'unsafe-inline' https://yastatic.net https://fleet.yandex.ru",
         "font-src 'self' https://yastatic.net https://fleet.yandex.ru data:",
-        "img-src 'self' https://yastatic.net data:",
+        "img-src 'self' https://yastatic.net https://*.maps.yandex.net data:",
         "connect-src 'self'",
         "base-uri 'self'",
         "frame-ancestors 'none'",
@@ -133,6 +133,8 @@ async function hasSessionAuth(req) {
 
 function moduleForPath(pathname) {
     if (pathname.startsWith('/api/nrp') || pathname === '/nrp' || pathname === '/nrp.html') return 'nrp';
+    if (pathname.startsWith('/api/heatmap') || pathname === '/heatmap' || pathname === '/heatmap.html') return 'heatmap';
+    if (pathname.startsWith('/api/bookings') || pathname === '/' || pathname === '/index.html' || pathname === '/schedule' || pathname === '/schedule.html') return 'slots';
     if (pathname.startsWith('/api/salary') || pathname === '/salary' || pathname === '/salary.html') return 'salary';
     if (pathname.startsWith('/api/compensations') || pathname === '/compensations' || pathname === '/compensations.html') return 'compensations';
     if (pathname.startsWith('/api/consumables') || pathname === '/consumables' || pathname === '/consumables.html') return 'consumables';
@@ -281,7 +283,7 @@ app.post('/api/logout', (req, res) => {
 
 app.get('/login', async (req, res) => {
     try {
-        if (await hasSessionAuth(req)) return res.redirect('/');
+        if (await hasSessionAuth(req)) return res.redirect('/schedule');
     } catch (error) {
         console.error('Auth check failed:', error.message);
     }
@@ -322,6 +324,10 @@ app.get('/consumables', (req, res) => {
 
 app.get('/settings', requireAdminPage, (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'settings.html'));
+});
+
+app.get('/heatmap', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'heatmap.html'));
 });
 
 async function startServer() {

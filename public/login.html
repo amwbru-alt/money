@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Вход</title>
   <link rel="stylesheet" href="/style.css" />
   <style>
@@ -31,7 +31,7 @@
       const password = document.getElementById('password').value;
       const r = await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({login,password})});
       if(!r.ok){document.getElementById('loginError').textContent='Неверный логин или пароль';return;}
-      window.location.href='/';
+      window.location.href='/schedule';
     });
   </script>
 </body>
