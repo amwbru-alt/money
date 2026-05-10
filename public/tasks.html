@@ -99,7 +99,7 @@ function go(p){window.location.href=p;}
 mobileMenuBtnTasks.onclick=()=>{mobileSidebarTasks.classList.add('open');mobileSidebarOverlayTasks.classList.add('open')};
 closeSidebarTasks.onclick=()=>{mobileSidebarTasks.classList.remove('open');mobileSidebarOverlayTasks.classList.remove('open')};
 mobileSidebarOverlayTasks.onclick=closeSidebarTasks.onclick;
-mobileSlotsTasks.onclick=()=>go('/'); mobileScheduleTasks.onclick=()=>go('/schedule'); mobileSalaryTasks.onclick=()=>go('/salary'); mobileNrpTasks.onclick=()=>go('/nrp');
+mobileSlotsTasks.onclick=()=>go('/'); mobileScheduleTasks.onclick=()=>go('/'); mobileSalaryTasks.onclick=()=>go('/salary'); mobileNrpTasks.onclick=()=>go('/nrp');
 
 let tasks=[], categories=[];
 function layout(){return `
