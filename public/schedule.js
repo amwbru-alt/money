@@ -107,7 +107,7 @@ async function loadSchedule(){
     state.data = data;
     renderData();
   }catch(err){
-    error.textContent = err.message || 'Не удалось загрузить расписание';
+    UiFeedback.showApiError(err, error);
     error.classList.add('show');
     document.getElementById('scheduleTable').innerHTML = '<tr><td class="schedule-empty">Не удалось загрузить данные</td></tr>';
     document.getElementById('zonesPanel').innerHTML = '<div class="schedule-empty">Нет данных по зонам</div>';

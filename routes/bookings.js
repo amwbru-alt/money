@@ -4,6 +4,7 @@ const path = require('path');
 const http = require('http');
 const https = require('https');
 const router = express.Router();
+const { validateScheduleWorkerPayload } = require('../services/requestValidation');
 const { readBookings } = require('../services/csvParser');
 const { getPool } = require('../services/db');
 const { canManageUsers } = require('../services/authService');
@@ -511,9 +512,10 @@ router.get('/schedule/workers', async (req, res) => {
 
 router.post('/schedule/workers', async (req, res) => {
     try {
+        const check = validateScheduleWorkerPayload(req.body || {});
+        if (!check.valid) return res.status(400).json({ error: check.errors.join('; ') });
         const fullname = String(req.body?.fullname || '').trim();
         const roleType = normalizeRoleType(req.body?.roleType);
-        if (!fullname) return res.status(400).json({ error: 'ФИО обязательно' });
 
         const pool = await ensureScheduleTables();
         if (!pool) return res.status(500).json({ error: 'DB not connected' });

@@ -3,6 +3,7 @@ const { listUsers, createUser, updateUser, canManageUsers, ROLES, PERMISSIONS, R
 const { getSalarySettings, updateSalarySettings } = require('../services/salarySettings');
 const { listAuditLogs, logAudit } = require('../services/auditService');
 const { MODULES } = require('../config/modules');
+const { validateUserPayload } = require('../services/requestValidation');
 
 const router = express.Router();
 
@@ -26,6 +27,8 @@ router.get('/users', async (req, res) => {
 
 router.post('/users', async (req, res) => {
   try {
+    const check = validateUserPayload(req.body || {}, true);
+    if (!check.valid) return res.status(400).json({ error: check.errors.join('; ') });
     const user = await createUser(req.body || {});
     await logAudit({ entityType: 'user', entityId: user.id, action: 'create', createdBy: req.authUser?.login, after: user });
     res.status(201).json({ success: true, user });
@@ -38,6 +41,8 @@ router.post('/users', async (req, res) => {
 router.put('/users/:id', async (req, res) => {
   try {
     const before = (await listUsers()).find((user) => String(user.id) === String(req.params.id));
+    const check = validateUserPayload(req.body || {}, false);
+    if (!check.valid) return res.status(400).json({ error: check.errors.join('; ') });
     const user = await updateUser(req.params.id, req.body || {}, req.authUser);
     await logAudit({ entityType: 'user', entityId: user.id, action: 'update', createdBy: req.authUser?.login, before, after: user });
     res.json({ success: true, user });
