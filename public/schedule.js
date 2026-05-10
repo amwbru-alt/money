@@ -16,6 +16,15 @@ function formatDay(iso){ const [y,m,d]=iso.split('-').map(Number); return new Da
 function dayName(iso){ const [y,m,d]=iso.split('-').map(Number); return new Date(Date.UTC(y,m-1,d)).toLocaleDateString('ru-RU',{weekday:'short'}).replace('.',''); }
 function escapeHtml(value){return String(value ?? '').replace(/[&<>"']/g,(char)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[char]));}
 function roleLabel(role){ return role === 'engineer' ? 'Муверы/инженеры' : 'Курьеры'; }
+function getSlotVisualState(rawStatus){
+  const normalized = String(rawStatus || '').trim().toLowerCase();
+  if(!normalized) return { cardClass: 'slot-planned', badgeClass: 'slot-status-planned', label: 'Запланирован' };
+  if(normalized.includes('отмен')) return { cardClass: 'slot-cancelled', badgeClass: 'slot-status-cancelled', label: 'Отменен' };
+  if(normalized.includes('провал')) return { cardClass: 'slot-failed', badgeClass: 'slot-status-failed', label: 'Провален' };
+  if(normalized.includes('процес')) return { cardClass: 'slot-in-progress', badgeClass: 'slot-status-in-progress', label: 'В процессе' };
+  if(normalized.includes('заплан')) return { cardClass: 'slot-planned', badgeClass: 'slot-status-planned', label: 'Запланирован' };
+  return { cardClass: 'slot-in-progress', badgeClass: 'slot-status-in-progress', label: rawStatus };
+}
 
 function renderShell(){
   const start = mondayOf(todayIso());
@@ -169,7 +178,7 @@ function renderMobileCards(data, performers){
 
 function renderDayCell(person, date, overlaps = new Set()){
   const slots = person.days[date] || [];
-  if(slots.length) return `<td>${slots.map((slot)=>{ const overlapKey = `${date}::${(slot.zone || '').trim().toLowerCase()}`; const overlapClass = overlaps.has(overlapKey) ? ' slot-overlap' : ''; return `<div class="slot-card${overlapClass}"><div class="slot-top"><span class="slot-status">Работает</span><span class="slot-time">${escapeHtml(slot.timeRange || 'время —')}</span></div><div class="slot-zone">${escapeHtml(slot.zone)}</div><div class="slot-role">${escapeHtml(slot.status || 'Запланирован')}</div>${overlaps.has(overlapKey) ? '<div class="slot-overlap-badge">Совпадение полигона</div>' : ''}</div>`;}).join('')}</td>`;
+  if(slots.length) return `<td>${slots.map((slot)=>{ const overlapKey = `${date}::${(slot.zone || '').trim().toLowerCase()}`; const overlapClass = overlaps.has(overlapKey) ? ' slot-overlap' : ''; const visualState = getSlotVisualState(slot.status); return `<div class="slot-card ${visualState.cardClass}${overlapClass}"><div class="slot-top"><span class="slot-status ${visualState.badgeClass}">${escapeHtml(visualState.label)}</span><span class="slot-time">${escapeHtml(slot.timeRange || 'время —')}</span></div><div class="slot-zone">${escapeHtml(slot.zone)}</div><div class="slot-role">${escapeHtml(slot.status || 'Запланирован')}</div>${overlaps.has(overlapKey) ? '<div class="slot-overlap-badge">Совпадение полигона</div>' : ''}</div>`;}).join('')}</td>`;
   const dayStatus = person.dayStatuses?.[date] || { status: 'off', label: 'Выходной', timeRange: '', zoneName: '' };
   const status = dayStatus.status === 'working' ? 'working' : 'off';
   const label = status === 'working' ? 'Рабочий' : 'Выходной';
