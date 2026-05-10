@@ -283,7 +283,7 @@ app.post('/api/logout', (req, res) => {
 
 app.get('/login', async (req, res) => {
     try {
-        if (await hasSessionAuth(req)) return res.redirect('/');
+        if (await hasSessionAuth(req)) return res.redirect('/schedule');
     } catch (error) {
         console.error('Auth check failed:', error.message);
     }
