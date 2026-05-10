@@ -206,23 +206,39 @@ el.addTask.onclick=async()=>{const payload={displayNumber:el.displayNumber.value
 el.csvFile.addEventListener('change',()=>{
   const file = el.csvFile.files[0];
   el.csvFileName.textContent = file ? file.name : 'CSV или TXT до загрузки';
+  el.importInfo.textContent = file ? `Файл выбран: ${file.name}` : '';
 });
 el.importTasksBtn.onclick=async()=>{
   const file = el.csvFile.files[0];
   if(!file){el.importInfo.textContent='Выберите CSV/TXT файл.'; return;}
   if(!el.importStatus.value || !el.importCategory.value){el.importInfo.textContent='Выберите статус и категорию для импорта.'; return;}
-  const text = await file.text();
-  const rows = parseCsvRows(text);
-  if(!rows.length){el.importInfo.textContent='Не найдены строки формата: (пусто, пусто, адрес, номер, название) или адрес, номер, название.'; return;}
-  let ok=0;
-  for (const row of rows){
-    const res = await fetch('/api/tasks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({displayNumber:row.displayNumber,placeName:row.placeName,address:row.address,status:el.importStatus.value,categoryId:el.importCategory.value})});
-    if(res.ok) ok++;
+  el.importTasksBtn.disabled = true;
+  el.importTasksBtn.textContent = 'Загрузка...';
+  try{
+    el.importInfo.textContent = `Файл "${file.name}" загружен. Начинаем импорт...`;
+    const text = await file.text();
+    const rows = parseCsvRows(text);
+    if(!rows.length){
+      el.importInfo.textContent='Не найдены строки формата: (пусто, пусто, адрес, номер, название) или адрес, номер, название.';
+      return;
+    }
+    let ok=0;
+    for (let i=0; i<rows.length; i++){
+      const row = rows[i];
+      const res = await fetch('/api/tasks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({displayNumber:row.displayNumber,placeName:row.placeName,address:row.address,status:el.importStatus.value,categoryId:el.importCategory.value})});
+      if(res.ok) ok++;
+      el.importInfo.textContent = `Импорт: ${i+1}/${rows.length}. Успешно: ${ok}.`;
+    }
+    el.importInfo.textContent=`Импортировано задач: ${ok} из ${rows.length}. Тип задачи: ${el.importStatus.value}.`;
+    el.csvFile.value='';
+    el.csvFileName.textContent='CSV или TXT до загрузки';
+    await loadTasks();
+  }catch(e){
+    el.importInfo.textContent = 'Ошибка импорта. Попробуйте еще раз.';
+  }finally{
+    el.importTasksBtn.disabled = false;
+    el.importTasksBtn.textContent = 'Загрузить CSV';
   }
-  el.importInfo.textContent=`Импортировано задач: ${ok} из ${rows.length}. Тип задачи: ${el.importStatus.value}.`;
-  el.csvFile.value='';
-  el.csvFileName.textContent='CSV или TXT до загрузки';
-  await loadTasks();
 };
 el.exportFilteredCsvBtn.onclick=()=>{
   const params = new URLSearchParams({ q: el.q.value || '', status: el.fStatus.value || '', categoryId: el.fCategory.value || '' });
