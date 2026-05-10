@@ -318,7 +318,7 @@
             <div class="nrp-actions">
                 <input type="file" id="nrpFile" accept=".csv,.txt">
                 <button class="nrp-btn" id="uploadBtnMobile">Загрузить файл</button>
-                <button class="nrp-btn" id="downloadBtnMobile">Скачать CSV</button>
+                <button class="nrp-btn" id="downloadBtnMobile">Скачать CSV</button><span id="nrpSourceBadgeMobile" class="nrp-template-link" style="margin-left:8px;">Источник: ...</span>
                 <span id="uploadInfo"></span>
             </div>
         </div>
@@ -395,7 +395,7 @@
                     <h3 style="margin:0;">Файлы NRP</h3>
                     <div style="display:flex; gap:8px;">
                         <button class="nrp-btn" id="syncMasterBtnDesktop">Синхронизировать JSON</button>
-                        <button class="nrp-btn" id="downloadBtnDesktop">Скачать CSV</button>
+                        <button class="nrp-btn" id="downloadBtnDesktop">Скачать CSV</button><span id="nrpSourceBadgeDesktop" class="nrp-template-link" style="margin-left:8px;">Источник: ...</span>
                     </div>
                 </div>
 
@@ -1013,10 +1013,25 @@ function currentNrpSearchQuery() {
     return (document.getElementById('searchDisplayDesktop')?.value || document.getElementById('searchDisplayMobile')?.value || '').trim();
 }
 
+
+async function refreshStorageSourceHint() {
+    try {
+        const response = await fetch('/api/nrp/source');
+        const data = await response.json();
+        const source = (data && data.source) ? String(data.source) : 'unknown';
+        const hint = source === 'mysql' ? 'MySQL' : 'JSON fallback';
+        document.getElementById('downloadBtnDesktop')?.setAttribute('title', `Источник данных: ${hint}`);
+        document.getElementById('downloadBtnMobile')?.setAttribute('title', `Источник данных: ${hint}`);
+        const badgeText = `Источник: ${hint}`;
+        const bd = document.getElementById('nrpSourceBadgeDesktop'); if (bd) bd.textContent = badgeText;
+        const bm = document.getElementById('nrpSourceBadgeMobile'); if (bm) bm.textContent = badgeText;
+    } catch (_) {}
+}
+
 function downloadNrp() {
     const doneLoading = AppUI.setLoading(document.getElementById('downloadBtnDesktop') || document.getElementById('downloadBtnMobile'), 'Формируем CSV...');
     setTimeout(doneLoading, 1200);
-    const params = new URLSearchParams({ tab: activeTab });
+    const params = new URLSearchParams();
     const query = currentNrpSearchQuery();
     if (query) params.set('q', query);
     window.location.href = `/api/nrp/download?${params.toString()}`;
@@ -1117,6 +1132,7 @@ document.getElementById('uploadBtnDesktop')?.addEventListener('click', () => doc
 document.getElementById('nrpFileDesktop')?.addEventListener('change', () => previewNrpUpload('nrpFileDesktop'));
 document.getElementById('uploadCreateBtn')?.addEventListener('click', uploadNrpDesktop);
 document.getElementById('downloadBtnDesktop')?.addEventListener('click', downloadNrp);
+refreshStorageSourceHint();
 document.getElementById('syncMasterBtnDesktop')?.addEventListener('click', () => syncFromMaster());
 document.getElementById('addBtnDesktop')?.addEventListener('click', () => addManual(true));
 document.getElementById('saveEditBtn')?.addEventListener('click', saveEditForm);
