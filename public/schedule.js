@@ -1,6 +1,13 @@
 const app = document.getElementById('scheduleApp');
 const state = { data: null, loading: false, pendingStatus: null };
 
+async function apiJson(url, options = {}) {
+  const method = options.method || 'GET';
+  const body = options.body ? JSON.parse(options.body) : undefined;
+  const headers = options.headers || {};
+  return apiClient.json(url, { method, body, headers });
+}
+
 function todayIso(){ const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 function addDaysIso(iso, days){ const [y,m,d]=iso.split('-').map(Number); const date=new Date(Date.UTC(y,m-1,d)); date.setUTCDate(date.getUTCDate()+days); return date.toISOString().slice(0,10); }
 function mondayOf(iso){ const [y,m,d]=iso.split('-').map(Number); const date=new Date(Date.UTC(y,m-1,d)); const day=date.getUTCDay() || 7; date.setUTCDate(date.getUTCDate()-day+1); return date.toISOString().slice(0,10); }
@@ -96,9 +103,7 @@ async function loadSchedule(){
   try{
     const zoneStart = todayIso();
     const zoneDays = daysUntilWeekEnd(zoneStart);
-    const response = await fetch(`/api/bookings/schedule/range?roleType=${encodeURIComponent(role)}&start=${encodeURIComponent(start)}&days=7&zonesStart=${encodeURIComponent(zoneStart)}&zonesDays=${zoneDays}`);
-    const data = await response.json();
-    if(!response.ok) throw new Error(data.error || `Ошибка ${response.status}`);
+    const data = await apiJson(`/api/bookings/schedule/range?roleType=${encodeURIComponent(role)}&start=${encodeURIComponent(start)}&days=7&zonesStart=${encodeURIComponent(zoneStart)}&zonesDays=${zoneDays}`);
     state.data = data;
     renderData();
   }catch(err){
@@ -186,9 +191,7 @@ async function saveWorker(){
   message.textContent = '';
   if(!fullname){ message.textContent = 'Введите ФИО работника'; return; }
   try{
-    const response = await fetch('/api/bookings/schedule/workers', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ fullname, roleType }) });
-    const json = await response.json().catch(()=>({}));
-    if(!response.ok) throw new Error(json.error || `Ошибка ${response.status}`);
+    await apiJson('/api/bookings/schedule/workers', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ fullname, roleType }) });
     document.getElementById('scheduleRole').value = roleType;
     closeWorkerModal();
     await loadSchedule();
@@ -258,9 +261,7 @@ async function saveDayStatus(source){
   const payload = isButton ? { workerId: Number(source.dataset.statusWorker), date: source.dataset.statusDate, status: source.dataset.statusNext } : source;
   if(isButton) source.disabled = true;
   try{
-    const response = await fetch('/api/bookings/schedule/day-status', { method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
-    const json = await response.json().catch(()=>({}));
-    if(!response.ok) throw new Error(json.error || `Ошибка ${response.status}`);
+    await apiJson('/api/bookings/schedule/day-status', { method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
     await loadSchedule();
   }catch(error){
     if(isButton){

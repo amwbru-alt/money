@@ -31,6 +31,13 @@ document.getElementById('openUploadModalBtnMobile')?.addEventListener('click', o
 document.getElementById('closeUploadModalBtn')?.addEventListener('click', closeUploadModal);
 document.getElementById('uploadOverlay')?.addEventListener('click', closeUploadModal);
 let activeTab = 'tracker';
+
+async function apiJson(url, options = {}) {
+  const method = options.method || 'GET';
+  const body = options.body ? JSON.parse(options.body) : undefined;
+  const headers = options.headers || {};
+  return apiClient.json(url, { method, body, headers });
+}
 let uploadPreviewReady = false;
 
 document.querySelectorAll('.nrp-tab-btn').forEach((btn) => {
@@ -499,8 +506,7 @@ function currentNrpSearchQuery() {
 
 async function refreshStorageSourceHint() {
     try {
-        const response = await fetch('/api/nrp/source');
-        const data = await response.json();
+        const data = await apiJson('/api/nrp/source');
         const source = (data && data.source) ? String(data.source) : 'unknown';
         const hint = source === 'mysql' ? 'MySQL' : 'JSON fallback';
         document.getElementById('downloadBtnDesktop')?.setAttribute('title', `Источник данных: ${hint}`);
