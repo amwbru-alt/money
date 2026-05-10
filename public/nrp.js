@@ -31,6 +31,9 @@ document.getElementById('openUploadModalBtnMobile')?.addEventListener('click', o
 document.getElementById('closeUploadModalBtn')?.addEventListener('click', closeUploadModal);
 document.getElementById('uploadOverlay')?.addEventListener('click', closeUploadModal);
 let activeTab = 'tracker';
+let nrpPage = 1;
+const nrpPageSize = 200;
+let nrpTotalPages = 1;
 
 async function apiJson(url, options = {}) {
   const method = options.method || 'GET';
@@ -43,6 +46,7 @@ let uploadPreviewReady = false;
 document.querySelectorAll('.nrp-tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
         activeTab = btn.getAttribute('data-tab') || 'tracker';
+        nrpPage = 1;
         document.querySelectorAll('.nrp-tab-btn').forEach((item) => item.classList.remove('active'));
         document.querySelectorAll(`.nrp-tab-btn[data-tab="${activeTab}"]`).forEach((item) => item.classList.add('active'));
         renderTables();
@@ -527,8 +531,10 @@ function downloadNrp() {
 }
 
 async function editRow(displayNumber) {
-    const response = await fetch('/api/nrp');
-    const data = await response.json();
+    const response = await fetch(`/api/nrp?page=${nrpPage}&size=${nrpPageSize}`);
+    const payload = await response.json();
+    const data = Array.isArray(payload) ? payload : (payload.items || []);
+    if (!Array.isArray(payload)) { nrpTotalPages = Math.max(1, payload.pages || 1); }
     const row = data.find(r => (r.displayNumber || '') === displayNumber);
     if (!row) return;
 
@@ -621,6 +627,10 @@ document.getElementById('uploadBtnDesktop')?.addEventListener('click', () => doc
 document.getElementById('nrpFileDesktop')?.addEventListener('change', () => previewNrpUpload('nrpFileDesktop'));
 document.getElementById('uploadCreateBtn')?.addEventListener('click', uploadNrpDesktop);
 document.getElementById('downloadBtnDesktop')?.addEventListener('click', downloadNrp);
+document.getElementById('nrpPrevPage')?.addEventListener('click', async () => { if (nrpPage > 1) { nrpPage -= 1; await renderTables(); } });
+document.getElementById('nrpNextPage')?.addEventListener('click', async () => { if (nrpPage < nrpTotalPages) { nrpPage += 1; await renderTables(); } });
+document.getElementById('nrpPrevPageDesktop')?.addEventListener('click', async () => { if (nrpPage > 1) { nrpPage -= 1; await renderTables(); } });
+document.getElementById('nrpNextPageDesktop')?.addEventListener('click', async () => { if (nrpPage < nrpTotalPages) { nrpPage += 1; await renderTables(); } });
 refreshStorageSourceHint();
 document.getElementById('syncMasterBtnDesktop')?.addEventListener('click', () => syncFromMaster());
 document.getElementById('addBtnDesktop')?.addEventListener('click', () => addManual(true));
