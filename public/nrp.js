@@ -1,6 +1,6 @@
 function go(path){ window.location.href = path; }
 document.getElementById('mobileSlotsNrp')?.addEventListener('click',()=>go('/'));
-document.getElementById('mobileScheduleNrp')?.addEventListener('click',()=>go('/'));
+document.getElementById('mobileScheduleNrp')?.addEventListener('click',()=>go('/schedule'));
 document.getElementById('mobileSalaryNrp')?.addEventListener('click',()=>go('/salary'));
 document.getElementById('mobileTasksNrp')?.addEventListener('click',()=>go('/tasks'));
 
