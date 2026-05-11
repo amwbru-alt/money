@@ -168,8 +168,9 @@ function setZonesMessage(text, type = '') {
 
 async function loadZones() {
   try {
-    const role = document.getElementById('zoneRole').value;
-    const zones = await apiJson(`/api/bookings/schedule/zones?roleType=${encodeURIComponent(role)}`);
+    const role = document.getElementById('zoneFilterRole').value;
+    const query = role && role !== 'all' ? `?roleType=${encodeURIComponent(role)}` : '?roleType=all';
+    const zones = await apiJson(`/api/bookings/schedule/zones${query}`);
     const rows = (zones || []).map((zone) => `
       <tr data-zone-id="${zone.id}">
         <td><b>${escapeHtml(zone.name)}</b><br><span class="settings-subtitle">${escapeHtml(zone.shortName || zone.name)}</span></td>
@@ -183,7 +184,7 @@ async function loadZones() {
   }
 }
 
-document.getElementById('zoneRole').addEventListener('change', loadZones);
+document.getElementById('zoneFilterRole').addEventListener('change', loadZones);
 
 document.getElementById('zoneForm').addEventListener('submit', async (event) => {
   event.preventDefault();
