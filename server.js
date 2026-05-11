@@ -283,7 +283,7 @@ app.post('/api/logout', (req, res) => {
 
 app.get('/login', async (req, res) => {
     try {
-        if (await hasSessionAuth(req)) return res.redirect('/');
+        if (await hasSessionAuth(req)) return res.redirect('/schedule');
     } catch (error) {
         console.error('Auth check failed:', error.message);
     }
@@ -307,7 +307,7 @@ app.get('/tasks', (req, res) => {
 });
 
 app.get('/schedule', (req, res) => {
-    res.redirect('/');
+    res.sendFile(path.join(__dirname, 'public', 'schedule.html'));
 });
 
 app.get('/compensations', (req, res) => {

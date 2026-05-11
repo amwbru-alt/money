@@ -2,52 +2,12 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Главная — САО</title>
-  <link rel="stylesheet" href="/style.css" />
-  <style>
-    .home-wrap{padding:20px;display:grid;gap:14px}
-    .home-hero,.home-card{background:#fff;border:1px solid var(--border-color);border-radius:18px;padding:18px;box-shadow:var(--shadow-sm)}
-    .home-kicker{font-size:12px;color:var(--text-secondary);text-transform:uppercase;font-weight:700;letter-spacing:.04em}
-    .home-title{font-size:30px;margin:8px 0 10px;font-weight:800}
-    .home-subtitle{color:var(--text-secondary);max-width:780px}
-    .home-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-    .home-stat-label{font-size:12px;color:var(--text-secondary);text-transform:uppercase;font-weight:700}
-    .home-stat-value{font-size:28px;font-weight:800;margin-top:8px}
-    .home-modules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-    .module-item{display:flex;justify-content:space-between;align-items:center;padding:12px;border:1px solid var(--border-color);border-radius:12px;background:#fafafa}
-    .module-item a{font-weight:700;color:inherit;text-decoration:none}
-    .module-item a:hover{text-decoration:underline}
-    @media(max-width:900px){.home-grid{grid-template-columns:1fr}.home-modules{grid-template-columns:1fr}.home-title{font-size:24px}}
-  </style>
+  <meta http-equiv="refresh" content="0;url=/schedule" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Переход на расписание</title>
+  <script>window.location.replace('/schedule');</script>
 </head>
-<body data-page="slots">
-  <div class="mobile-container" style="display:none"></div>
-  <div class="desktop-container">
-    <div class="desktop-wrapper">
-      <aside class="desktop-sidebar" id="sharedDesktopSidebar"></aside>
-      <main class="desktop-main">
-        <div class="home-wrap">
-          <section class="home-hero">
-            <div class="home-kicker">Главная страница проекта</div>
-            <h1 class="home-title">Статистика и разделы системы САО</h1>
-            <p class="home-subtitle">Страница расписания курьеров удалена из навигации. Теперь главная показывает обзор проекта и быстрые переходы по разделам.</p>
-          </section>
-          <section class="home-grid">
-            <div class="home-card"><div class="home-stat-label">Разделов в системе</div><div class="home-stat-value" id="statModules">9</div></div>
-            <div class="home-card"><div class="home-stat-label">Доступных вам разделов</div><div class="home-stat-value" id="statAvailable">—</div></div>
-            <div class="home-card"><div class="home-stat-label">Ваша роль</div><div class="home-stat-value" id="statRole">—</div></div>
-          </section>
-          <section class="home-card">
-            <h2 style="margin-bottom:10px">Что есть в проекте</h2>
-            <div class="home-modules" id="modulesList"></div>
-          </section>
-        </div>
-      </main>
-    </div>
-  </div>
-  <script src="/shared-menu.js"></script>
-  <script src="/shared-mobile-menu.js"></script>
-  <script src="/index-dashboard.js"></script>
+<body>
+  <p>Переходим в раздел расписания… <a href="/schedule">Открыть расписание</a></p>
 </body>
 </html>
