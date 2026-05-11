@@ -1,6 +1,6 @@
 const ROLE_LABELS = { admin: 'Администратор', manager: 'Менеджер', viewer: 'Только просмотр' };
 let PERMISSION_LABELS = { slots: 'Слоты', heatmap: 'Теплокарта', nrp: 'NRP', salary: 'Зарплата', compensations: 'Компенсации', consumables: 'Расходники', csvExport: 'Выгрузка CSV', deleteRecords: 'Удаление записей' };
-const ZONE_ROLE_LABELS = { engineer: 'Муверы/инженеры' };
+const ZONE_ROLE_LABELS = { engineer: 'Муверы/инженеры', courier: 'Курьеры' };
 let roles = ['admin', 'manager', 'viewer'];
 let permissions = Object.keys(PERMISSION_LABELS);
 let rolePermissions = {};
