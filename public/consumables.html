@@ -152,7 +152,11 @@ function layoutHost(host){
     render(ctx);
   });
   host.querySelector('[data-retry]')?.addEventListener('click', () => loadRows(ctx));
-  host.addEventListener('keydown', (event)=>{ if (event.key === 'Escape' && ctx.els.overlay.classList.contains('open')) closeModal(ctx); });
+  if (window.AppUI?.bindEscClose) {
+    AppUI.bindEscClose(()=>ctx.els.overlay.classList.contains('open'), ()=>closeModal(ctx));
+  } else {
+    host.addEventListener('keydown', (event)=>{ if (event.key === 'Escape' && ctx.els.overlay.classList.contains('open')) closeModal(ctx); });
+  }
   const debouncedRender = (()=>{ let t; return ()=>{ clearTimeout(t); t=setTimeout(()=>render(ctx), 250); }; })();
   ctx.els.q.addEventListener('input', debouncedRender);
   [ctx.els.statusFilter, ctx.els.sort].forEach(el => el.addEventListener('input', () => render(ctx)));

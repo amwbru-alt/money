@@ -200,3 +200,28 @@
 8. Добавить тесты на `safeSchemaQuery` поведение при duplicate errors.
 9. Добавить проверку доступности `/uploads` в smoke check.
 10. Обновить статусы этапов roadmap по итогам тестовой итерации.
+
+
+### 2026-05-12 (итерация: 10 задач (tests + modal helper rollout))
+1. ✅ `ui-utils.js`: добавлен общий helper `AppUI.bindEscClose`.
+2. ✅ `tasks`: переход на общий `AppUI.bindEscClose` для modal.
+3. ✅ `consumables`: переход на общий `AppUI.bindEscClose` для modal.
+4. ✅ `report-form-admin`: добавлен loading-state для `loadCfg` (retry/save disable + label).
+5. ✅ `report-form-admin`: улучшена обработка ошибок `loadCfg` с reset кнопок.
+6. ✅ Добавлен тест `tests/nrpUrlState.test.js`.
+7. ✅ Добавлен smoke-тест `tests/reportFormAdminUrlStateSmoke.test.js`.
+8. ✅ Добавлен smoke-тест `tests/uploadsStaticConfig.test.js`.
+9. ✅ Обновлен `npm test` pipeline новыми helper/smoke тестами.
+10. ✅ Обновлен roadmap с текущим прогрессом и следующими шагами.
+
+**Следующие 10 задач**
+1. Убрать оставшийся inline-style в report-form-admin статистике/графиках.
+2. Добавить unit-test для `AppUI.bindEscClose`.
+3. Добавить интеграционный smoke для `report-form-admin` загрузки конфигурации с retry.
+4. Добавить тесты для `AdminState` edge-cases (пустые значения).
+5. Добавить test helper для VM-based browser modules.
+6. Добавить tests на `routes/reportForm.js` параметры сортировки/пагинации.
+7. Проверить и покрыть `includeDeleted` edge cases в export/list.
+8. Упростить структуру `nrp.js` (выделить функции инициализации).
+9. Вынести admin toast/confirm в общий reusable helper.
+10. Обновить roadmap статусы A/B/C/D после тестовой итерации.

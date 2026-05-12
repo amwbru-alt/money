@@ -88,5 +88,9 @@
     });
   }
 
-  window.AppUI={notify,setLoading,confirmDanger};
+  function bindEscClose(isOpen,onClose){
+    document.addEventListener('keydown',(event)=>{ if(event.key==='Escape' && isOpen()) onClose(); });
+  }
+
+  window.AppUI={notify,setLoading,confirmDanger,bindEscClose};
 })();

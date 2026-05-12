@@ -231,7 +231,9 @@ el.openTaskModal.onclick=(e)=>openCreate(e.currentTarget);
 el.closeTaskModal.onclick=()=>closeTaskModal();
 el.taskModalOverlay.onclick=(e)=>{if(e.target===el.taskModalOverlay)closeTaskModal();};
 function closeTaskModal(){el.taskModalOverlay.classList.remove('open'); if(lastTaskModalTrigger && typeof lastTaskModalTrigger.focus==='function') lastTaskModalTrigger.focus();}
-document.addEventListener('keydown',(event)=>{if(event.key==='Escape' && el.taskModalOverlay.classList.contains('open')) closeTaskModal();});
+if (window.AppUI?.bindEscClose) { AppUI.bindEscClose(()=>el.taskModalOverlay.classList.contains('open'), closeTaskModal); } else {
+  document.addEventListener('keydown',(event)=>{if(event.key==='Escape' && el.taskModalOverlay.classList.contains('open')) closeTaskModal();});
+}
 
 el.addCategory.onclick=async()=>{if(!el.newCategory.value.trim())return;await fetch('/api/tasks/categories',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:el.newCategory.value})});el.newCategory.value='';await loadCategories();};
 el.addTask.onclick=async()=>{const payload={displayNumber:el.displayNumber.value,placeName:el.placeName.value,address:el.address.value,status:el.status.value,categoryId:el.category.value};if(editingTaskId){await fetch('/api/tasks/'+editingTaskId,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});}else{await fetch('/api/tasks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});}closeTaskModal();await loadTasks();};

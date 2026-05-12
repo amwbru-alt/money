@@ -32,7 +32,7 @@ function writeStateToUrl(){
     values[id] = el ? el.value : '';
   });
   values.page = currentPage > 1 ? String(currentPage) : '';
-  if (window.AdminState?.write) return window.AdminState.write(['q','cat','from','to','sortBy','sortOrder','pageSize','statsPeriod','statsSort','deletedMode'], values, 'page');
+  if (window.AdminState?.write) { window.AdminState.write(['q','cat','from','to','sortBy','sortOrder','pageSize','statsPeriod','statsSort','deletedMode'], values, 'page'); return; }
   if (window.UrlState?.write) return window.UrlState.write(values);
   const params = new URLSearchParams();
   Object.entries(values).forEach(([k,v])=>{ if (v) params.set(k,v); });
@@ -97,16 +97,23 @@ function setRowsLoadingState(loading){
 
 async function loadCfg(){
   const cfgError = document.getElementById('cfgError');
+  const retryCfg = document.getElementById('retryCfg');
   if (cfgError) cfgError.textContent = '';
+  if (retryCfg) { retryCfg.disabled = true; retryCfg.textContent = 'Загрузка...'; }
+  saveCfg.disabled = true;
   const { ok, status, data } = await ReportFormApi.requestJson('/api/report-form/config');
   if (!ok) {
     const msg = data.error || `Ошибка загрузки конфигурации (${status})`;
     if (cfgError) cfgError.textContent = msg;
+    if (retryCfg) { retryCfg.disabled = false; retryCfg.textContent = 'Повторить загрузку конфигурации'; }
+    saveCfg.disabled = false;
     throw new Error(msg);
   }
   cat.innerHTML='<option value="">Все категории</option>'+(data.categoryOptions||[]).map(v=>`<option>${esc(v)}</option>`).join('');
   fio.value=(data.fioOptions||[]).join('\n');
   cats.value=(data.categoryOptions||[]).join('\n');
+  if (retryCfg) { retryCfg.disabled = false; retryCfg.textContent = 'Повторить загрузку конфигурации'; }
+  saveCfg.disabled = false;
 }
 
 async function loadRows(){
@@ -246,7 +253,7 @@ document.addEventListener('click', (e)=>{
   }
 });
 function closePhotoModal(){ photoModal.classList.remove('open'); if (lastPhotoTrigger && typeof lastPhotoTrigger.focus === "function") lastPhotoTrigger.focus(); }
-bindEscClose(()=>photoModal.classList.contains('open'), closePhotoModal);
+if (window.AppUI?.bindEscClose) { AppUI.bindEscClose(()=>photoModal.classList.contains('open'), closePhotoModal); } else { bindEscClose(()=>photoModal.classList.contains('open'), closePhotoModal); }
 photoClose.onclick = ()=> closePhotoModal();
 photoModal.onclick = (e)=> { if (e.target === photoModal) closePhotoModal(); };
 
