@@ -20,9 +20,9 @@ function getSubmissions(){ return readJson(submissionsPath, []); }
 
 router.get('/public/report-form/config', (_req,res)=> res.json(getConfig()));
 router.post('/public/report-form/submit', upload.array('photos',5), (req,res)=>{
-  const { city, fio, machineNumber, category, description, online } = req.body || {};
+  const { city = '', fio, machineNumber, category, description, online } = req.body || {};
   const photos = (req.files || []).map(f => `/uploads/report-form/${path.basename(f.path)}`);
-  if (!city || !fio || !machineNumber || !category || !online) return res.status(400).json({ error:'Заполните обязательные поля' });
+  if (!fio || !machineNumber || !category || !online) return res.status(400).json({ error:'Заполните обязательные поля' });
   if (!photos.length) return res.status(400).json({ error:'Минимум 1 фото обязательно' });
   const rows = getSubmissions();
   rows.unshift({ id: Date.now(), city, fio, machineNumber, category, description, online, photos, createdAt: new Date().toISOString() });
