@@ -19,6 +19,7 @@ function resetFilters(){
   const pageSize = document.getElementById('pageSize'); if (pageSize) pageSize.value = '20';
   const statsPeriod = document.getElementById('statsPeriod'); if (statsPeriod) statsPeriod.value = 'all';
   const statsSort = document.getElementById('statsSort'); if (statsSort) statsSort.value = 'count';
+  const deletedMode = document.getElementById('deletedMode'); if (deletedMode) deletedMode.value = 'active';
   currentPage = 1;
   writeStateToUrl();
   loadRows();
@@ -26,7 +27,7 @@ function resetFilters(){
 
 function writeStateToUrl(){
   const params = new URLSearchParams();
-  ['q','cat','from','to','sortBy','sortOrder','pageSize','statsPeriod','statsSort'].forEach((id)=>{
+  ['q','cat','from','to','sortBy','sortOrder','pageSize','statsPeriod','statsSort','deletedMode'].forEach((id)=>{
     const el = document.getElementById(id);
     if (el && el.value) params.set(id, el.value);
   });
@@ -78,7 +79,7 @@ function setRowsLoadingState(loading){
   if (prevBtn) prevBtn.disabled = loading || currentPage <= 1;
   if (nextBtn) nextBtn.disabled = loading || Boolean(setRowsLoadingState._isLastPage);
   if (loadBtnEl) loadBtnEl.textContent = loading ? 'Загрузка...' : 'Применить';
-  ['q','cat','from','to','sortBy','sortOrder','pageSize','statsPeriod','statsSort'].forEach((id)=>{
+  ['q','cat','from','to','sortBy','sortOrder','pageSize','statsPeriod','statsSort','deletedMode'].forEach((id)=>{
     const el = document.getElementById(id);
     if (el) el.disabled = loading;
   });
@@ -107,7 +108,8 @@ async function loadRows(){
   const offset = (currentPage - 1) * pageSize;
   const sortBy = document.getElementById('sortBy')?.value || 'createdAt';
   const sortOrder = document.getElementById('sortOrder')?.value || 'desc';
-  const p=new URLSearchParams({q:q.value,category:cat.value,from:from.value,to:to.value,limit:String(pageSize),offset:String(offset),sortBy,sortOrder});
+  const includeDeleted = document.getElementById('deletedMode')?.value || 'active';
+  const p=new URLSearchParams({q:q.value,category:cat.value,from:from.value,to:to.value,limit:String(pageSize),offset:String(offset),sortBy,sortOrder,includeDeleted});
   const { ok, status, data: d } = await ReportFormApi.requestJson('/api/report-form/submissions?'+p);
   if (!ok) { setRowsLoadingState(false); throw new Error(d.error || `Ошибка загрузки заявок (${status})`); }
   const items = d.items || [];
@@ -230,9 +232,16 @@ photoModal.onclick = (e)=> { if (e.target === photoModal) photoModal.classList.r
 
 document.getElementById('prevPage')?.addEventListener('click', ()=>{ if (currentPage > 1) { currentPage -= 1; loadRows(); } });
 document.getElementById('nextPage')?.addEventListener('click', ()=>{ currentPage += 1; loadRows(); });
-['pageSize','sortBy','sortOrder'].forEach((id)=>document.getElementById(id)?.addEventListener('change', ()=>{ currentPage = 1; loadRows(); }));
+['pageSize','sortBy','sortOrder','deletedMode'].forEach((id)=>document.getElementById(id)?.addEventListener('change', ()=>{ currentPage = 1; loadRows(); }));
 
 document.getElementById('retryLoad')?.addEventListener('click', ()=>loadRows());
+
+document.getElementById('csvBtn')?.addEventListener('click', ()=>{
+  const includeDeleted = document.getElementById('deletedMode')?.value || 'active';
+  const url = `/api/report-form/export.csv?includeDeleted=${encodeURIComponent(includeDeleted)}`;
+  window.open(url, '_blank');
+});
+
 document.getElementById('resetFilters')?.addEventListener('click', resetFilters);
 
 const debouncedLoad = (()=>{ let t; return ()=>{ clearTimeout(t); t=setTimeout(()=>{ currentPage = 1; loadRows(); }, 300); }; })();

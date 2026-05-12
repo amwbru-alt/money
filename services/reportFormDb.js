@@ -77,7 +77,10 @@ async function listSubmissions(filters = {}) {
     params.push(`%${String(filters.q).toLowerCase()}%`);
   }
 
-  const baseWhere = ['deleted_at IS NULL'];
+  let baseWhere = ['deleted_at IS NULL'];
+  const includeDeleted = String(filters.includeDeleted || 'active');
+  if (includeDeleted === 'all') baseWhere = [];
+  if (includeDeleted === 'deleted') baseWhere = ['deleted_at IS NOT NULL'];
   const sqlWhere = where.length ? baseWhere.concat(where) : baseWhere;
 
   const sortColumns = { createdAt: 'created_at', category: 'category', fio: 'fio' };
@@ -86,7 +89,7 @@ async function listSubmissions(filters = {}) {
 
   let sql = `SELECT id, city, fio, machine_number, category, description, online, photos_json, form_lists_snapshot_json, created_at, updated_at
                FROM report_form_submissions
-               WHERE ${sqlWhere.join(' AND ')}
+               ${sqlWhere.length ? `WHERE ${sqlWhere.join(' AND ')}` : ''}
                ORDER BY ${sortBy} ${sortOrder}`;
 
   const limit = Number(filters.limit);

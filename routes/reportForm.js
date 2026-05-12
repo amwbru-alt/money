@@ -11,7 +11,14 @@ const uploadsDir = path.join(process.cwd(), 'uploads', 'report-form');
 const submissionsPath = path.join(dataDir, 'report_form_submissions.json');
 fs.mkdirSync(uploadsDir, { recursive: true });
 
-const upload = multer({ storage: multer.diskStorage({ destination: (_r,_f,cb)=>cb(null,uploadsDir), filename: (_r,f,cb)=>cb(null, `${Date.now()}_${Math.random().toString(36).slice(2)}${path.extname(f.originalname||'')}`) }) });
+const upload = multer({
+  storage: multer.diskStorage({ destination: (_r,_f,cb)=>cb(null,uploadsDir), filename: (_r,f,cb)=>cb(null, `${Date.now()}_${Math.random().toString(36).slice(2)}${path.extname(f.originalname||'')}`) }),
+  limits: { fileSize: 10 * 1024 * 1024, files: 5 },
+  fileFilter: (_req, file, cb) => {
+    if (!String(file.mimetype || '').startsWith('image/')) return cb(new Error('Можно загружать только изображения'));
+    cb(null, true);
+  }
+});
 
 function readJson(file, fallback){ try { return JSON.parse(fs.readFileSync(file,'utf8')); } catch { return fallback; } }
 function writeJson(file, value){ fs.mkdirSync(path.dirname(file), {recursive:true}); fs.writeFileSync(file, JSON.stringify(value,null,2)); }
@@ -39,7 +46,12 @@ router.get('/public/report-form/config', async (_req,res)=>{
     res.status(500).json({ error: 'Ошибка загрузки конфигурации' });
   }
 });
-router.post('/public/report-form/submit', upload.array('photos',5), async (req,res)=>{
+router.post('/public/report-form/submit', (req,res,next)=>{
+  upload.array('photos',5)(req,res,(err)=>{
+    if (err) return res.status(400).json({ error: err.message || 'Ошибка загрузки файлов' });
+    return next();
+  });
+}, async (req,res)=>{
   const { city = '', fio, machineNumber, category, description, online } = req.body || {};
   const photos = (req.files || []).map(f => `/uploads/report-form/${path.basename(f.path)}`);
   if (!fio || !machineNumber || !category || !online) return res.status(400).json({ error:'Заполните обязательные поля' });
@@ -71,15 +83,18 @@ router.get('/report-form/submissions', async (req,res)=>{
   const offset = Number(req.query.offset);
   const sortBy = String(req.query.sortBy || '').trim();
   const sortOrder = String(req.query.sortOrder || '').trim();
+  const includeDeleted = String(req.query.includeDeleted || 'active').trim();
 
   let rows;
   if (await reportFormDb.isReady()) {
-    rows = await reportFormDb.listSubmissions({ q, category, from, to, limit, offset, sortBy, sortOrder });
+    rows = await reportFormDb.listSubmissions({ q, category, from, to, limit, offset, sortBy, sortOrder, includeDeleted });
   } else {
     rows = getSubmissions();
     if (category) rows = rows.filter(r => r.category === category);
     if (from) rows = rows.filter(r => String(r.createdAt).slice(0,10) >= from);
     if (to) rows = rows.filter(r => String(r.createdAt).slice(0,10) <= to);
+    if (includeDeleted === 'deleted') rows = rows.filter(r => Boolean(r.deletedAt));
+    if (includeDeleted !== 'all' && includeDeleted !== 'deleted') rows = rows.filter(r => !r.deletedAt);
     if (q) rows = rows.filter(r => `${r.city} ${r.fio} ${r.machineNumber} ${r.category} ${r.description} ${r.online}`.toLowerCase().includes(q));
     const fallbackSortBy = sortBy === 'category' ? 'category' : (sortBy === 'fio' ? 'fio' : 'createdAt');
     const fallbackSortOrder = sortOrder.toLowerCase() === 'asc' ? 1 : -1;
@@ -143,7 +158,8 @@ router.put('/report-form/config', async (req,res)=>{
   }
 });
 router.get('/report-form/export.csv', async (req,res)=>{
-  const rows = (await reportFormDb.isReady()) ? await reportFormDb.listSubmissions() : getSubmissions();
+  const includeDeleted = String(req.query.includeDeleted || 'active').trim();
+  const rows = (await reportFormDb.isReady()) ? await reportFormDb.listSubmissions({ includeDeleted }) : getSubmissions();
   const csv = buildCsv(
     ['date','city','fio','machine_number','category','online','description','photos','fio_options_snapshot','category_options_snapshot'],
     rows.map(r=>[

@@ -76,3 +76,5 @@
 - URL-state для report-form-admin добавлен (restore + replaceState).
 
 - Добавлен быстрый сброс фильтров в report-form-admin (с очисткой URL-state).
+
+- Добавлены includeDeleted фильтры (API + UI) и upload guardrails (type/size/errors).
