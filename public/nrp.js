@@ -49,7 +49,18 @@ document.querySelectorAll('.nrp-tab-btn').forEach((btn) => {
         nrpPage = 1;
         document.querySelectorAll('.nrp-tab-btn').forEach((item) => item.classList.remove('active'));
         document.querySelectorAll(`.nrp-tab-btn[data-tab="${activeTab}"]`).forEach((item) => item.classList.add('active'));
-        renderTables();
+        
+const renderTablesDebounced = (() => {
+    let timer;
+    return () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => { renderTables(); }, 250);
+    };
+})();
+
+document.getElementById('nrpRetryBtn')?.addEventListener('click', () => renderTables());
+
+renderTables();
     });
 });
 
@@ -125,10 +136,10 @@ function getUserBadge(record) {
 async function renderTables() {
   const t1 = document.getElementById('nrpTable');
   const t2 = document.getElementById('nrpTableDesktop');
+  if (t1) t1.innerHTML = '<tr><td colspan="9">Загрузка...</td></tr>';
+  if (t2) t2.innerHTML = '<tr><td colspan="9">Загрузка...</td></tr>';
   try {
-    const response = await fetch('/api/nrp');
-    if (!response.ok) throw new Error(`Не удалось загрузить NRP (${response.status})`);
-    const data = await response.json();
+    const data = await AppApi.getJson('/api/nrp');
 
     const query = (document.getElementById('searchDisplayDesktop')?.value || document.getElementById('searchDisplayMobile')?.value || '').trim();
     const tabMatches = {
@@ -544,8 +555,7 @@ function downloadNrp() {
 }
 
 async function editRow(displayNumber) {
-    const response = await fetch(`/api/nrp?page=${nrpPage}&size=${nrpPageSize}`);
-    const payload = await response.json();
+    const payload = await AppApi.getJson(`/api/nrp?page=${nrpPage}&size=${nrpPageSize}`);
     const data = Array.isArray(payload) ? payload : (payload.items || []);
     if (!Array.isArray(payload)) { nrpTotalPages = Math.max(1, payload.pages || 1); }
     const row = data.find(r => (r.displayNumber || '') === displayNumber);
