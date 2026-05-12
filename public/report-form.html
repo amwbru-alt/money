@@ -6,7 +6,7 @@
 .rf-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.rf-grid .full{grid-column:1/-1}.rf-label{display:block;font-size:12px;font-weight:700;color:var(--text-secondary);margin-bottom:6px;text-transform:uppercase}
 .rf-input,.rf-select,.rf-text{width:100%;border:1px solid var(--border-color);border-radius:12px;background:#fff;padding:12px;font:inherit;font-size:16px}
 .rf-text{min-height:110px;resize:vertical}.rf-file{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.rf-file input{display:none}.rf-file-btn{border:1px solid var(--border-color);border-radius:10px;padding:10px 14px;background:#f8f8fb;cursor:pointer}
-.rf-radio{display:flex;gap:10px;flex-wrap:wrap}.rf-radio label{border:1px solid var(--border-color);border-radius:10px;padding:10px 12px}.rf-msg{min-height:18px;font-size:13px;color:var(--text-secondary)}
+.rf-radio{display:flex;gap:10px;flex-wrap:wrap}.rf-radio label{border:1px solid var(--border-color);border-radius:10px;padding:10px 12px}.rf-msg{min-height:18px;font-size:13px;color:var(--text-secondary)}.rf-submit{border:0;border-radius:12px;background:var(--yellow);color:var(--text-primary);font-weight:800;padding:12px 16px;cursor:pointer}.rf-submit:hover{background:var(--yellow-hover)}
 @media(max-width:768px){.rf-grid{grid-template-columns:1fr}.rf-card{padding:14px}.task-btn{width:100%}}
 </style></head>
 <body><main class="rf-wrap"><section class="rf-card"><h2 style="margin:0 0 6px">Форма обращения</h2><div class="settings-subtitle" style="margin-bottom:12px">Используется общий стиль сайта: поля, кнопки, загрузка файлов.</div>
@@ -18,7 +18,7 @@
 <div class="full"><label class="rf-label">* Фото аппарата</label><div class="rf-file"><label for="photos" class="rf-file-btn">📎 Прикрепить фото</label><input id="photos" type="file" accept="image/*" multiple required><span id="fileName" class="settings-subtitle">Файлы не выбраны</span></div></div>
 <div class="full"><label class="rf-label">* Аппарат в сети?</label><div class="rf-radio"><label><input type="radio" name="online" value="Да" required> Да</label><label><input type="radio" name="online" value="Нет"> Нет</label></div></div>
 <div class="full"><label class="rf-label">Комментарий</label><textarea id="comment" class="rf-text"></textarea></div>
-<div class="full"><button class="task-btn" type="submit">Отправить</button><div id="msg" class="rf-msg"></div></div>
+<div class="full"><button class="rf-submit" type="submit">Отправить</button><div id="msg" class="rf-msg"></div></div>
 </form></section></main>
 <script>
 async function init(){const c=await fetch('/api/public/report-form/config').then(r=>r.json());const fio=(c.fioOptions&&c.fioOptions.length)?c.fioOptions:[];const cats=(c.categoryOptions&&c.categoryOptions.length)?c.categoryOptions:['NRP','Другое'];fioSelect.innerHTML='<option value="">Выберите ФИО</option>'+fio.map(v=>`<option>${v}</option>`).join('')+'<option value="__custom">Другое (ввести вручную)</option>';category.innerHTML='<option value="">Выберите категорию</option>'+cats.map(v=>`<option>${v}</option>`).join('')}init();
