@@ -237,6 +237,7 @@ app.disable('x-powered-by');
 app.use(securityHeaders);
 app.use(express.json({ limit: '1mb' }));
 app.use(requirePageAuth);
+app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
 app.use(express.static('public'));
 app.use('/api', requireAuthForActions);
 
