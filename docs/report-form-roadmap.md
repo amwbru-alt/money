@@ -199,3 +199,15 @@
 8. ✅ Удален дублирующий глобальный `keydown` обработчик в admin-странице.
 9. ✅ Сохранен и проверен отдельный retry-flow для `loadCfg` (`retryCfg`).
 10. ✅ Обновлен roadmap прогресс текущей итерации.
+
+### 2026-05-12 (итерация: 10 задач по другим модулям, без report-form)
+1. ✅ `nrp.html`: убран inline-style у source badge (mobile/desktop).
+2. ✅ `nrp.html`: убраны inline-style у select `nrpStatus` и `reason` (класс `nrp-input-compact`).
+3. ✅ `nrp.html`: убраны inline-style у `reasonOther`, `reasonOtherDesktop`, `editReasonOther` через `is-hidden`.
+4. ✅ `nrp.html`: убраны inline-style у mobile/desktop pagination (`nrp-pagination*`).
+5. ✅ `nrp.html`: убраны inline-style у desktop header/card actions (`nrp-card-head`, `nrp-head-actions`, `nrp-h3-reset`).
+6. ✅ `nrp.html`: убраны inline-style у `nrpFileDesktop`, `uploadPreviewDesktop`, `addBtnDesktop`.
+7. ✅ `nrp.js`: переведён cursor style у category rows на CSS-класс `is-clickable`.
+8. ✅ `nrp.js`: вынесена окраска user badge через `data-user-color` + `applyUserBadgeColors`.
+9. ✅ `shared-menu.js`: убраны inline-style из logout/user/footer блоков через shared CSS-классы.
+10. ✅ `nrp`: удалён inline `oninput` обработчик, подключены JS-listeners для desktop/mobile поиска + global `window.renderTablesDebounced`.

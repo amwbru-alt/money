@@ -68,7 +68,7 @@ document.querySelectorAll('.nrp-tab-btn').forEach((btn) => {
         document.querySelectorAll('.nrp-tab-btn').forEach((item) => item.classList.remove('active'));
         document.querySelectorAll(`.nrp-tab-btn[data-tab="${activeTab}"]`).forEach((item) => item.classList.add('active'));
         
-const renderTablesDebounced = (() => {
+window.renderTablesDebounced = (() => {
     let timer;
     return () => {
         clearTimeout(timer);
@@ -145,10 +145,17 @@ function userColor(login) {
     return palette[hash % palette.length];
 }
 
+
+function applyUserBadgeColors(root){
+  (root || document).querySelectorAll('[data-user-color]').forEach((el)=>{
+    el.style.background = el.dataset.userColor || '';
+  });
+}
+
 function getUserBadge(record) {
     const login = record.createdBy || '—';
     const color = userColor(login);
-    return `<span class="user-badge"><span class="user-badge-dot" style="background:${color}"></span>${escapeHtml(login)}</span>`;
+    return `<span class="user-badge"><span class="user-badge-dot" data-user-color="${color}"></span>${escapeHtml(login)}</span>`;
 }
 
 async function renderTables() {
@@ -715,3 +722,6 @@ async function onRepairClick(e) {
 }
 
 
+
+document.getElementById('searchDisplayDesktop')?.addEventListener('input', ()=>window.renderTablesDebounced?.());
+document.getElementById('searchDisplayMobile')?.addEventListener('input', ()=>window.renderTablesDebounced?.());

@@ -1747,3 +1747,19 @@ textarea:focus,
 .rf-title{margin:0 0 6px;}
 .rf-subtitle{margin-bottom:12px;}
 .adm-error-banner{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:#fee2e2;color:#991b1b;font-size:13px;border:1px solid #fecaca;}
+
+.nrp-source-badge{margin-left:8px;}
+.nrp-input-compact{padding:8px;border:1px solid var(--border-color);border-radius:8px;}
+.is-hidden{display:none !important;}
+.nrp-pagination{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:8px;}
+.nrp-pagination-mobile{padding:0 14px 14px;}
+.nrp-search-mobile{margin-top:8px;padding:8px;border:1px solid var(--border-color);border-radius:8px;width:100%;}
+.nrp-card-head{display:flex;justify-content:space-between;align-items:center;}
+.nrp-h3-reset{margin:0;}
+.nrp-head-actions{display:flex;gap:8px;}
+.is-clickable{cursor:pointer;}
+
+.shared-logout-btn-pill{border:0;background:#eee;border-radius:999px;padding:6px 10px;cursor:pointer;}
+.shared-user-footer{margin-top:auto;margin-bottom:8px;font-size:11px;color:#666;text-align:center;}
+.shared-logout-btn-small{margin-top:6px;border:0;background:#eee;border-radius:8px;padding:5px 6px;cursor:pointer;font-size:11px;}
+.shared-nav-section-end{margin-bottom:0;}
