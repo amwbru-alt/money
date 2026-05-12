@@ -259,6 +259,27 @@ async function initDb() {
     }
 
     await pool.query(`INSERT INTO salary_settings (id) VALUES (1) ON DUPLICATE KEY UPDATE id = id`);
+
+    const [rfUpdatedColumns] = await pool.query("SHOW COLUMNS FROM report_form_submissions LIKE 'updated_at'");
+    if (!rfUpdatedColumns.length) {
+      await pool.query("ALTER TABLE report_form_submissions ADD COLUMN updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP");
+    }
+
+    const [rfDeletedColumns] = await pool.query("SHOW COLUMNS FROM report_form_submissions LIKE 'deleted_at'");
+    if (!rfDeletedColumns.length) {
+      await pool.query("ALTER TABLE report_form_submissions ADD COLUMN deleted_at TIMESTAMP NULL DEFAULT NULL");
+    }
+
+    const [rfIdxCategory] = await pool.query("SHOW INDEX FROM report_form_submissions WHERE Key_name = 'idx_rf_active_created_category'");
+    if (!rfIdxCategory.length) {
+      await pool.query("CREATE INDEX idx_rf_active_created_category ON report_form_submissions (deleted_at, created_at, category)");
+    }
+
+    const [rfIdxFio] = await pool.query("SHOW INDEX FROM report_form_submissions WHERE Key_name = 'idx_rf_active_fio_created'");
+    if (!rfIdxFio.length) {
+      await pool.query("CREATE INDEX idx_rf_active_fio_created ON report_form_submissions (deleted_at, fio, created_at)");
+    }
+
     console.log('✅ Database initialized successfully');
     return true;
   } catch (error) {
