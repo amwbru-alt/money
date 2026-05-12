@@ -138,6 +138,7 @@ function moduleForPath(pathname) {
     if (pathname.startsWith('/api/salary') || pathname === '/salary' || pathname === '/salary.html') return 'salary';
     if (pathname.startsWith('/api/compensations') || pathname === '/compensations' || pathname === '/compensations.html') return 'compensations';
     if (pathname.startsWith('/api/consumables') || pathname === '/consumables' || pathname === '/consumables.html') return 'consumables';
+    if (pathname.startsWith('/api/report-form') || pathname === '/report-form-admin' || pathname === '/report-form-admin.html') return 'reportForms';
     return '';
 }
 
