@@ -86,21 +86,36 @@
 
 <script>
 // Исправленный URL - без /api
-const API_BASE = ''; // Если ваш API монтирован на /api, то оставьте '/api', иначе пустая строка
+const API_BASE = ''; // legacy var
+
+
+async function fetchJsonWithFallback(urls, options) {
+    let lastError = null;
+    for (const url of urls) {
+        try {
+            const response = await fetch(url, options);
+            if (!response.ok) {
+                lastError = new Error(`HTTP ${response.status} for ${url}`);
+                continue;
+            }
+            return await response.json();
+        } catch (error) {
+            lastError = error;
+        }
+    }
+    throw lastError || new Error('Не удалось загрузить данные');
+}
 
 async function init() {
     let configData = { fioOptions: [], categoryOptions: [] };
     
     try {
         // Пробуем получить конфигурацию
-        const response = await fetch('/api/public/report-form/config', { cache: 'no-store' });
-        
-        if (response.ok) {
-            configData = await response.json();
-            console.log('Загружена конфигурация:', configData);
-        } else {
-            console.warn('Не удалось загрузить конфиг, статус:', response.status);
-        }
+        configData = await fetchJsonWithFallback([
+            '/api/public/report-form/config',
+            '/public/report-form/config'
+        ], { cache: 'no-store' });
+        console.log('Загружена конфигурация:', configData);
     } catch (error) {
         console.error('Ошибка загрузки конфигурации:', error);
     }
@@ -250,14 +265,16 @@ rf.onsubmit = async (e) => {
     msg.style.color = '#007bff';
     
     try {
-        const response = await fetch('/api/public/report-form/submit', {
-            method: 'POST',
-            body: formData
-        });
-        
-        const result = await response.json().catch(() => ({}));
-        
-        if (response.ok && result.success) {
+        let response = null;
+        let result = {};
+
+        for (const submitUrl of ['/api/public/report-form/submit', '/public/report-form/submit']) {
+            response = await fetch(submitUrl, { method: 'POST', body: formData });
+            result = await response.json().catch(() => ({}));
+            if (response.ok) break;
+        }
+
+        if (response && response.ok && result.success) {
             msg.textContent = '✓ Форма успешно отправлена!';
             msg.style.color = '#28a745';
             showToast('✅ Форма успешно отправлена');
