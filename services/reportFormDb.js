@@ -95,7 +95,7 @@ async function getConfig() {
                                    FROM report_form_config
                                    WHERE id = 1
                                    LIMIT 1`);
-  if (!rows.length) return null;
+  if (!rows.length) return { fioOptions: [], categoryOptions: ['NRP', 'Другое'] };
 
   return {
     fioOptions: JSON.parse(rows[0].fio_options_json || '[]'),
