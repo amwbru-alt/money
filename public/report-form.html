@@ -22,7 +22,9 @@
         .rf-submit{border:0;border-radius:12px;background:var(--yellow);color:var(--text-primary);font-weight:800;padding:12px 16px;cursor:pointer}
         .rf-submit:hover{background:var(--yellow-hover)}
         .error-field { border-color: #dc3545 !important; background-color: #fff8f8 !important; }
-        @media(max-width:768px){.rf-grid{grid-template-columns:1fr}.rf-card{padding:14px}.task-btn{width:100%}}
+        .rf-toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%) translateY(30px);background:#1f9d55;color:#fff;padding:12px 16px;border-radius:12px;box-shadow:0 10px 25px rgba(0,0,0,.2);font-weight:700;opacity:0;pointer-events:none;transition:.25s;z-index:9999;max-width:90vw;text-align:center}
+        .rf-toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+        @media(max-width:768px){.rf-wrap{margin:8px auto}.rf-grid{grid-template-columns:1fr;gap:10px}.rf-card{padding:12px;border-radius:14px}.rf-label{font-size:11px}.rf-input,.rf-select,.rf-text{font-size:16px;padding:11px}.rf-submit{width:100%;padding:13px}.rf-file{align-items:flex-start}.rf-file-btn{width:100%;text-align:center}}
     </style>
 </head>
 <body>
@@ -80,6 +82,7 @@
         </form>
     </section>
 </main>
+<div id="rfToast" class="rf-toast" role="status" aria-live="polite"></div>
 
 <script>
 // Исправленный URL - без /api
@@ -90,7 +93,7 @@ async function init() {
     
     try {
         // Пробуем получить конфигурацию
-        const response = await fetch('/public/report-form/config');
+        const response = await fetch('/api/public/report-form/config');
         
         if (response.ok) {
             configData = await response.json();
@@ -163,6 +166,14 @@ photos.addEventListener('change', () => {
         fileName.textContent = 'Файлы не выбраны';
     }
 });
+
+function showToast(text){
+    const t = document.getElementById('rfToast');
+    t.textContent = text;
+    t.classList.add('show');
+    clearTimeout(showToast._timer);
+    showToast._timer = setTimeout(()=>t.classList.remove('show'), 2600);
+}
 
 // Обработчик отправки формы
 const rf = document.getElementById('rf');
@@ -240,7 +251,7 @@ rf.onsubmit = async (e) => {
     msg.style.color = '#007bff';
     
     try {
-        const response = await fetch('/public/report-form/submit', {
+        const response = await fetch('/api/public/report-form/submit', {
             method: 'POST',
             body: formData
         });
@@ -250,6 +261,7 @@ rf.onsubmit = async (e) => {
         if (response.ok && result.success) {
             msg.textContent = '✓ Форма успешно отправлена!';
             msg.style.color = '#28a745';
+            showToast('✅ Форма успешно отправлена');
             
             // Сброс формы
             rf.reset();

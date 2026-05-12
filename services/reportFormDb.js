@@ -1,0 +1,146 @@
+const { getPool } = require('./db');
+
+function safeJsonParse(value, fallback) {
+  if (value === null || value === undefined) return fallback;
+  if (Array.isArray(value) || (typeof value === 'object' && value !== null)) return value;
+  const text = String(value).trim();
+  if (!text) return fallback;
+  try {
+    return JSON.parse(text);
+  } catch (_error) {
+    return fallback;
+  }
+}
+
+async function isReady() {
+  const pool = await getPool();
+  return Boolean(pool);
+}
+
+async function insertSubmission(payload) {
+  const pool = await getPool();
+  if (!pool) return null;
+
+  const {
+    city = '',
+    fio,
+    machineNumber,
+    category,
+    description = '',
+    online,
+    photos = [],
+    formListsSnapshot = {},
+    createdAt,
+  } = payload;
+
+  const [result] = await pool.query(
+    `INSERT INTO report_form_submissions
+      (city, fio, machine_number, category, description, online, photos_json, form_lists_snapshot_json, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      city,
+      fio,
+      machineNumber,
+      category,
+      description,
+      online,
+      JSON.stringify(photos),
+      JSON.stringify(formListsSnapshot),
+      createdAt || new Date(),
+    ],
+  );
+
+  return result.insertId;
+}
+
+async function listSubmissions(filters = {}) {
+  const pool = await getPool();
+  if (!pool) return null;
+
+  const where = [];
+  const params = [];
+
+  if (filters.category) {
+    where.push('category = ?');
+    params.push(filters.category);
+  }
+  if (filters.from) {
+    where.push('DATE(created_at) >= ?');
+    params.push(filters.from);
+  }
+  if (filters.to) {
+    where.push('DATE(created_at) <= ?');
+    params.push(filters.to);
+  }
+  if (filters.q) {
+    where.push('(LOWER(CONCAT_WS(" ", city, fio, machine_number, category, description, online)) LIKE ?)');
+    params.push(`%${String(filters.q).toLowerCase()}%`);
+  }
+
+  const sql = `SELECT id, city, fio, machine_number, category, description, online, photos_json, form_lists_snapshot_json, created_at
+               FROM report_form_submissions
+               ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+               ORDER BY created_at DESC`;
+
+  const [rows] = await pool.query(sql, params);
+  return rows.map((row) => ({
+    id: row.id,
+    city: row.city,
+    fio: row.fio,
+    machineNumber: row.machine_number,
+    category: row.category,
+    description: row.description,
+    online: row.online,
+    photos: safeJsonParse(row.photos_json, []),
+    formListsSnapshot: safeJsonParse(row.form_lists_snapshot_json, {}),
+    createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at,
+  }));
+}
+
+
+
+async function getConfig() {
+  const pool = await getPool();
+  if (!pool) return null;
+
+  const [rows] = await pool.query(`SELECT fio_options_json, category_options_json
+                                   FROM report_form_config
+                                   WHERE id = 1
+                                   LIMIT 1`);
+  if (!rows.length) return { fioOptions: [], categoryOptions: ['NRP', 'Другое'] };
+
+  const fioOptions = safeJsonParse(rows[0].fio_options_json, []);
+  const categoryOptions = safeJsonParse(rows[0].category_options_json, ['NRP', 'Другое']);
+
+  return {
+    fioOptions: Array.isArray(fioOptions) ? fioOptions : [],
+    categoryOptions: Array.isArray(categoryOptions) ? categoryOptions : ['NRP', 'Другое'],
+  };
+}
+
+async function saveConfig(config) {
+  const pool = await getPool();
+  if (!pool) return false;
+
+  const fioOptions = Array.isArray(config?.fioOptions) ? config.fioOptions : [];
+  const categoryOptions = Array.isArray(config?.categoryOptions) ? config.categoryOptions : ['NRP', 'Другое'];
+
+  await pool.query(
+    `INSERT INTO report_form_config (id, fio_options_json, category_options_json)
+     VALUES (1, ?, ?)
+     ON DUPLICATE KEY UPDATE
+       fio_options_json = VALUES(fio_options_json),
+       category_options_json = VALUES(category_options_json)`,
+    [JSON.stringify(fioOptions), JSON.stringify(categoryOptions)],
+  );
+
+  return true;
+}
+
+module.exports = {
+  isReady,
+  insertSubmission,
+  listSubmissions,
+  getConfig,
+  saveConfig,
+};
