@@ -376,7 +376,7 @@
         </div>
         <div class="nrp-card nrp-search-card">
             <label>Поиск по всем спискам:</label>
-            <input id="searchDisplayMobile" placeholder="Поиск по номеру, адресу, трекеру, причине" oninput="renderTables()" style="margin-top:8px;padding:8px;border:1px solid var(--border-color);border-radius:8px;width:100%;">
+            <input id="searchDisplayMobile" placeholder="Поиск по номеру, адресу, трекеру, причине" oninput="renderTablesDebounced()" style="margin-top:8px;padding:8px;border:1px solid var(--border-color);border-radius:8px;width:100%;">
         </div>
     </div>
 </div>
@@ -389,7 +389,7 @@
                 <div class="ap-header">
                     <h2 class="ap-title">Аппараты NRP</h2>
                     <button class="ap-plus" type="button" id="openUploadModalBtn">+</button>
-                    <input class="ap-search" id="searchDisplayDesktop" placeholder="Поиск по номеру, адресу, трекеру, причине" oninput="renderTables()">
+                    <input class="ap-search" id="searchDisplayDesktop" placeholder="Поиск по номеру, адресу, трекеру, причине" oninput="renderTablesDebounced()"><button class="chip-btn" id="nrpRetryBtn" type="button">Повторить</button>
                 </div>
                 <div class="ap-stats" id="apStats"><span>Всего <b>0</b></span><span>С трекером <b>0</b></span><span>Без трекера <b>0</b></span></div>
                 <div class="nrp-card" style="display:flex;justify-content:space-between;align-items:center;">
@@ -518,6 +518,7 @@
 <div id="editOverlay" class="nrp-modal-overlay"></div>
 
 <script src="/ui-utils.js"></script>
+<script src="/frontend-api.js"></script>
 <script src="/lib_uiFeedback.js"></script>
 <script src="/apiClient.js"></script>
 <script src="/nrp.js"></script>

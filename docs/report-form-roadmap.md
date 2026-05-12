@@ -82,3 +82,5 @@
 - tasks: URL-state sync/restore + reset filters + improved empty-state реализованы.
 
 - consumables: URL-state sync/restore + reset/retry фильтров реализованы.
+
+- nrp: подключен frontend-api, добавлен debounce поиска и retry кнопка.
