@@ -61,19 +61,19 @@
 <template id="consumablesTemplate">
   <div class="task-card"><div class="task-header"><div class="task-title-wrap"><h2>Расходники</h2><button class="task-plus" data-open-modal type="button">+</button></div><button class="task-btn" data-export type="button">CSV выгрузка</button></div></div>
   <div class="task-card"><div class="legend"><span class="legend-item"><span class="status-dot-round status-issued"></span>Выдано</span><span class="legend-item"><span class="status-dot-round status-not-returned"></span>Не вернул</span></div></div>
-  <div class="task-card"><h3>Фильтры и поиск</h3><div class="task-filter"><input data-q placeholder="Поиск по ФИО или расходнику"><select data-status-filter></select><select data-sort><option value="new">Сначала новые</option><option value="old">Сначала старые</option><option value="fio">По ФИО</option></select></div><div class="task-toolbar task-toolbar-spaced"><button class="task-btn" data-reset type="button">Сбросить фильтры</button><button class="task-btn" data-retry type="button">Повторить загрузку</button></div></div>
-  <div class="task-card"><table class="task-table" data-table></table></div>
+  <div class="task-card"><h3>Фильтры и поиск</h3><div class="task-filter"><input data-q placeholder="Поиск по ФИО или расходнику"><select data-status-filter></select><select data-sort><option value="new">Сначала новые</option><option value="old">Сначала старые</option><option value="fio">По ФИО</option></select></div><div class="task-toolbar app-toolbar-spaced"><button class="task-btn" data-reset type="button">Сбросить фильтры</button><button class="task-btn" data-retry type="button">Повторить загрузку</button></div></div>
+  <div class="task-card"><div class="task-info" data-table-status aria-live="polite"></div><table class="task-table" data-table></table></div>
   <div class="task-modal-overlay" data-modal-overlay>
     <div class="task-modal">
       <div class="task-modal-head"><h3 data-modal-title>Добавить расходник</h3><button class="task-close" data-close-modal type="button">✕</button></div>
       <div class="task-grid">
         <input data-fio placeholder="ФИО">
         <input data-quantity type="number" min="0" step="0.01" placeholder="Количество">
-        <input data-item placeholder="Что выдано" style="grid-column:1/-1">
-        <select data-status style="grid-column:1/-1"></select>
+        <input data-item placeholder="Что выдано" class="app-grid-full">
+        <select data-status class="app-grid-full"></select>
       </div>
       <div class="form-message" data-message></div>
-      <div class="task-modal-footer"><button class="task-btn task-btn-primary-wide" data-save>Добавить</button></div>
+      <div class="app-modal-footer"><button class="task-btn app-btn-primary-wide" data-save>Добавить</button></div>
     </div>
   </div>
 </template>
@@ -133,7 +133,8 @@ function layoutHost(host){
       item: host.querySelector('[data-item]'),
       status: host.querySelector('[data-status]'),
       message: host.querySelector('[data-message]'),
-      save: host.querySelector('[data-save]')
+      save: host.querySelector('[data-save]'),
+      tableStatus: host.querySelector('[data-table-status]')
     }
   };
   ctx.els.statusFilter.innerHTML = '<option value="">Все статусы</option>' + statusOptions('');
@@ -162,11 +163,14 @@ function layoutHost(host){
 async function loadRows(ctx){
   try {
     ctx.els.table.innerHTML = '<tr><td colspan="7">Загрузка...</td></tr>';
+    if (ctx.els.tableStatus) ctx.els.tableStatus.textContent = 'Загрузка списка расходников...';
     const data = await AppApi.getJson('/api/consumables');
     ctx.rows = Array.isArray(data) ? data : [];
+    if (ctx.els.tableStatus) ctx.els.tableStatus.textContent = `Записей: ${ctx.rows.length}`;
     render(ctx);
   } catch (e) {
     ctx.els.table.innerHTML = '<tr><td colspan="7">Ошибка загрузки расходников. Нажмите «Повторить загрузку».</td></tr>';
+    if (ctx.els.tableStatus) ctx.els.tableStatus.textContent = 'Ошибка загрузки расходников.';
     AppUI.notify('Ошибка загрузки расходников','error');
   }
 }

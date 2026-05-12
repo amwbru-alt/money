@@ -15,7 +15,7 @@
 - [ ] Вынести общие UI-компоненты (toast, confirm, modal, empty, loading) в общий модуль
 - [~] Вынести общий API-клиент для всех страниц (единый request/safeJson/error contract)
 - [~] Ввести единый state-менеджмент фильтров (query params + restore on load)
-- [ ] Подключить общие утилиты в `ui-utils.js` без дублирования между страницами
+- [~] Подключить общие утилиты в `ui-utils.js` без дублирования между страницами
 
 ## Этап B — Единая дизайн-система
 - [ ] Нормализовать размеры/отступы/радиусы/кнопки/формы по токенам `style.css`
@@ -29,7 +29,7 @@
 - [ ] Привести фильтры/формы к single-column mobile layout
 - [ ] Добавить sticky-actions на мобильных формах (где необходимо)
 - [ ] Убрать системные alert/confirm на всех страницах
-- [ ] Добавить keyboard-accessibility (Esc close modals, focus management)
+- [~] Добавить keyboard-accessibility (Esc close modals, focus management)
 
 ## Этап D — Производительность и большие списки
 - [ ] Ввести server-side pagination/sort/search во всех списках с крупными данными
@@ -137,3 +137,16 @@
 8. `consumables`: добавить aria-live для table status сообщений.
 9. Обновить `docs/mobile-ux-checklist.md` по факту закрытых пунктов.
 10. Обновить статусы Этапов A/B/C в roadmap.
+
+
+### 2026-05-12 (итерация: еще 10 задач)
+1. ✅ Добавлены shared utility-классы в `style.css` (modal/footer/buttons/grid).
+2. ✅ `tasks`: modal footer/button и full-width select переведены на shared utility-классы.
+3. ✅ `tasks`: добавлено закрытие модалки по `Esc`.
+4. ✅ `tasks`: добавлен возврат фокуса после закрытия модалки.
+5. ✅ `tasks`: улучшен error-row текст с retry-подсказкой.
+6. ✅ `consumables`: убраны inline-style у `data-item` и `data-status`.
+7. ✅ `consumables`: добавлен `aria-live` статус таблицы.
+8. ✅ `nrp`: добавлен sync `np` (page) в URL-state.
+9. ✅ `nrp`: добавлен restore active tab class при старте из URL-state.
+10. ✅ Обновлены roadmap/checklist статусы по A/C этапам.

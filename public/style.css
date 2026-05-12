@@ -1727,3 +1727,10 @@ textarea:focus,
 
 .adm-loading{padding:14px;border:1px dashed var(--border-color);border-radius:12px;background:#fff;color:var(--text-secondary);text-align:center}
 .adm-empty{padding:14px;border:1px solid var(--border-color);border-radius:12px;background:#fff;color:var(--text-secondary);text-align:center}
+
+
+/* shared modal utilities */
+.app-grid-full{grid-column:1/-1}
+.app-modal-footer{position:absolute;left:12px;right:12px;bottom:16px}
+.app-btn-primary-wide{width:100%;border-radius:16px;padding:12px;background:#f8dd00}
+.app-toolbar-spaced{margin-top:10px}

@@ -34,8 +34,10 @@ let activeTab = 'tracker';
 let nrpPage = 1;
 
 function readNrpStateFromUrl(){
-  const state = window.UrlState?.read(['nq','nt']) || {};
+  const state = window.UrlState?.read(['nq','nt','np']) || {};
   if (state.nt) activeTab = state.nt;
+  const parsedPage = Number(state.np || 1);
+  if (Number.isFinite(parsedPage) && parsedPage > 0) nrpPage = parsedPage;
   const q = state.nq || '';
   const desk = document.getElementById('searchDisplayDesktop');
   const mob = document.getElementById('searchDisplayMobile');
@@ -44,7 +46,7 @@ function readNrpStateFromUrl(){
 }
 
 function writeNrpStateToUrl(query){
-  window.UrlState?.write({nq: query || '', nt: activeTab});
+  window.UrlState?.write({nq: query || '', nt: activeTab, np: nrpPage});
 }
 
 const nrpPageSize = 200;

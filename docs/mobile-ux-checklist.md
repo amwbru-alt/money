@@ -6,7 +6,7 @@
 - [ ] Tables have card-view fallback or horizontal-safe rendering.
 - [ ] Loading/empty/error states are visible without desktop-only cues.
 - [ ] No browser `alert/confirm` in critical flows.
-- [ ] Modals close by backdrop + `Esc` and focus is restored.
+- [~] Modals close by backdrop + `Esc` and focus is restored.
 - [ ] Touch targets are at least 44px high.
-- [ ] Query state survives refresh/back navigation.
-- [ ] Retry action exists for network-backed lists.
+- [x] Query state survives refresh/back navigation.
+- [x] Retry action exists for network-backed lists.
