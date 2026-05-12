@@ -148,6 +148,7 @@ function isCsvExportPath(pathname) {
 
 async function requirePageAuth(req, res, next) {
     const openPaths = ['/login', '/api/login', '/style.css', '/report-form', '/report-form.html'];
+    if (req.path.startsWith('/api/public/report-form')) return next();
     if (openPaths.includes(req.path)) return next();
     try {
         const user = await getSessionUser(req);
