@@ -1,66 +1,68 @@
-# Roadmap: Report Form Module
+# Frontend Roadmap (Project-wide)
 
-> Текущий статус: **Итерация 6 / Шаг 3**
+> Заменено с модульной карты `report-form` на общую фронтовую дорожную карту по всему проекту.
+> Текущий фокус: **Этап A / Пункт 1**.
 
-## Формат
+## Формат статусов
 - [x] выполнено
-- [~] в работе (текущий шаг)
+- [~] в работе (текущий)
 - [ ] запланировано
-
-## Этап 1 — База и API
-- [x] Миграции `004/005/006` (submissions, config, guardrails)
-- [x] DB service (`insert/list/getConfig/saveConfig/deleteSubmission`)
-- [x] Публичные endpoint'ы формы без авторизации
-- [x] Static-раздача `/uploads`
-- [x] Soft-delete и `updated_at` в submissions
-
-## Этап 2 — Админка и UX
-- [x] Вынесение JS в `public/report-form-admin.js`
-- [x] Вынесение стилей в `public/style.css`
-- [x] Модалка просмотра фото
-- [x] Удаление заявок из UI
-- [x] Статистика по категориям
-- [x] Фильтр периода статистики (7/30/всё)
-- [x] Сортировка статистики + click-to-filter
-- [x] Замена `alert/confirm` на toast + confirm modal
-
-## Этап 3 — Производительность списка
-- [x] Server-side сортировка в `/report-form/submissions`
-- [x] Server-side пагинация (`limit/offset`)
-- [x] UI контролы сортировки и пагинации
-- [x] Статус страницы (`N / M`)
-- [x] Блокировка next на последней странице
-- [~] Loading/empty/error states таблицы и статистики  ← **ТЕКУЩИЙ ПУНКТ**
-- [ ] Debounce поиска
-- [ ] URL-sync фильтров/страницы
-- [ ] Восстановление state из URL
-
-## Этап 4 — Надёжность и тесты
-- [ ] MIME/size валидация upload на backend
-- [ ] Единый формат ошибок upload
-- [ ] Integration tests для report-form API
-- [ ] Unit tests для `services/reportFormDb.js`
-- [ ] Smoke-сценарии mobile/desktop
 
 ---
 
-## Журнал выполнения
+## Этап A — Базовая архитектура фронта (все страницы)
+- [~] Унифицировать структуру страниц (layout + header + cards + actions) для всех модулей
+- [ ] Вынести общие UI-компоненты (toast, confirm, modal, empty, loading) в общий модуль
+- [ ] Вынести общий API-клиент для всех страниц (единый request/safeJson/error contract)
+- [ ] Ввести единый state-менеджмент фильтров (query params + restore on load)
+- [ ] Подключить общие утилиты в `ui-utils.js` без дублирования между страницами
 
-### 2026-05-12
-- Добавлены пагинация и сортировка на backend (`routes/reportForm.js`, `services/reportFormDb.js`).
-- Добавлены UI-контролы пагинации/сортировки на `/report-form-admin`.
-- Добавлены toast/confirm-компоненты вместо системных popup.
-- Добавлен фильтр периода статистики и сортировка статистики.
-- Добавлен click-to-filter по категории из статистики.
+## Этап B — Единая дизайн-система
+- [ ] Нормализовать размеры/отступы/радиусы/кнопки/формы по токенам `style.css`
+- [ ] Убрать inline-style из страниц (`tasks`, `consumables`, `report-form-admin`, `report-form` и др.)
+- [ ] Сделать единые таблицы desktop + card-view mobile для всех модулей
+- [ ] Ввести единые состояния кнопок: default/loading/disabled/danger
+- [ ] Ввести единые состояния данных: loading/empty/error/retry
 
-## Следующие 10 задач
-1. Loading placeholder таблицы при `loadRows()`.
-2. Loading placeholder статистики при `loadRows()`.
-3. Unified empty-state для таблицы.
-4. Unified empty-state для статистики.
-5. Error-state с retry-кнопкой.
-6. Debounce для поля `q`.
-7. URL sync: `q, category, from, to, page, sortBy, sortOrder`.
-8. Инициализация фильтров из URL.
-9. Escape-клавиша закрывает confirm/photo modal.
-10. Мини smoke-test пагинации/сортировки.
+## Этап C — Мобильный UX по всему проекту
+- [ ] Проверить все страницы на mobile breakpoints (<=768px)
+- [ ] Привести фильтры/формы к single-column mobile layout
+- [ ] Добавить sticky-actions на мобильных формах (где необходимо)
+- [ ] Убрать системные alert/confirm на всех страницах
+- [ ] Добавить keyboard-accessibility (Esc close modals, focus management)
+
+## Этап D — Производительность и большие списки
+- [ ] Ввести server-side pagination/sort/search во всех списках с крупными данными
+- [ ] Ввести debounce/throttle для поисковых полей во всех таблицах
+- [ ] Добавить lazy-load/virtualized rendering при необходимости
+- [ ] Добавить кэширование справочников (категории/списки)
+- [ ] Сделать единый паттерн prefetch для часто открываемых страниц
+
+## Этап E — Надёжность и тесты фронта
+- [ ] Добавить smoke e2e-сценарии критичных пользовательских флоу
+- [ ] Добавить unit tests для общих UI/API модулей
+- [ ] Добавить visual regression baseline для ключевых страниц
+- [ ] Проверить и стандартизировать обработку ошибок API на всех страницах
+- [ ] Обновить документацию frontend-конвенций для команды
+
+---
+
+## Что уже реально сделано (кратко)
+- [x] Выделены отдельные JS-файлы для `report-form` и `report-form-admin`
+- [x] Добавлен общий helper `public/report-form-api.js`
+- [x] Улучшены состояния/пагинация/сортировка/статистика в `report-form-admin`
+- [x] Добавлен модальный просмотр фото и UX-улучшения
+
+---
+
+## Следующие 10 задач (проект-wide)
+1. Пройти `tasks.html` и вынести повторяющиеся UI-паттерны в общий слой.
+2. Пройти `consumables.html` и унифицировать кнопки/инпуты/таблицы под единые классы.
+3. Пройти `nrp.html/js` и унифицировать loading/empty/error.
+4. Вынести общий toast/confirm modal в один модуль для всех страниц.
+5. Создать единый frontend API helper не только для report-form.
+6. Подключить query-param state восстановление в одной крупной странице (pilot: tasks).
+7. Убрать inline style-остатки в `report-form-admin.html`.
+8. Добавить единый retry-pattern на сетевых ошибках в списках.
+9. Подготовить checklist mobile UX-аудита для всех модулей.
+10. Обновить этот roadmap с прогрессом по всем модулям, не только report-form.
