@@ -187,3 +187,15 @@
 8. ✅ `report-form-admin.js`: startup catch `loadCfg` теперь показывает banner + корректный toast без дублей.
 9. ✅ `report-form-admin.js`: добавлен retry-flow для `loadCfg` по кнопке `retryCfg`.
 10. ✅ Добавлены unit-тесты для `url-state.js` (`tests/urlState.test.js`) и включены в `npm test`.
+
+### 2026-05-12 (итерация: следующие 10 задач)
+1. ✅ `report-form-admin`: вынесен read/write state helper в `public/admin-url-state.js`.
+2. ✅ `report-form-admin.html`: подключен `admin-url-state.js` после `url-state.js`.
+3. ✅ `report-form-admin.js`: `readStateFromUrl()` переведен на `AdminUrlState.read`.
+4. ✅ `report-form-admin.js`: `writeStateToUrl()` переведен на `AdminUrlState.write`.
+5. ✅ Добавлены unit-тесты для `admin-url-state.js` (`tests/adminUrlState.test.js`).
+6. ✅ Добавлен smoke-тест для `report-form-admin` (наличие retry/banner/scripts).
+7. ✅ Нормализованы Esc close handlers через общий helper `bindEscClose`.
+8. ✅ Удален дублирующий глобальный `keydown` обработчик в admin-странице.
+9. ✅ Сохранен и проверен отдельный retry-flow для `loadCfg` (`retryCfg`).
+10. ✅ Обновлен roadmap прогресс текущей итерации.
