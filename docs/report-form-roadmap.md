@@ -247,3 +247,15 @@
 8. ✅ `tasks`: `retryTasksBtn` и `resetTasksFiltersBtn` переведены на `addEventListener`.
 9. ✅ `tasks`: `importTasksBtn` и `syncByCategoryBtn` переведены на `addEventListener`.
 10. ✅ `tasks`: `exportFilteredCsvBtn` переведен на `addEventListener`.
+
+### 2026-05-12 (итерация: следующие 10 задач)
+1. ✅ `consumables`: open modal handler переведен с `onclick` на `addEventListener`.
+2. ✅ `consumables`: close modal handler переведен с `onclick` на `addEventListener`.
+3. ✅ `consumables`: export CSV handler переведен с `onclick` на `addEventListener`.
+4. ✅ `consumables`: overlay close handler переведен с `onclick` на `addEventListener`.
+5. ✅ `consumables`: save handler переведен с `onclick` на `addEventListener`.
+6. ✅ `consumables`: row status change handler переведен с `onchange` на `addEventListener('change')`.
+7. ✅ `consumables`: row edit handler переведен с `onclick` на `addEventListener`.
+8. ✅ `consumables`: row delete handler переведен с `onclick` на `addEventListener`.
+9. ✅ `consumables`: render empty-state теперь обновляет `data-table-status` понятным текстом.
+10. ✅ `consumables`: render non-empty-state теперь показывает `Показано записей: N` в `data-table-status`.

@@ -139,11 +139,11 @@ function layoutHost(host){
   };
   ctx.els.statusFilter.innerHTML = '<option value="">Все статусы</option>' + statusOptions('');
   ctx.els.status.innerHTML = statusOptions('issued');
-  host.querySelector('[data-open-modal]').onclick = (event) => openModal(ctx, event.currentTarget);
-  host.querySelector('[data-close-modal]').onclick = () => closeModal(ctx);
-  host.querySelector('[data-export]').onclick = () => window.location.href = '/api/consumables/export.csv';
-  ctx.els.overlay.onclick = (e) => { if(e.target === ctx.els.overlay) closeModal(ctx); };
-  ctx.els.save.onclick = () => saveRecord(ctx);
+  host.querySelector('[data-open-modal]').addEventListener('click', (event) => openModal(ctx, event.currentTarget));
+  host.querySelector('[data-close-modal]').addEventListener('click', () => closeModal(ctx));
+  host.querySelector('[data-export]').addEventListener('click', () => window.location.href = '/api/consumables/export.csv');
+  ctx.els.overlay.addEventListener('click', (e) => { if(e.target === ctx.els.overlay) closeModal(ctx); });
+  ctx.els.save.addEventListener('click', () => saveRecord(ctx));
   host.querySelector('[data-reset]')?.addEventListener('click', () => {
     ctx.els.q.value = '';
     ctx.els.statusFilter.value = '';
@@ -195,10 +195,15 @@ function render(ctx){
     const meta = statusMeta(row.status);
     return `<tr><td><span class="status-dot-round ${meta.className}" title="${escapeHtml(meta.label)}"></span></td><td><strong>${escapeHtml(row.fio)}</strong></td><td>${escapeHtml(row.quantity)}</td><td>${escapeHtml(row.itemName)}</td><td><select class="status-select" data-status-id="${row.id}">${statusOptions(row.status)}</select></td><td>${escapeHtml(formatDate(row.createdAt))}</td><td><button class="edit-btn" data-edit="${row.id}" title="Редактировать">✎</button> <button class="delete-btn" data-delete="${row.id}" title="Удалить">🗑</button></td></tr>`;
   }).join('');
-  if(!rows.length) ctx.els.table.innerHTML += '<tr><td colspan="7">Нет данных</td></tr>';
-  ctx.els.table.querySelectorAll('[data-status-id]').forEach(select => select.onchange = () => updateStatus(ctx, Number(select.dataset.statusId), select.value));
-  ctx.els.table.querySelectorAll('[data-edit]').forEach(btn => btn.onclick = () => startEdit(ctx, Number(btn.dataset.edit)));
-  ctx.els.table.querySelectorAll('[data-delete]').forEach(btn => btn.onclick = () => deleteRecord(ctx, Number(btn.dataset.delete)));
+  if(!rows.length) {
+    ctx.els.table.innerHTML += '<tr><td colspan="7">Нет данных</td></tr>';
+    if (ctx.els.tableStatus) ctx.els.tableStatus.textContent = 'Нет данных по текущим фильтрам';
+  } else if (ctx.els.tableStatus) {
+    ctx.els.tableStatus.textContent = `Показано записей: ${rows.length}`;
+  }
+  ctx.els.table.querySelectorAll('[data-status-id]').forEach((select) => select.addEventListener('change', () => updateStatus(ctx, Number(select.dataset.statusId), select.value)));
+  ctx.els.table.querySelectorAll('[data-edit]').forEach((btn) => btn.addEventListener('click', () => startEdit(ctx, Number(btn.dataset.edit))));
+  ctx.els.table.querySelectorAll('[data-delete]').forEach((btn) => btn.addEventListener('click', () => deleteRecord(ctx, Number(btn.dataset.delete))));
 }
 
 function openModal(ctx, triggerEl){
