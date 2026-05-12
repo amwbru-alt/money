@@ -26,6 +26,8 @@ function confirmAction(text){
 
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]))}
 
+let currentPage = 1;
+
 async function loadCfg(){
   const { ok, status, data } = await ReportFormApi.requestJson('/api/report-form/config');
   if (!ok) throw new Error(data.error || `Ошибка загрузки конфигурации (${status})`);
@@ -35,10 +37,17 @@ async function loadCfg(){
 }
 
 async function loadRows(){
-  const p=new URLSearchParams({q:q.value,category:cat.value,from:from.value,to:to.value});
+  const pageSize = Number(document.getElementById('pageSize')?.value || 20);
+  const offset = (currentPage - 1) * pageSize;
+  const sortBy = document.getElementById('sortBy')?.value || 'createdAt';
+  const sortOrder = document.getElementById('sortOrder')?.value || 'desc';
+  const p=new URLSearchParams({q:q.value,category:cat.value,from:from.value,to:to.value,limit:String(pageSize),offset:String(offset),sortBy,sortOrder});
   const { ok, status, data: d } = await ReportFormApi.requestJson('/api/report-form/submissions?'+p);
   if (!ok) throw new Error(d.error || `Ошибка загрузки заявок (${status})`);
   const items = d.items || [];
+  const total = Number(d.total || 0);
+  const pageInfo = document.getElementById('pageInfo');
+  if (pageInfo) pageInfo.textContent = `Страница ${currentPage} · показано ${items.length} из ${total}`;
   t.innerHTML='<tr><th>Дата</th><th>Город</th><th>ФИО</th><th>Аппарат</th><th>Категория</th><th>В сети</th><th>Описание</th><th>Фото</th><th></th></tr>'+(items.map(r=>`<tr><td>${esc(new Date(r.createdAt).toLocaleString('ru-RU'))}</td><td>${esc(r.city)}</td><td>${esc(r.fio)}</td><td>${esc(r.machineNumber)}</td><td>${esc(r.category)}</td><td>${esc(r.online)}</td><td>${esc(r.description)}</td><td class="adm-photos">${(r.photos||[]).map(p=>`<a href="#" class="photo-link" data-photo="${encodeURIComponent(p)}">Фото</a>`).join('')}</td><td><button class="adm-btn" data-del="${r.id}" type="button" style="min-height:34px;padding:7px 10px;background:#fff;border:1px solid #f1c0c0;color:#c62828">Удалить</button></td></tr>`).join('')||'<tr><td colspan="9">Нет данных</td></tr>');
   renderCategoryStats(items);
   t.querySelectorAll('[data-del]').forEach(btn=>btn.onclick=()=>deleteSubmission(btn.dataset.del));
@@ -100,7 +109,7 @@ function renderCategoryStats(items){
 }
 
 
-loadBtn.onclick=loadRows;
+loadBtn.onclick=()=>{ currentPage = 1; loadRows(); };
 document.getElementById('statsPeriod')?.addEventListener('change', loadRows);
 document.getElementById('statsSort')?.addEventListener('change', loadRows);
 saveCfg.onclick=async()=>{
@@ -127,6 +136,10 @@ document.addEventListener('click', (e)=>{
 });
 photoClose.onclick = ()=> photoModal.classList.remove('open');
 photoModal.onclick = (e)=> { if (e.target === photoModal) photoModal.classList.remove('open'); };
+
+document.getElementById('prevPage')?.addEventListener('click', ()=>{ if (currentPage > 1) { currentPage -= 1; loadRows(); } });
+document.getElementById('nextPage')?.addEventListener('click', ()=>{ currentPage += 1; loadRows(); });
+['pageSize','sortBy','sortOrder'].forEach((id)=>document.getElementById(id)?.addEventListener('change', ()=>{ currentPage = 1; loadRows(); }));
 
 loadCfg().then(loadRows).catch((e)=>{ showToast(e.message || 'Ошибка загрузки report-form-admin', true); });
 
