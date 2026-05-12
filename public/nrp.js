@@ -13,6 +13,12 @@ document.getElementById('closeSidebarNrp')?.addEventListener('click',()=>{
     document.getElementById('mobileSidebarOverlayNrp').classList.remove('open');
 });
 
+
+function setHidden(el, hidden){
+    if (!el) return;
+    el.classList.toggle('is-hidden', Boolean(hidden));
+}
+
 function setUploadTab(tab) {
     const isSingle = tab === 'single';
     document.getElementById('uploadMassPanel')?.classList.toggle('active', !isSingle);
@@ -21,11 +27,18 @@ function setUploadTab(tab) {
     document.getElementById('uploadTabSingle')?.classList.toggle('active', isSingle);
     const massBtn = document.getElementById('uploadCreateBtn');
     const singleBtn = document.getElementById('addBtnDesktop');
-    if (massBtn) massBtn.style.display = isSingle ? 'none' : 'block';
-    if (singleBtn) singleBtn.style.display = isSingle ? 'block' : 'none';
+    setHidden(massBtn, isSingle);
+    setHidden(singleBtn, !isSingle);
 }
-function openUploadModal(){setUploadTab('mass');document.getElementById('uploadModalCard').style.display='block';document.getElementById('uploadOverlay').style.display='block';}
-function closeUploadModal(){document.getElementById('uploadModalCard').style.display='none';document.getElementById('uploadOverlay').style.display='none';}
+function openUploadModal(){
+    setUploadTab('mass');
+    setHidden(document.getElementById('uploadModalCard'), false);
+    setHidden(document.getElementById('uploadOverlay'), false);
+}
+function closeUploadModal(){
+    setHidden(document.getElementById('uploadModalCard'), true);
+    setHidden(document.getElementById('uploadOverlay'), true);
+}
 document.getElementById('openUploadModalBtn')?.addEventListener('click', openUploadModal);
 document.getElementById('openUploadModalBtnMobile')?.addEventListener('click', openUploadModal);
 document.getElementById('closeUploadModalBtn')?.addEventListener('click', closeUploadModal);
@@ -434,7 +447,7 @@ async function previewNrpUpload(inputId) {
     uploadPreviewReady = false;
     const previewEl = document.getElementById('uploadPreviewDesktop');
     if (!previewEl) return;
-    if (!file) { previewEl.style.display = 'none'; return; }
+    if (!file) { setHidden(previewEl, true); return; }
     const form = new FormData();
     form.append('file', file);
     try {
@@ -447,11 +460,11 @@ async function previewNrpUpload(inputId) {
         const missing = (json.missingHeaders || []).map((item) => item.title).join(', ');
         const rowErrors = (json.missingRows || []).map((item) => `строка ${item.row}: ${item.missingFields.join(', ')}`).join('; ');
         previewEl.innerHTML = `<b>Preview импорта</b><br>Найденные колонки: ${escapeHtml(columns)}<br>Будет добавлено: <b>${json.added || 0}</b>, пропущено дублей: <b>${json.skippedDuplicates || 0}</b>, строк в файле: <b>${json.uploaded || 0}</b>${missing ? `<br>Не хватает колонок: ${escapeHtml(missing)}` : ''}${rowErrors ? `<br>Ошибки строк: ${escapeHtml(rowErrors)}` : ''}<br>${json.success ? 'Проверьте цифры и нажмите «Создать слоты» для подтверждения.' : 'Исправьте файл перед загрузкой.'}`;
-        previewEl.style.display = 'block';
+        setHidden(previewEl, false);
     } catch (error) {
         previewEl.classList.add('error');
         previewEl.textContent = error.message;
-        previewEl.style.display = 'block';
+        setHidden(previewEl, false);
     }
 }
 
@@ -474,7 +487,7 @@ async function uploadNrpWithInput(inputId) {
         if (infoEl) infoEl.textContent = info;
         uploadPreviewReady = false;
         const previewEl = document.getElementById('uploadPreviewDesktop');
-        if (previewEl) previewEl.style.display = 'none';
+        setHidden(previewEl, true);
         if (inputId === 'nrpFileDesktop') closeUploadModal();
         if (input) input.value = '';
         await renderTables();
@@ -506,7 +519,7 @@ function bindReasonSelect(selectId, otherId) {
     const other = document.getElementById(otherId);
     if (!select || !other) return;
     const toggle = () => {
-        other.style.display = select.value === 'Другое' ? 'block' : 'none';
+        setHidden(other, select.value !== 'Другое');
         if (select.value !== 'Другое') other.value = '';
     };
     select.addEventListener('change', toggle);
@@ -594,9 +607,9 @@ async function editRow(displayNumber) {
     const row = data.find(r => (r.displayNumber || '') === displayNumber);
     if (!row) return;
 
-    document.getElementById('editFormCard').style.display = 'block';
+    setHidden(document.getElementById('editFormCard'), false);
     const overlay = document.getElementById('editOverlay');
-    if (overlay) overlay.style.display = 'block';
+    setHidden(overlay, false);
 
     document.getElementById('editDisplayNumber').value = row.displayNumber || '';
     document.getElementById('editPlaceName').value = row.placeName || '';
@@ -622,9 +635,9 @@ async function saveEditForm() {
 }
 
 function cancelEditForm() {
-    document.getElementById('editFormCard').style.display = 'none';
+    setHidden(document.getElementById('editFormCard'), true);
     const overlay = document.getElementById('editOverlay');
-    if (overlay) overlay.style.display = 'none';
+    setHidden(overlay, true);
 }
 
 async function markImportant(displayNumber, value) {

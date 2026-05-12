@@ -211,3 +211,15 @@
 8. ✅ `nrp.js`: вынесена окраска user badge через `data-user-color` + `applyUserBadgeColors`.
 9. ✅ `shared-menu.js`: убраны inline-style из logout/user/footer блоков через shared CSS-классы.
 10. ✅ `nrp`: удалён inline `oninput` обработчик, подключены JS-listeners для desktop/mobile поиска + global `window.renderTablesDebounced`.
+
+### 2026-05-12 (итерация: следующие 10 задач, без report-form-admin)
+1. ✅ `nrp.js`: добавлен общий helper `setHidden(el, hidden)` для управления видимостью.
+2. ✅ `nrp.js`: в `setUploadTab` убраны style.display переключения (`uploadCreateBtn/addBtnDesktop`).
+3. ✅ `nrp.js`: `openUploadModal` переведён на class-based visibility (`is-hidden`).
+4. ✅ `nrp.js`: `closeUploadModal` переведён на class-based visibility (`is-hidden`).
+5. ✅ `nrp.js`: upload preview (`previewEl`) переведен с style.display на `setHidden`.
+6. ✅ `nrp.js`: переключение поля «Другое» для причин переведено на `setHidden`.
+7. ✅ `nrp.js`: open edit modal переведен на `setHidden` для form/overlay.
+8. ✅ `nrp.js`: close edit modal переведен на `setHidden` для form/overlay.
+9. ✅ `shared-menu.js`: top user bar переведен с `style.cssText` на CSS-класс `shared-user-topbar`.
+10. ✅ `style.css`: добавлен reusable-класс `shared-user-topbar`.

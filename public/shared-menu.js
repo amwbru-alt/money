@@ -5,7 +5,7 @@
     if(!bar){
       bar=document.createElement('div');
       bar.id='sharedUserTopBar';
-      bar.style.cssText='position:fixed;top:10px;right:18px;z-index:9000;display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #e5e5ea;border-radius:999px;padding:8px 10px;box-shadow:0 4px 12px rgba(0,0,0,.08);font-size:13px;';
+      bar.className='shared-user-topbar';
       document.body.appendChild(bar);
     }
     bar.innerHTML=`<span><b>${user?.login||'—'}</b> · ${user?.role||'—'}</span><button type="button" id="sharedTopLogoutBtn" class="shared-logout-btn-pill">Выйти</button>`;
