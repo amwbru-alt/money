@@ -1,0 +1,89 @@
+function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]))}
+
+async function safeJson(res){
+  const text = await res.text();
+  try { return text ? JSON.parse(text) : {}; } catch { return { raw: text }; }
+}
+
+async function loadCfg(){
+  const resp = await fetch('/api/report-form/config');
+  const data = await safeJson(resp);
+  if (!resp.ok) throw new Error(data.error || `Ошибка загрузки конфигурации (${resp.status})`);
+  cat.innerHTML='<option value="">Все категории</option>'+(data.categoryOptions||[]).map(v=>`<option>${esc(v)}</option>`).join('');
+  fio.value=(data.fioOptions||[]).join('\n');
+  cats.value=(data.categoryOptions||[]).join('\n');
+}
+
+async function loadRows(){
+  const p=new URLSearchParams({q:q.value,category:cat.value,from:from.value,to:to.value});
+  const resp = await fetch('/api/report-form/submissions?'+p);
+  const d = await safeJson(resp);
+  if (!resp.ok) throw new Error(d.error || `Ошибка загрузки заявок (${resp.status})`);
+  const items = d.items || [];
+  t.innerHTML='<tr><th>Дата</th><th>Город</th><th>ФИО</th><th>Аппарат</th><th>Категория</th><th>В сети</th><th>Описание</th><th>Фото</th><th></th></tr>'+(items.map(r=>`<tr><td>${esc(new Date(r.createdAt).toLocaleString('ru-RU'))}</td><td>${esc(r.city)}</td><td>${esc(r.fio)}</td><td>${esc(r.machineNumber)}</td><td>${esc(r.category)}</td><td>${esc(r.online)}</td><td>${esc(r.description)}</td><td class="adm-photos">${(r.photos||[]).map(p=>`<a href="#" class="photo-link" data-photo="${encodeURIComponent(p)}">Фото</a>`).join('')}</td><td><button class="adm-btn" data-del="${r.id}" type="button" style="min-height:34px;padding:7px 10px;background:#fff;border:1px solid #f1c0c0;color:#c62828">Удалить</button></td></tr>`).join('')||'<tr><td colspan="9">Нет данных</td></tr>');
+  renderCategoryStats(items);
+  t.querySelectorAll('[data-del]').forEach(btn=>btn.onclick=()=>deleteSubmission(btn.dataset.del));
+}
+
+
+
+async function deleteSubmission(id){
+  if(!confirm('Удалить заявку?')) return;
+  const resp = await fetch(`/api/report-form/submissions/${id}`, { method:'DELETE' });
+  const data = await safeJson(resp);
+  if(!resp.ok){ alert('Не удалось удалить: ' + (data.error || resp.status)); return; }
+  await loadRows();
+}
+
+function renderCategoryStats(items){
+  const container = document.getElementById('catStats');
+  if (!container) return;
+  if (!items.length) {
+    container.innerHTML = '<div class="adm-sub">Нет данных для статистики</div>';
+    return;
+  }
+
+  const totals = new Map();
+  for (const row of items) {
+    const key = String(row.category || 'Без категории').trim() || 'Без категории';
+    totals.set(key, (totals.get(key) || 0) + 1);
+  }
+
+  const totalCount = items.length;
+  const rows = [...totals.entries()].sort((a,b)=>b[1]-a[1]);
+  container.innerHTML = rows.map(([name,count])=>{
+    const percent = totalCount ? (count/totalCount*100) : 0;
+    const percentText = `${percent.toFixed(1)}%`;
+    return `<div class="adm-stat-row"><div><div class="adm-stat-name">${esc(name)}</div><div class="adm-bar"><div class="adm-bar-fill" style="width:${percent.toFixed(2)}%"></div></div></div><div class="adm-stat-meta">${count} · ${percentText}</div></div>`;
+  }).join('');
+}
+
+loadBtn.onclick=loadRows;
+saveCfg.onclick=async()=>{
+  const payload={
+    fioOptions:fio.value.split(/\n+/).map(x=>x.trim()).filter(Boolean),
+    categoryOptions:cats.value.split(/\n+/).map(x=>x.trim()).filter(Boolean)
+  };
+  const resp = await fetch('/api/report-form/config',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  const data = await safeJson(resp);
+  if (!resp.ok) {
+    alert('Не удалось сохранить: ' + (data.error || resp.status));
+    return;
+  }
+  await loadCfg();
+  alert('Сохранено в БД');
+};
+
+document.addEventListener('click', (e)=>{
+  const link = e.target.closest('.photo-link');
+  if (link) {
+    e.preventDefault();
+    photoPreview.src = decodeURIComponent(link.dataset.photo || "");
+    photoModal.classList.add('open');
+  }
+});
+photoClose.onclick = ()=> photoModal.classList.remove('open');
+photoModal.onclick = (e)=> { if (e.target === photoModal) photoModal.classList.remove('open'); };
+
+loadCfg().then(loadRows).catch((e)=>{ alert(e.message || 'Ошибка загрузки report-form-admin'); });
+
