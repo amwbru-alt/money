@@ -93,7 +93,7 @@ async function init() {
     
     try {
         // Пробуем получить конфигурацию
-        const response = await fetch('/api/public/report-form/config');
+        const response = await fetch('/api/public/report-form/config', { cache: 'no-store' });
         
         if (response.ok) {
             configData = await response.json();
@@ -103,7 +103,11 @@ async function init() {
         }
     } catch (error) {
         console.error('Ошибка загрузки конфигурации:', error);
-        msg.textContent = 'Ошибка загрузки данных формы';
+        const msgElement = document.getElementById('msg');
+        if (msgElement) {
+            msgElement.textContent = 'Не удалось загрузить список из базы, применены значения по умолчанию';
+            msgElement.style.color = '#dc3545';
+        }
     }
     
     // Получаем списки (с запасными значениями)
