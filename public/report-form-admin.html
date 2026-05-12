@@ -46,7 +46,7 @@ async function loadRows(){
   const resp = await fetch('/api/report-form/submissions?'+p);
   const d = await safeJson(resp);
   if (!resp.ok) throw new Error(d.error || `Ошибка загрузки заявок (${resp.status})`);
-  t.innerHTML='<tr><th>Дата</th><th>Город</th><th>ФИО</th><th>Аппарат</th><th>Категория</th><th>В сети</th><th>Описание</th><th>Фото</th></tr>'+((d.items||[]).map(r=>`<tr><td>${esc(new Date(r.createdAt).toLocaleString('ru-RU'))}</td><td>${esc(r.city)}</td><td>${esc(r.fio)}</td><td>${esc(r.machineNumber)}</td><td>${esc(r.category)}</td><td>${esc(r.online)}</td><td>${esc(r.description)}</td><td class="adm-photos">${(r.photos||[]).map(p=>`<a href="#" class="photo-link" data-photo="${esc(p)}">Фото</a>`).join('')}</td></tr>`).join('')||'<tr><td colspan="8">Нет данных</td></tr>');
+  t.innerHTML='<tr><th>Дата</th><th>Город</th><th>ФИО</th><th>Аппарат</th><th>Категория</th><th>В сети</th><th>Описание</th><th>Фото</th></tr>'+((d.items||[]).map(r=>`<tr><td>${esc(new Date(r.createdAt).toLocaleString('ru-RU'))}</td><td>${esc(r.city)}</td><td>${esc(r.fio)}</td><td>${esc(r.machineNumber)}</td><td>${esc(r.category)}</td><td>${esc(r.online)}</td><td>${esc(r.description)}</td><td class="adm-photos">${(r.photos||[]).map(p=>`<a href="#" class="photo-link" data-photo="${encodeURIComponent(p)}">Фото</a>`).join('')}</td></tr>`).join('')||'<tr><td colspan="8">Нет данных</td></tr>');
 }
 
 loadBtn.onclick=loadRows;
@@ -69,7 +69,7 @@ document.addEventListener('click', (e)=>{
   const link = e.target.closest('.photo-link');
   if (link) {
     e.preventDefault();
-    photoPreview.src = link.dataset.photo || "";
+    photoPreview.src = decodeURIComponent(link.dataset.photo || "");
     photoModal.classList.add('open');
   }
 });

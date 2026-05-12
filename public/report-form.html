@@ -36,11 +36,7 @@
         <form id="rf" class="rf-grid">
             <div>
                 <label class="rf-label">* ФИО</label>
-                <select id="fioSelect" class="rf-select" required><option value="">Выберите ФИО</option><option value="__custom">✏️ Другое (ввести вручную)</option></select>
-            </div>
-            <div id="fioCustomWrap" style="display:none">
-                <label class="rf-label">* Введите ФИО</label>
-                <input id="fioCustom" class="rf-input">
+                <select id="fioSelect" class="rf-select" required><option value="">Выберите ФИО</option></select>
             </div>
             
             <div>
@@ -135,13 +131,7 @@ async function init() {
             option.textContent = fio;
             fioSelect.appendChild(option);
         });
-    } else {
-        // Если нет данных, добавляем поле для ручного ввода
-        fioSelect.innerHTML += '<option value="__custom">Ввести вручную</option>';
     }
-    
-    // Добавляем опцию для ручного ввода
-    fioSelect.innerHTML += '<option value="__custom">✏️ Другое (ввести вручную)</option>';
     
     // Заполняем список категорий
     const categorySelect = document.getElementById('category');
@@ -156,18 +146,6 @@ async function init() {
 
 // Обработчик изменения ФИО
 const fioSelect = document.getElementById('fioSelect');
-const fioCustomWrap = document.getElementById('fioCustomWrap');
-const fioCustom = document.getElementById('fioCustom');
-
-fioSelect.addEventListener('change', () => {
-    const isCustom = fioSelect.value === '__custom';
-    fioCustomWrap.style.display = isCustom ? 'block' : 'none';
-    fioCustom.required = isCustom;
-    if (isCustom) {
-        fioCustom.focus();
-    }
-});
-
 // Обработчик выбора файлов
 const photos = document.getElementById('photos');
 const fileName = document.getElementById('fileName');
@@ -212,9 +190,7 @@ rf.onsubmit = async (e) => {
     msg.style.color = '';
     
     // Получаем ФИО
-    let selectedFio = fioSelect.value === '__custom' 
-        ? fioCustom.value.trim() 
-        : fioSelect.value.trim();
+    const selectedFio = fioSelect.value.trim();
     
     const online = document.querySelector('input[name="online"]:checked');
     const files = [...photos.files].slice(0, 5);
@@ -281,7 +257,6 @@ rf.onsubmit = async (e) => {
             
             // Сброс формы
             rf.reset();
-            fioCustomWrap.style.display = 'none';
             fileName.textContent = 'Файлы не выбраны';
             
             // Перезагружаем списки (чтобы обновить динамические данные)
