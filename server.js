@@ -186,7 +186,7 @@ async function getValidBasicAuthUser(req) {
 }
 
 async function requireAuthForActions(req, res, next) {
-    if (req.path === '/login' || req.path === '/logout' || req.path.startsWith('/public/report-form')) return next();
+    if (req.path === '/login' || req.path === '/logout' || req.path.startsWith('/public/report-form') || req.path.startsWith('/api/public/report-form')) return next();
     const isReadOnlyMethod = req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS';
 
     try {
