@@ -1742,3 +1742,8 @@ textarea:focus,
 .adm-stats-controls{display:flex;gap:8px}
 .adm-sub-spaced{margin-bottom:12px}
 .adm-h3-reset{margin:0}
+
+
+.rf-title{margin:0 0 6px;}
+.rf-subtitle{margin-bottom:12px;}
+.adm-error-banner{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:#fee2e2;color:#991b1b;font-size:13px;border:1px solid #fecaca;}

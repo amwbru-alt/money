@@ -42,6 +42,7 @@ function writeStateToUrl(){
 
 
 function showToast(text, isError=false){
+  toggleConfigError('');
   const el = document.getElementById('admToast');
   if(!el) return;
   el.textContent = text;
@@ -70,6 +71,16 @@ function confirmAction(text){
 
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]))}
 
+function toggleConfigError(text){
+  const banner = document.getElementById('cfgError');
+  const retryCfg = document.getElementById('retryCfg');
+  if (banner) {
+    banner.textContent = text || '';
+    banner.hidden = !text;
+  }
+  if (retryCfg) retryCfg.hidden = !text;
+}
+
 let currentPage = 1;
 let isLoadingRows = false;
 let isSavingConfig = false;
@@ -93,6 +104,7 @@ function setRowsLoadingState(loading){
 async function loadCfg(){
   const { ok, status, data } = await ReportFormApi.requestJson('/api/report-form/config');
   if (!ok) throw new Error(data.error || `Ошибка загрузки конфигурации (${status})`);
+  toggleConfigError('');
   cat.innerHTML='<option value="">Все категории</option>'+(data.categoryOptions||[]).map(v=>`<option>${esc(v)}</option>`).join('');
   fio.value=(data.fioOptions||[]).join('\n');
   cats.value=(data.categoryOptions||[]).join('\n');
@@ -243,6 +255,15 @@ document.getElementById('nextPage')?.addEventListener('click', ()=>{ currentPage
 ['pageSize','sortBy','sortOrder','deletedMode'].forEach((id)=>document.getElementById(id)?.addEventListener('change', ()=>{ currentPage = 1; loadRows(); }));
 
 document.getElementById('retryLoad')?.addEventListener('click', ()=>loadRows());
+document.getElementById('retryCfg')?.addEventListener('click', async ()=>{
+  try {
+    await loadCfg();
+    showToast('Настройки успешно загружены');
+  } catch (e) {
+    toggleConfigError(e?.message || 'Не удалось загрузить настройки формы');
+    showToast(e?.message || 'Не удалось загрузить настройки формы', true);
+  }
+});
 
 document.getElementById('csvBtn')?.addEventListener('click', ()=>{
   const includeDeleted = document.getElementById('deletedMode')?.value || 'active';
@@ -265,9 +286,10 @@ readStateFromUrl();
 
 loadCfg().then(loadRows).catch((e)=>{
   setRowsLoadingState(false);
-  showToast(e?.message || 'Не удалось загрузить конфигурацию', true);
+  const message = e?.message || 'Не удалось загрузить конфигурацию';
+  toggleConfigError(message);
+  showToast(message, true);
   const retryBtn = document.getElementById('retryLoad');
   if (retryBtn) retryBtn.style.display = 'inline-flex';
-  showToast(e.message || 'Ошибка загрузки report-form-admin', true);
 });
 

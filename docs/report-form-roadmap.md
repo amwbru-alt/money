@@ -175,3 +175,15 @@
 8. Нормализовать modal close handlers во всех страницах через один helper.
 9. Привести `nrp.js` структуру обработчиков к более читаемому виду (без вложенности).
 10. Обновить roadmap-статусы A/B/C по факту итерации.
+
+### 2026-05-12 (итерация: 10 задач по roadmap)
+1. ✅ `report-form.html`: убран inline-style из заголовка формы (`rf-title`).
+2. ✅ `report-form.html`: убран inline-style из подзаголовка (`rf-subtitle`).
+3. ✅ `style.css`: добавлен общий класс `rf-title` для заголовков формы.
+4. ✅ `style.css`: добавлен общий класс `rf-subtitle` для подзаголовков формы.
+5. ✅ `report-form-admin.html`: добавлен визуальный `cfgError` banner возле блока config.
+6. ✅ `report-form-admin.html`: добавлена кнопка retry `retryCfg` для `loadCfg`.
+7. ✅ `report-form-admin.js`: добавлен helper `toggleConfigError` для единого управления banner/retry.
+8. ✅ `report-form-admin.js`: startup catch `loadCfg` теперь показывает banner + корректный toast без дублей.
+9. ✅ `report-form-admin.js`: добавлен retry-flow для `loadCfg` по кнопке `retryCfg`.
+10. ✅ Добавлены unit-тесты для `url-state.js` (`tests/urlState.test.js`) и включены в `npm test`.
