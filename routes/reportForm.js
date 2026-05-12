@@ -67,16 +67,32 @@ router.get('/report-form/submissions', async (req,res)=>{
   const category = String(req.query.category||'').trim();
   const from = String(req.query.from||'').trim();
   const to = String(req.query.to||'').trim();
+  const limit = Number(req.query.limit);
+  const offset = Number(req.query.offset);
+  const sortBy = String(req.query.sortBy || '').trim();
+  const sortOrder = String(req.query.sortOrder || '').trim();
 
   let rows;
   if (await reportFormDb.isReady()) {
-    rows = await reportFormDb.listSubmissions({ q, category, from, to });
+    rows = await reportFormDb.listSubmissions({ q, category, from, to, limit, offset, sortBy, sortOrder });
   } else {
     rows = getSubmissions();
     if (category) rows = rows.filter(r => r.category === category);
     if (from) rows = rows.filter(r => String(r.createdAt).slice(0,10) >= from);
     if (to) rows = rows.filter(r => String(r.createdAt).slice(0,10) <= to);
     if (q) rows = rows.filter(r => `${r.city} ${r.fio} ${r.machineNumber} ${r.category} ${r.description} ${r.online}`.toLowerCase().includes(q));
+    const fallbackSortBy = sortBy === 'category' ? 'category' : (sortBy === 'fio' ? 'fio' : 'createdAt');
+    const fallbackSortOrder = sortOrder.toLowerCase() === 'asc' ? 1 : -1;
+    rows.sort((a,b)=>{
+      const av = String(a[fallbackSortBy] || '');
+      const bv = String(b[fallbackSortBy] || '');
+      if (fallbackSortBy === 'createdAt') return (new Date(av) - new Date(bv)) * fallbackSortOrder;
+      return av.localeCompare(bv, 'ru') * fallbackSortOrder;
+    });
+    if (Number.isFinite(limit) && limit > 0) {
+      const start = Number.isFinite(offset) && offset > 0 ? offset : 0;
+      rows = rows.slice(start, start + Math.min(limit, 500));
+    }
   }
 
   res.json({ items: rows, total: rows.length });

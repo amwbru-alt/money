@@ -80,10 +80,25 @@ async function listSubmissions(filters = {}) {
   const baseWhere = ['deleted_at IS NULL'];
   const sqlWhere = where.length ? baseWhere.concat(where) : baseWhere;
 
-  const sql = `SELECT id, city, fio, machine_number, category, description, online, photos_json, form_lists_snapshot_json, created_at, updated_at
+  const sortColumns = { createdAt: 'created_at', category: 'category', fio: 'fio' };
+  const sortBy = sortColumns[String(filters.sortBy || '')] || 'created_at';
+  const sortOrder = String(filters.sortOrder || 'desc').toLowerCase() === 'asc' ? 'ASC' : 'DESC';
+
+  let sql = `SELECT id, city, fio, machine_number, category, description, online, photos_json, form_lists_snapshot_json, created_at, updated_at
                FROM report_form_submissions
                WHERE ${sqlWhere.join(' AND ')}
-               ORDER BY created_at DESC`;
+               ORDER BY ${sortBy} ${sortOrder}`;
+
+  const limit = Number(filters.limit);
+  const offset = Number(filters.offset);
+  if (Number.isFinite(limit) && limit > 0) {
+    sql += ' LIMIT ?';
+    params.push(Math.min(limit, 500));
+    if (Number.isFinite(offset) && offset >= 0) {
+      sql += ' OFFSET ?';
+      params.push(offset);
+    }
+  }
 
   const [rows] = await pool.query(sql, params);
   return rows.map((row) => ({
