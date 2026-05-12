@@ -77,6 +77,19 @@ function splitSqlStatements(sql) {
     .filter(Boolean);
 }
 
+
+async function safeSchemaQuery(pool, sql) {
+  try {
+    await pool.query(sql);
+  } catch (error) {
+    if (error?.code === 'ER_DUP_FIELDNAME' || error?.code === 'ER_DUP_KEYNAME') {
+      console.warn(`⚠️ Schema statement skipped (already exists): ${sql}`);
+      return;
+    }
+    throw error;
+  }
+}
+
 async function runMigrations(pool) {
   await pool.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -93,7 +106,15 @@ async function runMigrations(pool) {
     if (rows.length) continue;
     const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
     for (const statement of splitSqlStatements(sql)) {
-      await pool.query(statement);
+      try {
+        await pool.query(statement);
+      } catch (error) {
+        if (error?.code === 'ER_DUP_FIELDNAME' || error?.code === 'ER_DUP_KEYNAME') {
+          console.warn(`⚠️ Migration statement skipped (already exists): ${file}`);
+          continue;
+        }
+        throw error;
+      }
     }
     await pool.query('INSERT INTO schema_migrations (name) VALUES (?)', [file]);
     console.log(`✅ Migration applied: ${file}`);
@@ -259,6 +280,27 @@ async function initDb() {
     }
 
     await pool.query(`INSERT INTO salary_settings (id) VALUES (1) ON DUPLICATE KEY UPDATE id = id`);
+
+    const [rfUpdatedColumns] = await pool.query("SHOW COLUMNS FROM report_form_submissions LIKE 'updated_at'");
+    if (!rfUpdatedColumns.length) {
+      await safeSchemaQuery(pool, "ALTER TABLE report_form_submissions ADD COLUMN updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP");
+    }
+
+    const [rfDeletedColumns] = await pool.query("SHOW COLUMNS FROM report_form_submissions LIKE 'deleted_at'");
+    if (!rfDeletedColumns.length) {
+      await safeSchemaQuery(pool, "ALTER TABLE report_form_submissions ADD COLUMN deleted_at TIMESTAMP NULL DEFAULT NULL");
+    }
+
+    const [rfIdxCategory] = await pool.query("SHOW INDEX FROM report_form_submissions WHERE Key_name = 'idx_rf_active_created_category'");
+    if (!rfIdxCategory.length) {
+      await safeSchemaQuery(pool, "CREATE INDEX idx_rf_active_created_category ON report_form_submissions (deleted_at, created_at, category)");
+    }
+
+    const [rfIdxFio] = await pool.query("SHOW INDEX FROM report_form_submissions WHERE Key_name = 'idx_rf_active_fio_created'");
+    if (!rfIdxFio.length) {
+      await safeSchemaQuery(pool, "CREATE INDEX idx_rf_active_fio_created ON report_form_submissions (deleted_at, fio, created_at)");
+    }
+
     console.log('✅ Database initialized successfully');
     return true;
   } catch (error) {

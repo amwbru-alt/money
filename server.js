@@ -148,6 +148,7 @@ function isCsvExportPath(pathname) {
 
 async function requirePageAuth(req, res, next) {
     const openPaths = ['/login', '/api/login', '/style.css', '/report-form', '/report-form.html'];
+    if (req.path.startsWith('/api/public/report-form')) return next();
     if (openPaths.includes(req.path)) return next();
     try {
         const user = await getSessionUser(req);
@@ -186,7 +187,7 @@ async function getValidBasicAuthUser(req) {
 }
 
 async function requireAuthForActions(req, res, next) {
-    if (req.path === '/login' || req.path === '/logout' || req.path.startsWith('/public/report-form')) return next();
+    if (req.path === '/login' || req.path === '/logout' || req.path.startsWith('/public/report-form') || req.path.startsWith('/api/public/report-form')) return next();
     const isReadOnlyMethod = req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS';
 
     try {
@@ -236,6 +237,7 @@ app.disable('x-powered-by');
 app.use(securityHeaders);
 app.use(express.json({ limit: '1mb' }));
 app.use(requirePageAuth);
+app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
 app.use(express.static('public'));
 app.use('/api', requireAuthForActions);
 
