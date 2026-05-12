@@ -38,7 +38,7 @@ function setRowsLoadingState(loading){
   const nextBtn = document.getElementById('nextPage');
   if (loadBtnEl) loadBtnEl.disabled = loading;
   if (prevBtn) prevBtn.disabled = loading || currentPage <= 1;
-  if (nextBtn) nextBtn.disabled = loading;
+  if (nextBtn) nextBtn.disabled = loading || Boolean(setRowsLoadingState._isLastPage);
   if (loadBtnEl) loadBtnEl.textContent = loading ? 'Загрузка...' : 'Применить';
 }
 
@@ -63,15 +63,19 @@ async function loadRows(){
   const items = d.items || [];
   const total = Number(d.total || 0);
   const pageInfo = document.getElementById('pageInfo');
-  if (pageInfo) pageInfo.textContent = `Страница ${currentPage} · показано ${items.length} из ${total}`;
+  const pageSizeSafe = Number(document.getElementById('pageSize')?.value || 20);
+  const totalPages = Math.max(1, Math.ceil(total / pageSizeSafe));
+  if (pageInfo) pageInfo.textContent = `Страница ${currentPage} / ${totalPages} · показано ${items.length} из ${total}`;
   if (currentPage > 1 && items.length === 0) {
     currentPage -= 1;
     setRowsLoadingState(false);
     return loadRows();
   }
-  t.innerHTML='<tr><th>Дата</th><th>Город</th><th>ФИО</th><th>Аппарат</th><th>Категория</th><th>В сети</th><th>Описание</th><th>Фото</th><th></th></tr>'+(items.map(r=>`<tr><td>${esc(new Date(r.createdAt).toLocaleString('ru-RU'))}</td><td>${esc(r.city)}</td><td>${esc(r.fio)}</td><td>${esc(r.machineNumber)}</td><td>${esc(r.category)}</td><td>${esc(r.online)}</td><td>${esc(r.description)}</td><td class="adm-photos">${(r.photos||[]).map(p=>`<a href="#" class="photo-link" data-photo="${encodeURIComponent(p)}">Фото</a>`).join('')}</td><td><button class="adm-btn" data-del="${r.id}" type="button" style="min-height:34px;padding:7px 10px;background:#fff;border:1px solid #f1c0c0;color:#c62828">Удалить</button></td></tr>`).join('')||'<tr><td colspan="9">Нет данных</td></tr>');
+  t.innerHTML='<tr><th>Дата</th><th>Город</th><th>ФИО</th><th>Аппарат</th><th>Категория</th><th>В сети</th><th>Описание</th><th>Фото</th><th></th></tr>'+(items.map(r=>`<tr><td>${esc(new Date(r.createdAt).toLocaleString('ru-RU'))}</td><td>${esc(r.city)}</td><td>${esc(r.fio)}</td><td>${esc(r.machineNumber)}</td><td>${esc(r.category)}</td><td>${esc(r.online)}</td><td>${esc(r.description)}</td><td class="adm-photos">${(r.photos||[]).map(p=>`<a href="#" class="photo-link" data-photo="${encodeURIComponent(p)}">Фото</a>`).join('')}</td><td><button class="adm-btn adm-btn-danger" data-del="${r.id}" type="button">Удалить</button></td></tr>`).join('')||'<tr><td colspan="9">Нет данных</td></tr>');
   renderCategoryStats(items);
   t.querySelectorAll('[data-del]').forEach(btn=>btn.onclick=()=>deleteSubmission(btn.dataset.del));
+  const pageSizeSafe2 = Number(document.getElementById('pageSize')?.value || 20);
+  setRowsLoadingState._isLastPage = items.length < pageSizeSafe2;
   setRowsLoadingState(false);
 }
 
