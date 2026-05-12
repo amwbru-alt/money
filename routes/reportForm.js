@@ -81,6 +81,24 @@ router.get('/report-form/submissions', async (req,res)=>{
 
   res.json({ items: rows, total: rows.length });
 });
+
+router.delete('/report-form/submissions/:id', async (req,res)=>{
+  const submissionId = Number(req.params.id);
+  if (!Number.isFinite(submissionId) || submissionId <= 0) return res.status(400).json({ error: 'Некорректный id' });
+
+  if (await reportFormDb.isReady()) {
+    const deleted = await reportFormDb.deleteSubmission(submissionId);
+    if (!deleted) return res.status(404).json({ error: 'Заявка не найдена' });
+    return res.json({ success: true });
+  }
+
+  const rows = getSubmissions();
+  const nextRows = rows.filter((r) => Number(r.id) !== submissionId);
+  if (nextRows.length === rows.length) return res.status(404).json({ error: 'Заявка не найдена' });
+  writeJson(submissionsPath, nextRows);
+  return res.json({ success: true });
+});
+
 router.get('/report-form/config', async (_req,res)=>{
   try {
     res.json(await loadConfig());

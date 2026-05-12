@@ -53,10 +53,20 @@ async function loadRows(){
   const d = await safeJson(resp);
   if (!resp.ok) throw new Error(d.error || `Ошибка загрузки заявок (${resp.status})`);
   const items = d.items || [];
-  t.innerHTML='<tr><th>Дата</th><th>Город</th><th>ФИО</th><th>Аппарат</th><th>Категория</th><th>В сети</th><th>Описание</th><th>Фото</th></tr>'+(items.map(r=>`<tr><td>${esc(new Date(r.createdAt).toLocaleString('ru-RU'))}</td><td>${esc(r.city)}</td><td>${esc(r.fio)}</td><td>${esc(r.machineNumber)}</td><td>${esc(r.category)}</td><td>${esc(r.online)}</td><td>${esc(r.description)}</td><td class="adm-photos">${(r.photos||[]).map(p=>`<a href="#" class="photo-link" data-photo="${encodeURIComponent(p)}">Фото</a>`).join('')}</td></tr>`).join('')||'<tr><td colspan="8">Нет данных</td></tr>');
+  t.innerHTML='<tr><th>Дата</th><th>Город</th><th>ФИО</th><th>Аппарат</th><th>Категория</th><th>В сети</th><th>Описание</th><th>Фото</th><th></th></tr>'+(items.map(r=>`<tr><td>${esc(new Date(r.createdAt).toLocaleString('ru-RU'))}</td><td>${esc(r.city)}</td><td>${esc(r.fio)}</td><td>${esc(r.machineNumber)}</td><td>${esc(r.category)}</td><td>${esc(r.online)}</td><td>${esc(r.description)}</td><td class="adm-photos">${(r.photos||[]).map(p=>`<a href="#" class="photo-link" data-photo="${encodeURIComponent(p)}">Фото</a>`).join('')}</td><td><button class="adm-btn" data-del="${r.id}" type="button" style="min-height:34px;padding:7px 10px;background:#fff;border:1px solid #f1c0c0;color:#c62828">Удалить</button></td></tr>`).join('')||'<tr><td colspan="9">Нет данных</td></tr>');
   renderCategoryStats(items);
+  t.querySelectorAll('[data-del]').forEach(btn=>btn.onclick=()=>deleteSubmission(btn.dataset.del));
 }
 
+
+
+async function deleteSubmission(id){
+  if(!confirm('Удалить заявку?')) return;
+  const resp = await fetch(`/api/report-form/submissions/${id}`, { method:'DELETE' });
+  const data = await safeJson(resp);
+  if(!resp.ok){ alert('Не удалось удалить: ' + (data.error || resp.status)); return; }
+  await loadRows();
+}
 
 function renderCategoryStats(items){
   const container = document.getElementById('catStats');

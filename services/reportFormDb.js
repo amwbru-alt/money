@@ -137,10 +137,20 @@ async function saveConfig(config) {
   return true;
 }
 
+
+
+async function deleteSubmission(id) {
+  const pool = await getPool();
+  if (!pool) return null;
+  const [result] = await pool.query('DELETE FROM report_form_submissions WHERE id = ? LIMIT 1', [id]);
+  return result.affectedRows > 0;
+}
+
 module.exports = {
   isReady,
   insertSubmission,
   listSubmissions,
   getConfig,
   saveConfig,
+  deleteSubmission,
 };
