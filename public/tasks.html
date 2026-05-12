@@ -152,7 +152,7 @@ function layout(){return `
 document.getElementById('tasksContentMobile').innerHTML = layout();
 document.getElementById('tasksContentDesktop').innerHTML = layout();
 const root = document.getElementById(window.matchMedia('(max-width: 768px)').matches ? 'tasksContentMobile' : 'tasksContentDesktop');
-const ids=['newCategory','addCategory','displayNumber','placeName','address','status','category','addTask','q','fStatus','fCategory','sort','table','openTaskModal','taskModalOverlay','closeTaskModal','csvFile','csvFileName','importStatus','importCategory','importTasksBtn','importInfo','taskModalTitle','exportFilteredCsvBtn','syncCategory','syncByCategoryBtn','syncInfo'];
+const ids=['newCategory','addCategory','displayNumber','placeName','address','status','category','addTask','q','fStatus','fCategory','sort','table','openTaskModal','taskModalOverlay','closeTaskModal','csvFile','csvFileName','importStatus','importCategory','importTasksBtn','importInfo','taskModalTitle','exportFilteredCsvBtn','syncCategory','syncByCategoryBtn','syncInfo','resetTasksFiltersBtn','retryTasksBtn'];
 const el={}; ids.forEach(id=>el[id]=root.querySelector('#'+id));
 let editingTaskId = null;
 
