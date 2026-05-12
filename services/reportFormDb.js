@@ -77,9 +77,12 @@ async function listSubmissions(filters = {}) {
     params.push(`%${String(filters.q).toLowerCase()}%`);
   }
 
-  const sql = `SELECT id, city, fio, machine_number, category, description, online, photos_json, form_lists_snapshot_json, created_at
+  const baseWhere = ['deleted_at IS NULL'];
+  const sqlWhere = where.length ? baseWhere.concat(where) : baseWhere;
+
+  const sql = `SELECT id, city, fio, machine_number, category, description, online, photos_json, form_lists_snapshot_json, created_at, updated_at
                FROM report_form_submissions
-               ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+               WHERE ${sqlWhere.join(' AND ')}
                ORDER BY created_at DESC`;
 
   const [rows] = await pool.query(sql, params);
@@ -94,6 +97,7 @@ async function listSubmissions(filters = {}) {
     photos: safeJsonParse(row.photos_json, []),
     formListsSnapshot: safeJsonParse(row.form_lists_snapshot_json, {}),
     createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at,
+    updatedAt: row.updated_at instanceof Date ? row.updated_at.toISOString() : row.updated_at,
   }));
 }
 
@@ -142,7 +146,7 @@ async function saveConfig(config) {
 async function deleteSubmission(id) {
   const pool = await getPool();
   if (!pool) return null;
-  const [result] = await pool.query('DELETE FROM report_form_submissions WHERE id = ? LIMIT 1', [id]);
+  const [result] = await pool.query('UPDATE report_form_submissions SET deleted_at = CURRENT_TIMESTAMP WHERE id = ? AND deleted_at IS NULL LIMIT 1', [id]);
   return result.affectedRows > 0;
 }
 
