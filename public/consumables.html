@@ -77,6 +77,7 @@
 
 <script src="/shared-menu.js"></script>
 <script src="/ui-utils.js"></script>
+<script src="/frontend-api.js"></script>
 <script>
 const STATUSES = [
   { value: 'issued', label: 'Выдано', className: 'status-issued' },
@@ -125,8 +126,7 @@ function layoutHost(host){
 }
 
 async function loadRows(ctx){
-  const res = await fetch('/api/consumables');
-  const data = await res.json();
+  const data = await AppApi.getJson('/api/consumables');
   ctx.rows = Array.isArray(data) ? data : [];
   render(ctx);
 }

@@ -13,8 +13,8 @@
 ## Этап A — Базовая архитектура фронта (все страницы)
 - [~] Унифицировать структуру страниц (layout + header + cards + actions) для всех модулей
 - [ ] Вынести общие UI-компоненты (toast, confirm, modal, empty, loading) в общий модуль
-- [ ] Вынести общий API-клиент для всех страниц (единый request/safeJson/error contract)
-- [ ] Ввести единый state-менеджмент фильтров (query params + restore on load)
+- [~] Вынести общий API-клиент для всех страниц (единый request/safeJson/error contract)
+- [~] Ввести единый state-менеджмент фильтров (query params + restore on load)
 - [ ] Подключить общие утилиты в `ui-utils.js` без дублирования между страницами
 
 ## Этап B — Единая дизайн-система
@@ -66,3 +66,9 @@
 8. Добавить единый retry-pattern на сетевых ошибках в списках.
 9. Подготовить checklist mobile UX-аудита для всех модулей.
 10. Обновить этот roadmap с прогрессом по всем модулям, не только report-form.
+
+
+### 2026-05-12 (итерация по multi-module)
+- Добавлен общий `public/frontend-api.js` (safeJson/request/getJson).
+- Подключен в `tasks.html` и `consumables.html`.
+- Частично переведены загрузчики списков на единый API helper (`AppApi.getJson`).
