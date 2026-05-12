@@ -121,14 +121,22 @@ function layoutHost(host){
   host.querySelector('[data-export]').onclick = () => window.location.href = '/api/consumables/export.csv';
   ctx.els.overlay.onclick = (e) => { if(e.target === ctx.els.overlay) closeModal(ctx); };
   ctx.els.save.onclick = () => saveRecord(ctx);
-  [ctx.els.q, ctx.els.statusFilter, ctx.els.sort].forEach(el => el.addEventListener('input', () => render(ctx)));
+  const debouncedRender = (()=>{ let t; return ()=>{ clearTimeout(t); t=setTimeout(()=>render(ctx), 250); }; })();
+  ctx.els.q.addEventListener('input', debouncedRender);
+  [ctx.els.statusFilter, ctx.els.sort].forEach(el => el.addEventListener('input', () => render(ctx)));
   loadRows(ctx);
 }
 
 async function loadRows(ctx){
-  const data = await AppApi.getJson('/api/consumables');
-  ctx.rows = Array.isArray(data) ? data : [];
-  render(ctx);
+  try {
+    ctx.els.table.innerHTML = '<tr><td colspan="7">Загрузка...</td></tr>';
+    const data = await AppApi.getJson('/api/consumables');
+    ctx.rows = Array.isArray(data) ? data : [];
+    render(ctx);
+  } catch (e) {
+    ctx.els.table.innerHTML = '<tr><td colspan="7">Ошибка загрузки расходников</td></tr>';
+    AppUI.notify('Ошибка загрузки расходников','error');
+  }
 }
 
 function filteredRows(ctx){

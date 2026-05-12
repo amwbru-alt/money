@@ -102,7 +102,7 @@ closeSidebarTasks.onclick=()=>{mobileSidebarTasks.classList.remove('open');mobil
 mobileSidebarOverlayTasks.onclick=closeSidebarTasks.onclick;
 mobileSlotsTasks.onclick=()=>go('/'); mobileScheduleTasks.onclick=()=>go('/schedule'); mobileSalaryTasks.onclick=()=>go('/salary'); mobileNrpTasks.onclick=()=>go('/nrp');
 
-let tasks=[], categories=[];
+let tasks=[], categories=[]; let tasksLoading = false;
 function layout(){return `
 <div class="task-card"><div class="task-header"><div class="task-title-wrap"><h2>Управление задачами</h2><button class="task-plus" id="openTaskModal" type="button">+</button></div></div></div>
 <div class="task-card">
@@ -118,7 +118,7 @@ function layout(){return `
   </div>
   <div class="task-import-actions"><button class="task-btn" id="importTasksBtn" type="button">Загрузить CSV</button><a class="task-btn" href="/api/tasks/template.csv">Скачать шаблон</a><span class="task-info" id="importInfo"></span></div>
 </div>
-<div class="task-card"><h3>Фильтры и поиск</h3><div class="task-filter"><input id="q" placeholder="Поиск по номеру, заведению или адресу"><select id="fStatus"><option value="">Все статусы</option><option>Новая</option><option>В работе</option><option>Ожидание</option><option>Завершена</option></select><select id="fCategory"><option value="">Все категории</option></select><select id="sort"><option value="new">Сначала новые</option><option value="old">Сначала старые</option><option value="status">По статусу</option></select></div><div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap"><button class="task-btn" id="exportFilteredCsvBtn">CSV по фильтру</button><select id="syncCategory"><option value="">Категория для синхронизации</option></select><button class="task-btn" id="syncByCategoryBtn" type="button">Синхронизировать с vendings.csv</button><span class="task-info" id="syncInfo"></span></div></div>
+<div class="task-card"><h3>Фильтры и поиск</h3><div class="task-filter"><input id="q" placeholder="Поиск по номеру, заведению или адресу"><select id="fStatus"><option value="">Все статусы</option><option>Новая</option><option>В работе</option><option>Ожидание</option><option>Завершена</option></select><select id="fCategory"><option value="">Все категории</option></select><select id="sort"><option value="new">Сначала новые</option><option value="old">Сначала старые</option><option value="status">По статусу</option></select></div><div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap"><button class="task-btn" id="exportFilteredCsvBtn">CSV по фильтру</button><select id="syncCategory"><option value="">Категория для синхронизации</option></select><button class="task-btn" id="syncByCategoryBtn" type="button">Синхронизировать с vendings.csv</button><button class="task-btn" id="retryTasksBtn" type="button">Повторить загрузку</button><span class="task-info" id="syncInfo"></span></div></div>
 <div class="task-card"><table class="task-table" id="table"></table></div>
 
 <div class="task-modal-overlay" id="taskModalOverlay">
@@ -136,8 +136,8 @@ const ids=['newCategory','addCategory','displayNumber','placeName','address','st
 const el={}; ids.forEach(id=>el[id]=root.querySelector('#'+id));
 let editingTaskId = null;
 
-async function loadCategories(){categories=await AppApi.getJson('/api/tasks/categories');const opts='<option value="">Категория</option>'+categories.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');el.category.innerHTML=opts;el.importCategory.innerHTML=opts;el.fCategory.innerHTML='<option value="">Все категории</option>'+categories.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');if(el.syncCategory)el.syncCategory.innerHTML='<option value="">Категория для синхронизации</option>'+categories.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');}
-async function loadTasks(){tasks=await AppApi.getJson('/api/tasks');render();}
+async function loadCategories(){try{categories=await AppApi.getJson('/api/tasks/categories');const opts='<option value="">Категория</option>'+categories.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');el.category.innerHTML=opts;el.importCategory.innerHTML=opts;el.fCategory.innerHTML='<option value="">Все категории</option>'+categories.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');if(el.syncCategory)el.syncCategory.innerHTML='<option value="">Категория для синхронизации</option>'+categories.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');}catch(e){AppUI.notify('Ошибка загрузки категорий','error');}}
+async function loadTasks(){if(tasksLoading)return;tasksLoading=true;el.table.innerHTML='<tr><td colspan="8">Загрузка...</td></tr>';try{tasks=await AppApi.getJson('/api/tasks');render();}catch(e){el.table.innerHTML='<tr><td colspan="8">Ошибка загрузки. Нажмите Повторить загрузку.</td></tr>';AppUI.notify('Ошибка загрузки задач','error');}finally{tasksLoading=false;}}
 function getStatusDotClass(status){if(status==='Новая')return 'status-new';if(status==='В работе')return 'status-progress';if(status==='Ожидание')return 'status-wait';return 'status-done';}
 function render(){let arr=[...tasks];const qv=el.q.value.toLowerCase().trim();if(qv)arr=arr.filter(t=>`${t.display_number} ${t.place_name} ${t.address}`.toLowerCase().includes(qv));if(el.fStatus.value)arr=arr.filter(t=>t.status===el.fStatus.value);if(el.fCategory.value)arr=arr.filter(t=>String(t.category_id)===el.fCategory.value);if(el.sort.value==='new')arr.sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));if(el.sort.value==='old')arr.sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));if(el.sort.value==='status')arr.sort((a,b)=>a.status.localeCompare(b.status,'ru'));el.table.innerHTML='<tr><th>Заявка</th><th>ID</th><th>Номер</th><th>Заведение</th><th>Адрес</th><th>Статус</th><th>Категория</th><th></th></tr>'+arr.map(t=>`<tr><td><span class="status-dot-round ${getStatusDotClass(t.status)}"></span></td><td>${t.id}</td><td>${t.display_number}</td><td>${t.place_name}</td><td>${t.address||''}</td><td>${t.status}</td><td>${t.category_name}</td><td><button class="edit-btn" data-edit-id="${t.id}" title="Редактировать">✎</button> <button class="delete-btn" data-delete-id="${t.id}" title="Удалить">🗑</button></td></tr>`).join('');
   el.table.querySelectorAll('[data-edit-id]').forEach(btn=>btn.onclick=()=>startEdit(Number(btn.dataset.editId)));
@@ -212,6 +212,8 @@ el.csvFile.addEventListener('change',()=>{
   el.csvFileName.textContent = file ? file.name : 'CSV или TXT до загрузки';
   el.importInfo.textContent = file ? `Файл выбран: ${file.name}` : '';
 });
+el.retryTasksBtn.onclick=()=>loadTasks();
+
 el.importTasksBtn.onclick=async()=>{
   const file = el.csvFile.files[0];
   if(!file){el.importInfo.textContent='Выберите CSV/TXT файл.'; return;}
