@@ -136,6 +136,8 @@ function getUserBadge(record) {
 async function renderTables() {
   const t1 = document.getElementById('nrpTable');
   const t2 = document.getElementById('nrpTableDesktop');
+  if (t1) t1.innerHTML = '<tr><td colspan="9">Загрузка...</td></tr>';
+  if (t2) t2.innerHTML = '<tr><td colspan="9">Загрузка...</td></tr>';
   try {
     const data = await AppApi.getJson('/api/nrp');
 

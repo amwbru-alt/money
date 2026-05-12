@@ -84,3 +84,6 @@
 - consumables: URL-state sync/restore + reset/retry фильтров реализованы.
 
 - nrp: подключен frontend-api, добавлен debounce поиска и retry кнопка.
+
+- Исправлена совместимость миграции 006 для MySQL (без duplicate column ошибок).
+- nrp: добавлены loading/error состояния таблицы с retry-подсказкой.

@@ -93,7 +93,15 @@ async function runMigrations(pool) {
     if (rows.length) continue;
     const sql = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
     for (const statement of splitSqlStatements(sql)) {
-      await pool.query(statement);
+      try {
+        await pool.query(statement);
+      } catch (error) {
+        if (error?.code === 'ER_DUP_FIELDNAME' || error?.code === 'ER_DUP_KEYNAME') {
+          console.warn(`⚠️ Migration statement skipped (already exists): ${file}`);
+          continue;
+        }
+        throw error;
+      }
     }
     await pool.query('INSERT INTO schema_migrations (name) VALUES (?)', [file]);
     console.log(`✅ Migration applied: ${file}`);
