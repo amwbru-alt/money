@@ -58,7 +58,7 @@
 <template id="consumablesTemplate">
   <div class="task-card"><div class="task-header"><div class="task-title-wrap"><h2>Расходники</h2><button class="task-plus" data-open-modal type="button">+</button></div><button class="task-btn" data-export type="button">CSV выгрузка</button></div></div>
   <div class="task-card"><div class="legend"><span class="legend-item"><span class="status-dot-round status-issued"></span>Выдано</span><span class="legend-item"><span class="status-dot-round status-not-returned"></span>Не вернул</span></div></div>
-  <div class="task-card"><h3>Фильтры и поиск</h3><div class="task-filter"><input data-q placeholder="Поиск по ФИО или расходнику"><select data-status-filter></select><select data-sort><option value="new">Сначала новые</option><option value="old">Сначала старые</option><option value="fio">По ФИО</option></select></div></div>
+  <div class="task-card"><h3>Фильтры и поиск</h3><div class="task-filter"><input data-q placeholder="Поиск по ФИО или расходнику"><select data-status-filter></select><select data-sort><option value="new">Сначала новые</option><option value="old">Сначала старые</option><option value="fio">По ФИО</option></select></div><div class="task-toolbar" style="margin-top:10px"><button class="task-btn" data-reset type="button">Сбросить фильтры</button><button class="task-btn" data-retry type="button">Повторить загрузку</button></div></div>
   <div class="task-card"><table class="task-table" data-table></table></div>
   <div class="task-modal-overlay" data-modal-overlay>
     <div class="task-modal">
@@ -91,6 +91,26 @@ function statusOptions(selected){return STATUSES.map(item=>`<option value="${ite
 function go(path){window.location.href=path;}
 function formatDate(value){return value ? new Date(value).toLocaleString('ru-RU') : '—';}
 
+function readConsumablesState(ctx){
+  const params = new URLSearchParams(window.location.search);
+  const q = params.get('cq');
+  const status = params.get('cs');
+  const sort = params.get('cso');
+  if (q !== null) ctx.els.q.value = q;
+  if (status !== null) ctx.els.statusFilter.value = status;
+  if (sort !== null) ctx.els.sort.value = sort;
+}
+
+function writeConsumablesState(ctx){
+  const params = new URLSearchParams(window.location.search);
+  if (ctx.els.q.value) params.set('cq', ctx.els.q.value); else params.delete('cq');
+  if (ctx.els.statusFilter.value) params.set('cs', ctx.els.statusFilter.value); else params.delete('cs');
+  if (ctx.els.sort.value) params.set('cso', ctx.els.sort.value); else params.delete('cso');
+  const query = params.toString();
+  window.history.replaceState(null, '', query ? `?${query}` : window.location.pathname);
+}
+
+
 function layoutHost(host){
   if(!host || mountedHosts.has(host)) return;
   mountedHosts.add(host);
@@ -121,9 +141,18 @@ function layoutHost(host){
   host.querySelector('[data-export]').onclick = () => window.location.href = '/api/consumables/export.csv';
   ctx.els.overlay.onclick = (e) => { if(e.target === ctx.els.overlay) closeModal(ctx); };
   ctx.els.save.onclick = () => saveRecord(ctx);
+  host.querySelector('[data-reset]')?.addEventListener('click', () => {
+    ctx.els.q.value = '';
+    ctx.els.statusFilter.value = '';
+    ctx.els.sort.value = 'new';
+    writeConsumablesState(ctx);
+    render(ctx);
+  });
+  host.querySelector('[data-retry]')?.addEventListener('click', () => loadRows(ctx));
   const debouncedRender = (()=>{ let t; return ()=>{ clearTimeout(t); t=setTimeout(()=>render(ctx), 250); }; })();
   ctx.els.q.addEventListener('input', debouncedRender);
   [ctx.els.statusFilter, ctx.els.sort].forEach(el => el.addEventListener('input', () => render(ctx)));
+  readConsumablesState(ctx);
   loadRows(ctx);
 }
 
@@ -153,6 +182,7 @@ function filteredRows(ctx){
 }
 
 function render(ctx){
+  writeConsumablesState(ctx);
   const rows = filteredRows(ctx);
   ctx.els.table.innerHTML = '<tr><th></th><th>ФИО</th><th>Количество</th><th>Что выдано</th><th>Статус</th><th>Дата</th><th></th></tr>' + rows.map(row => {
     const meta = statusMeta(row.status);

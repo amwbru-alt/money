@@ -80,3 +80,5 @@
 - Добавлены includeDeleted фильтры (API + UI) и upload guardrails (type/size/errors).
 
 - tasks: URL-state sync/restore + reset filters + improved empty-state реализованы.
+
+- consumables: URL-state sync/restore + reset/retry фильтров реализованы.
