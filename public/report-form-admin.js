@@ -1,3 +1,29 @@
+
+function showToast(text, isError=false){
+  const el = document.getElementById('admToast');
+  if(!el) return;
+  el.textContent = text;
+  el.style.background = isError ? '#c62828' : '#1f9d55';
+  el.classList.add('show');
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(()=>el.classList.remove('show'), 2400);
+}
+
+function confirmAction(text){
+  return new Promise((resolve)=>{
+    const wrap = document.getElementById('admConfirm');
+    const yes = document.getElementById('admConfirmYes');
+    const no = document.getElementById('admConfirmNo');
+    const txt = document.getElementById('admConfirmText');
+    if (!wrap || !yes || !no || !txt) return resolve(false);
+    txt.textContent = text;
+    wrap.classList.add('open');
+    const done = (result)=>{ wrap.classList.remove('open'); yes.onclick=null; no.onclick=null; resolve(result); };
+    yes.onclick = ()=>done(true);
+    no.onclick = ()=>done(false);
+  });
+}
+
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]))}
 
 async function loadCfg(){
@@ -21,7 +47,7 @@ async function loadRows(){
 
 
 async function deleteSubmission(id){
-  if(!confirm('Удалить заявку?')) return;
+  if(!(await confirmAction('Удалить заявку?'))) return;
   const { ok, data } = await ReportFormApi.requestJson(`/api/report-form/submissions/${id}`, { method:'DELETE' });
   if(!ok){ alert('Не удалось удалить: ' + (data.error || resp.status)); return; }
   await loadRows();
@@ -58,11 +84,11 @@ saveCfg.onclick=async()=>{
   };
   const { ok, data } = await ReportFormApi.requestJson('/api/report-form/config',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   if (!ok) {
-    alert('Не удалось сохранить: ' + (data.error || resp.status));
+    showToast('Не удалось сохранить: ' + (data.error || resp.status), true);
     return;
   }
   await loadCfg();
-  alert('Сохранено в БД');
+  showToast('Сохранено в БД');
 };
 
 document.addEventListener('click', (e)=>{
@@ -76,5 +102,5 @@ document.addEventListener('click', (e)=>{
 photoClose.onclick = ()=> photoModal.classList.remove('open');
 photoModal.onclick = (e)=> { if (e.target === photoModal) photoModal.classList.remove('open'); };
 
-loadCfg().then(loadRows).catch((e)=>{ alert(e.message || 'Ошибка загрузки report-form-admin'); });
+loadCfg().then(loadRows).catch((e)=>{ showToast(e.message || 'Ошибка загрузки report-form-admin', true); });
 
