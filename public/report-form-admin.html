@@ -5,7 +5,7 @@
 <div class="adm-card"><h2 class="adm-title">Заявки с публичной формы</h2><p class="adm-sub">Поиск, фильтрация, просмотр и экспорт обращений.</p><div class="adm-filter"><input id="q" placeholder="Поиск по ФИО, аппарату, категории, описанию"><select id="cat"></select><input type="date" id="from"><input type="date" id="to"><button class="adm-btn" id="loadBtn" type="button">Применить</button><a class="adm-btn" href="/api/report-form/export.csv" target="_blank">CSV</a></div></div>
 <div class="adm-card"><table class="adm-table" id="t"></table></div>
 <div class="adm-card">
-  <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">Статистика по категориям</h3><select id="statsPeriod" class="adm-select"><option value="all">За всё время</option><option value="30">За 30 дней</option><option value="7">За 7 дней</option></select></div>
+  <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">Статистика по категориям</h3><div style="display:flex;gap:8px"><select id="statsPeriod" class="adm-select"><option value="all">За всё время</option><option value="30">За 30 дней</option><option value="7">За 7 дней</option></select><select id="statsSort" class="adm-select"><option value="count">По количеству</option><option value="name">По алфавиту</option></select></div></div>
   <p class="adm-sub" style="margin-bottom:12px">Категория и шкала заполнения от общего количества заявок.</p>
   <div id="catStats" class="adm-stats"></div>
 </div>

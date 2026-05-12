@@ -80,16 +80,29 @@ function renderCategoryStats(items){
   }
 
   const totalCount = items.length;
-  const rows = [...totals.entries()].sort((a,b)=>b[1]-a[1]);
+  const sortMode = document.getElementById('statsSort')?.value || 'count';
+  const rows = [...totals.entries()].sort((a,b)=> sortMode === 'name' ? String(a[0]).localeCompare(String(b[0]), 'ru') : b[1]-a[1]);
   container.innerHTML = rows.map(([name,count])=>{
     const percent = totalCount ? (count/totalCount*100) : 0;
     const percentText = `${percent.toFixed(1)}%`;
-    return `<div class="adm-stat-row"><div><div class="adm-stat-name">${esc(name)}</div><div class="adm-bar"><div class="adm-bar-fill" style="width:${percent.toFixed(2)}%"></div></div></div><div class="adm-stat-meta">${count} · ${percentText}</div></div>`;
+    return `<div class="adm-stat-row" data-stat-cat="${encodeURIComponent(name)}"><div><div class="adm-stat-name">${esc(name)}</div><div class="adm-bar"><div class="adm-bar-fill" style="width:${percent.toFixed(2)}%"></div></div></div><div class="adm-stat-meta">${count} · ${percentText}</div></div>`;
   }).join('');
+
+  container.querySelectorAll('[data-stat-cat]').forEach((row)=>{
+    row.style.cursor = 'pointer';
+    row.onclick = ()=>{
+      const category = decodeURIComponent(row.dataset.statCat || '');
+      const catFilter = document.getElementById('cat');
+      if (catFilter) catFilter.value = category;
+      loadRows();
+    };
+  });
 }
+
 
 loadBtn.onclick=loadRows;
 document.getElementById('statsPeriod')?.addEventListener('change', loadRows);
+document.getElementById('statsSort')?.addEventListener('change', loadRows);
 saveCfg.onclick=async()=>{
   const payload={
     fioOptions:fio.value.split(/\n+/).map(x=>x.trim()).filter(Boolean),
