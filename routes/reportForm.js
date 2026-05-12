@@ -91,12 +91,18 @@ router.get('/report-form/config', async (_req,res)=>{
 });
 router.put('/report-form/config', async (req,res)=>{
   try {
+    const current = await loadConfig();
+
+    const submittedFio = Array.isArray(req.body?.fioOptions) ? req.body.fioOptions.map(v => String(v || '').trim()).filter(Boolean) : null;
+    const submittedCategories = Array.isArray(req.body?.categoryOptions) ? req.body.categoryOptions.map(v => String(v || '').trim()).filter(Boolean) : null;
+
     const c = {
-      fioOptions: Array.isArray(req.body?.fioOptions) ? req.body.fioOptions : [],
-      categoryOptions: Array.isArray(req.body?.categoryOptions) ? req.body.categoryOptions : [],
+      fioOptions: submittedFio && submittedFio.length ? [...new Set(submittedFio)] : (current.fioOptions || []),
+      categoryOptions: submittedCategories && submittedCategories.length ? [...new Set(submittedCategories)] : (current.categoryOptions || ['NRP', 'Другое']),
     };
+
     await saveConfig(c);
-    res.json({success:true});
+    res.json({success:true, config: c});
   } catch (error) {
     if (error.message === 'DB_NOT_READY') return res.status(503).json({ error: 'База данных недоступна' });
     res.status(500).json({ error: 'Ошибка сохранения конфигурации' });
