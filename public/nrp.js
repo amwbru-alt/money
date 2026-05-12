@@ -61,26 +61,29 @@ async function apiJson(url, options = {}) {
 let uploadPreviewReady = false;
 readNrpStateFromUrl();
 
-document.querySelectorAll('.nrp-tab-btn').forEach((btn) => {
+function initNrpTabs(){
+  document.querySelectorAll('.nrp-tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
-        activeTab = btn.getAttribute('data-tab') || 'tracker';
-        nrpPage = 1;
-        document.querySelectorAll('.nrp-tab-btn').forEach((item) => item.classList.remove('active'));
-        document.querySelectorAll(`.nrp-tab-btn[data-tab="${activeTab}"]`).forEach((item) => item.classList.add('active'));
-        
+      activeTab = btn.getAttribute('data-tab') || 'tracker';
+      nrpPage = 1;
+      document.querySelectorAll('.nrp-tab-btn').forEach((item) => item.classList.remove('active'));
+      document.querySelectorAll(`.nrp-tab-btn[data-tab="${activeTab}"]`).forEach((item) => item.classList.add('active'));
+      renderTables();
+    });
+  });
+}
+
 const renderTablesDebounced = (() => {
-    let timer;
-    return () => {
-        clearTimeout(timer);
-        timer = setTimeout(() => { renderTables(); }, 250);
-    };
+  let timer;
+  return () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { renderTables(); }, 250);
+  };
 })();
 
 document.getElementById('nrpRetryBtn')?.addEventListener('click', () => renderTables());
-
+initNrpTabs();
 renderTables();
-    });
-});
 
 function escapeHtml(value) {
     return String(value || '').replace(/[&<>"']/g, (m) => ({

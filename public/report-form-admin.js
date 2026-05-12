@@ -207,7 +207,7 @@ function renderCategoryStats(items){
   }).join('');
 
   container.querySelectorAll('[data-stat-cat]').forEach((row)=>{
-    row.style.cursor = 'pointer';
+    row.classList.add('adm-stat-clickable');
     row.onclick = ()=>{
       const category = decodeURIComponent(row.dataset.statCat || '');
       const catFilter = document.getElementById('cat');

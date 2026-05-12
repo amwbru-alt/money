@@ -1,11 +1,10 @@
 const assert = require('assert');
-const vm = require('vm');
 const fs = require('fs');
 
 const code = fs.readFileSync('public/url-state.js','utf8');
 const context = { window: { location: { search: '?nq=abc&nt=tracker&np=3' }, history: { replaceState: (_a,_b,url)=>{ context._url = url; } } }, URLSearchParams };
-vm.createContext(context);
-vm.runInContext(code, context);
+const { runInVm } = require('./vmTestHelper');
+runInVm(code, context);
 const state = context.window.UrlState.read(['nq','nt','np']);
 assert.strictEqual(state.nq, 'abc');
 assert.strictEqual(state.nt, 'tracker');

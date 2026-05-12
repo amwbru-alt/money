@@ -1747,3 +1747,5 @@ textarea:focus,
 .rf-subtitle{margin-bottom:12px}
 .adm-cfg-error{min-height:18px;color:#c62828;font-size:13px;margin-bottom:8px}
 .adm-cfg-actions{display:grid;gap:8px}
+
+.adm-stat-clickable{cursor:pointer}

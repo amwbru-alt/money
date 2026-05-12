@@ -225,3 +225,28 @@
 8. Упростить структуру `nrp.js` (выделить функции инициализации).
 9. Вынести admin toast/confirm в общий reusable helper.
 10. Обновить roadmap статусы A/B/C/D после тестовой итерации.
+
+
+### 2026-05-12 (итерация: следующие 10 (helper hardening + smoke))
+1. ✅ Добавлен test helper `tests/vmTestHelper.js` для VM-based browser модулей.
+2. ✅ Обновлены helper-тесты (`urlState`, `adminState`, `nrpUrlState`) на общий VM-helper.
+3. ✅ Добавлен unit-test `tests/uiUtilsBindEsc.test.js` для `AppUI.bindEscClose`.
+4. ✅ Добавлен edge-case test `tests/reportFormAdminStateEdge.test.js`.
+5. ✅ Добавлен smoke-test `tests/reportFormRoutesSortSmoke.test.js`.
+6. ✅ Добавлен smoke-test `tests/reportFormIncludeDeletedSmoke.test.js`.
+7. ✅ Обновлен `npm test` pipeline новыми тестами.
+8. ✅ `report-form-admin.js`: убран inline cursor-style для категорий статистики (через CSS-класс).
+9. ✅ `style.css`: добавлен reusable класс `.adm-stat-clickable`.
+10. ✅ `nrp.js`: упорядочен init-flow табов в `initNrpTabs()` + общий retry/debounce блок.
+
+**Следующие 10 задач**
+1. Убрать remaining inline-style из report-form-admin прогресс-бара.
+2. Добавить интеграционный smoke для retryCfg + cfgError отображения.
+3. Покрыть unit-тестом `AdminState.read` с неполным state.
+4. Вынести confirm/toast admin в `AppUI` и подключить в admin-page.
+5. Добавить тесты на `UrlState.write` с несколькими параметрами и очисткой.
+6. Добавить smoke-тест на наличие auth bypass только для public report-form endpoints.
+7. Добавить проверки soft-delete цепочки list/delete/export.
+8. Упростить `nrp.js` (разделить render и handlers).
+9. Подготовить короткий QA checklist по admin/report-form.
+10. Обновить roadmap статусы этапов A/B/C/D/E.

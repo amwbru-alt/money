@@ -8,7 +8,7 @@
   },
   "scripts": {
     "migrate:nrp-json": "node scripts/migrate-nrp-json-to-mysql.js",
-    "test": "node tests/nrpValidation.test.js && node tests/nrpCsvParsing.test.js && node tests/heatmapService.test.js && node tests/heatmapMeta.test.js && node tests/requestValidation.test.js && node tests/urlState.test.js && node tests/reportFormAdminState.test.js && node tests/nrpUrlState.test.js && node tests/reportFormAdminUrlStateSmoke.test.js && node tests/uploadsStaticConfig.test.js",
+    "test": "node tests/nrpValidation.test.js && node tests/nrpCsvParsing.test.js && node tests/heatmapService.test.js && node tests/heatmapMeta.test.js && node tests/requestValidation.test.js && node tests/urlState.test.js && node tests/reportFormAdminState.test.js && node tests/nrpUrlState.test.js && node tests/reportFormAdminUrlStateSmoke.test.js && node tests/uploadsStaticConfig.test.js && node tests/uiUtilsBindEsc.test.js && node tests/reportFormAdminStateEdge.test.js && node tests/reportFormRoutesSortSmoke.test.js && node tests/reportFormIncludeDeletedSmoke.test.js",
     "test:nrp": "node tests/nrpValidation.test.js && node tests/nrpCsvParsing.test.js",
     "migrate:nrp-json:dry": "node scripts/migrate-nrp-json-to-mysql.js --dry-run",
     "migrate:nrp-json:jsondry": "node scripts/migrate-nrp-json-to-mysql.js --dry-run --json",

@@ -1,12 +1,11 @@
 const assert = require('assert');
-const vm = require('vm');
 const fs = require('fs');
 
 const code = fs.readFileSync('public/admin-state.js','utf8');
 let payload = null;
 const context = { window: { UrlState: { read: ()=>({q:'abc',page:'2'}), write: (p)=>{ payload = p; } } } };
-vm.createContext(context);
-vm.runInContext(code, context);
+const { runInVm } = require('./vmTestHelper');
+runInVm(code, context);
 
 const state = context.window.AdminState.read(['q','cat'],'page');
 assert.strictEqual(state.q, 'abc');
