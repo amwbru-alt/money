@@ -15,7 +15,7 @@
 .adm-table th,.adm-table td{padding:10px;border-bottom:1px solid var(--border-color);vertical-align:top;text-align:left}
 .adm-table tr:hover td{background:var(--bg-hover)}
 .adm-photos a{display:inline-block;margin-right:6px;color:#2b6cb0;font-weight:600}
-.adm-grid-two{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:start}
+.adm-grid-two{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:start}.adm-stats{display:grid;gap:10px}.adm-stat-row{display:grid;grid-template-columns:minmax(120px,1fr) 110px;gap:10px;align-items:center}.adm-stat-name{font-weight:600}.adm-stat-meta{text-align:right;color:var(--text-secondary);font-weight:600}.adm-bar{height:8px;background:#ececf2;border-radius:999px;overflow:hidden;margin-top:6px}.adm-bar-fill{height:100%;background:linear-gradient(90deg,#4a78ff,#5a8dff)}
 .photo-modal{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;z-index:9999;padding:16px}.photo-modal.open{display:flex}.photo-modal img{max-width:min(100%,980px);max-height:88vh;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.35)}.photo-modal .close{position:absolute;top:12px;right:16px;background:#fff;border:0;border-radius:10px;padding:8px 10px;cursor:pointer;font-weight:700}
 @media(max-width:980px){.adm-filter{grid-template-columns:1fr 1fr}.adm-grid-two{grid-template-columns:1fr}.adm-btn{width:100%}}
 @media(max-width:768px){.adm-wrap{padding:12px}.adm-card{padding:12px;border-radius:14px}.adm-title{font-size:20px}.adm-filter{grid-template-columns:1fr}.adm-table,.adm-table tbody,.adm-table tr,.adm-table td{display:block;width:100%;box-sizing:border-box}.adm-table tr:first-child{display:none}.adm-table tr{background:#fff;border:1px solid var(--border-color);border-radius:14px;margin-bottom:10px;padding:10px;box-shadow:var(--shadow-sm)}.adm-table td{border:0;padding:6px 0}.adm-table td::before{display:block;margin-bottom:3px;color:var(--text-secondary);font-size:11px;font-weight:800;text-transform:uppercase}.adm-table td:nth-child(1)::before{content:'Дата'}.adm-table td:nth-child(2)::before{content:'Город'}.adm-table td:nth-child(3)::before{content:'ФИО'}.adm-table td:nth-child(4)::before{content:'Аппарат'}.adm-table td:nth-child(5)::before{content:'Категория'}.adm-table td:nth-child(6)::before{content:'В сети'}.adm-table td:nth-child(7)::before{content:'Описание'}.adm-table td:nth-child(8)::before{content:'Фото'}}
@@ -23,6 +23,12 @@
 <body data-page="tasks"><div class="desktop-container"><div class="desktop-wrapper"><aside class="desktop-sidebar" id="sharedDesktopSidebar"></aside><main class="desktop-main"><div class="adm-wrap">
 <div class="adm-card"><h2 class="adm-title">Заявки с публичной формы</h2><p class="adm-sub">Поиск, фильтрация, просмотр и экспорт обращений.</p><div class="adm-filter"><input id="q" placeholder="Поиск по ФИО, аппарату, категории, описанию"><select id="cat"></select><input type="date" id="from"><input type="date" id="to"><button class="adm-btn" id="loadBtn" type="button">Применить</button><a class="adm-btn" href="/api/report-form/export.csv" target="_blank">CSV</a></div></div>
 <div class="adm-card"><table class="adm-table" id="t"></table></div>
+<div class="adm-card">
+  <h3 style="margin:0 0 10px">Статистика по категориям</h3>
+  <p class="adm-sub" style="margin-bottom:12px">Категория и шкала заполнения от общего количества заявок.</p>
+  <div id="catStats" class="adm-stats"></div>
+</div>
+
 <div class="adm-card"><h3 style="margin-top:0">Настройка формы (для админов)</h3><p class="rf-note">Списки для поля ФИО и выпадающего списка категорий.</p><div class="adm-grid-two"><textarea id="fio" rows="8" placeholder="ФИО, по одному в строке"></textarea><textarea id="cats" rows="8" placeholder="Категории, по одной в строке"></textarea><button class="adm-btn" id="saveCfg" type="button">Сохранить</button></div></div>
 </div></main></div></div><div id="photoModal" class="photo-modal"><button class="close" id="photoClose" type="button">✕</button><img id="photoPreview" alt="Фото заявки"></div><script src="/shared-menu.js"></script>
 <script>function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]))}
@@ -46,7 +52,33 @@ async function loadRows(){
   const resp = await fetch('/api/report-form/submissions?'+p);
   const d = await safeJson(resp);
   if (!resp.ok) throw new Error(d.error || `Ошибка загрузки заявок (${resp.status})`);
-  t.innerHTML='<tr><th>Дата</th><th>Город</th><th>ФИО</th><th>Аппарат</th><th>Категория</th><th>В сети</th><th>Описание</th><th>Фото</th></tr>'+((d.items||[]).map(r=>`<tr><td>${esc(new Date(r.createdAt).toLocaleString('ru-RU'))}</td><td>${esc(r.city)}</td><td>${esc(r.fio)}</td><td>${esc(r.machineNumber)}</td><td>${esc(r.category)}</td><td>${esc(r.online)}</td><td>${esc(r.description)}</td><td class="adm-photos">${(r.photos||[]).map(p=>`<a href="#" class="photo-link" data-photo="${encodeURIComponent(p)}">Фото</a>`).join('')}</td></tr>`).join('')||'<tr><td colspan="8">Нет данных</td></tr>');
+  const items = d.items || [];
+  t.innerHTML='<tr><th>Дата</th><th>Город</th><th>ФИО</th><th>Аппарат</th><th>Категория</th><th>В сети</th><th>Описание</th><th>Фото</th></tr>'+(items.map(r=>`<tr><td>${esc(new Date(r.createdAt).toLocaleString('ru-RU'))}</td><td>${esc(r.city)}</td><td>${esc(r.fio)}</td><td>${esc(r.machineNumber)}</td><td>${esc(r.category)}</td><td>${esc(r.online)}</td><td>${esc(r.description)}</td><td class="adm-photos">${(r.photos||[]).map(p=>`<a href="#" class="photo-link" data-photo="${encodeURIComponent(p)}">Фото</a>`).join('')}</td></tr>`).join('')||'<tr><td colspan="8">Нет данных</td></tr>');
+  renderCategoryStats(items);
+}
+
+
+function renderCategoryStats(items){
+  const container = document.getElementById('catStats');
+  if (!container) return;
+  if (!items.length) {
+    container.innerHTML = '<div class="adm-sub">Нет данных для статистики</div>';
+    return;
+  }
+
+  const totals = new Map();
+  for (const row of items) {
+    const key = String(row.category || 'Без категории').trim() || 'Без категории';
+    totals.set(key, (totals.get(key) || 0) + 1);
+  }
+
+  const totalCount = items.length;
+  const rows = [...totals.entries()].sort((a,b)=>b[1]-a[1]);
+  container.innerHTML = rows.map(([name,count])=>{
+    const percent = totalCount ? (count/totalCount*100) : 0;
+    const percentText = `${percent.toFixed(1)}%`;
+    return `<div class="adm-stat-row"><div><div class="adm-stat-name">${esc(name)}</div><div class="adm-bar"><div class="adm-bar-fill" style="width:${percent.toFixed(2)}%"></div></div></div><div class="adm-stat-meta">${count} · ${percentText}</div></div>`;
+  }).join('');
 }
 
 loadBtn.onclick=loadRows;
