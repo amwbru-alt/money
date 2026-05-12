@@ -1734,3 +1734,11 @@ textarea:focus,
 .app-modal-footer{position:absolute;left:12px;right:12px;bottom:16px}
 .app-btn-primary-wide{width:100%;border-radius:16px;padding:12px;background:#f8dd00}
 .app-toolbar-spaced{margin-top:10px}
+
+.adm-filter-secondary{grid-template-columns:1fr 1fr auto auto auto}
+.adm-page-info{margin-top:8px}
+.adm-retry{display:none;margin-top:8px}
+.adm-stats-head{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.adm-stats-controls{display:flex;gap:8px}
+.adm-sub-spaced{margin-bottom:12px}
+.adm-h3-reset{margin:0}

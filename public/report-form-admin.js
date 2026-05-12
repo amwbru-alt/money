@@ -1,13 +1,13 @@
 
 function readStateFromUrl(){
-  const params = new URLSearchParams(window.location.search);
-  const mapping = ['q','cat','from','to','sortBy','sortOrder','pageSize','statsPeriod','statsSort'];
+  const mapping = ['q','cat','from','to','sortBy','sortOrder','pageSize','statsPeriod','statsSort','deletedMode'];
+  const state = window.UrlState?.read([...mapping,'page']) || {};
   mapping.forEach((id)=>{
     const el = document.getElementById(id);
-    const v = params.get(id);
-    if (el && v !== null) el.value = v;
+    const v = state[id];
+    if (el && v !== undefined) el.value = v;
   });
-  const page = Number(params.get('page'));
+  const page = Number(state.page);
   currentPage = Number.isFinite(page) && page > 0 ? Math.floor(page) : 1;
 }
 
@@ -26,12 +26,15 @@ function resetFilters(){
 }
 
 function writeStateToUrl(){
-  const params = new URLSearchParams();
+  const values = {};
   ['q','cat','from','to','sortBy','sortOrder','pageSize','statsPeriod','statsSort','deletedMode'].forEach((id)=>{
     const el = document.getElementById(id);
-    if (el && el.value) params.set(id, el.value);
+    values[id] = el ? el.value : '';
   });
-  if (currentPage > 1) params.set('page', String(currentPage));
+  values.page = currentPage > 1 ? String(currentPage) : '';
+  if (window.UrlState?.write) return window.UrlState.write(values);
+  const params = new URLSearchParams();
+  Object.entries(values).forEach(([k,v])=>{ if (v) params.set(k,v); });
   const q = params.toString();
   const next = q ? `?${q}` : window.location.pathname;
   window.history.replaceState(null, '', next);
@@ -57,7 +60,9 @@ function confirmAction(text){
     if (!wrap || !yes || !no || !txt) return resolve(false);
     txt.textContent = text;
     wrap.classList.add('open');
-    const done = (result)=>{ wrap.classList.remove('open'); yes.onclick=null; no.onclick=null; resolve(result); };
+    const onKey = (e)=>{ if (e.key === 'Escape') done(false); };
+    const done = (result)=>{ wrap.classList.remove('open'); yes.onclick=null; no.onclick=null; document.removeEventListener('keydown', onKey); resolve(result); };
+    document.addEventListener('keydown', onKey);
     yes.onclick = ()=>done(true);
     no.onclick = ()=>done(false);
   });
@@ -144,7 +149,7 @@ async function deleteSubmission(id){
   if (isLoadingRows) return;
   if(!(await confirmAction('Удалить заявку?'))) return;
   const { ok, data } = await ReportFormApi.requestJson(`/api/report-form/submissions/${id}`, { method:'DELETE' });
-  if(!ok){ alert('Не удалось удалить: ' + (data.error || resp.status)); return; }
+  if(!ok){ showToast('Не удалось удалить: ' + (data.error || 'Ошибка запроса'), true); return; }
   await loadRows();
 }
 
@@ -208,7 +213,7 @@ saveCfg.onclick=async()=>{
   };
   const { ok, data } = await ReportFormApi.requestJson('/api/report-form/config',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
   if (!ok) {
-    showToast('Не удалось сохранить: ' + (data.error || resp.status), true);
+    showToast('Не удалось сохранить: ' + (data.error || 'Ошибка запроса'), true);
     isSavingConfig = false;
     saveCfg.disabled = false;
     return;
@@ -219,16 +224,19 @@ saveCfg.onclick=async()=>{
   saveCfg.disabled = false;
 };
 
+let lastPhotoTrigger = null;
 document.addEventListener('click', (e)=>{
   const link = e.target.closest('.photo-link');
   if (link) {
     e.preventDefault();
+    lastPhotoTrigger = e.target;
     photoPreview.src = decodeURIComponent(link.dataset.photo || "");
     photoModal.classList.add('open');
   }
 });
-photoClose.onclick = ()=> photoModal.classList.remove('open');
-photoModal.onclick = (e)=> { if (e.target === photoModal) photoModal.classList.remove('open'); };
+function closePhotoModal(){ photoModal.classList.remove('open'); if (lastPhotoTrigger && typeof lastPhotoTrigger.focus === "function") lastPhotoTrigger.focus(); }
+photoClose.onclick = ()=> closePhotoModal();
+photoModal.onclick = (e)=> { if (e.target === photoModal) closePhotoModal(); };
 
 document.getElementById('prevPage')?.addEventListener('click', ()=>{ if (currentPage > 1) { currentPage -= 1; loadRows(); } });
 document.getElementById('nextPage')?.addEventListener('click', ()=>{ currentPage += 1; loadRows(); });
@@ -249,7 +257,7 @@ document.getElementById('q')?.addEventListener('input', debouncedLoad);
 
 document.addEventListener('keydown', (e)=>{
   if (e.key !== 'Escape') return;
-  photoModal.classList.remove('open');
+  closePhotoModal();
   document.getElementById('admConfirm')?.classList.remove('open');
 });
 
@@ -257,6 +265,7 @@ readStateFromUrl();
 
 loadCfg().then(loadRows).catch((e)=>{
   setRowsLoadingState(false);
+  showToast(e?.message || 'Не удалось загрузить конфигурацию', true);
   const retryBtn = document.getElementById('retryLoad');
   if (retryBtn) retryBtn.style.display = 'inline-flex';
   showToast(e.message || 'Ошибка загрузки report-form-admin', true);

@@ -150,3 +150,28 @@
 8. ✅ `nrp`: добавлен sync `np` (page) в URL-state.
 9. ✅ `nrp`: добавлен restore active tab class при старте из URL-state.
 10. ✅ Обновлены roadmap/checklist статусы по A/C этапам.
+
+
+### 2026-05-12 (итерация: 10 задач (admin/report-form polish))
+1. ✅ `report-form-admin.html`: подключен `url-state.js`.
+2. ✅ `report-form-admin.js`: readState переведен на `UrlState.read`.
+3. ✅ `report-form-admin.js`: writeState переведен на `UrlState.write`.
+4. ✅ Исправлен delete-flow: убран `alert`, добавлен `showToast` (и убран `resp` undefined).
+5. ✅ Исправлен saveCfg error fallback (`resp` undefined -> safe message).
+6. ✅ `confirmAction`: добавлено закрытие по `Esc`.
+7. ✅ `photoModal`: добавлен focus restore при закрытии.
+8. ✅ `report-form-admin`: `pageInfo` получил `aria-live=polite`.
+9. ✅ Убрана часть inline-style в `report-form-admin.html` через новые CSS-классы.
+10. ✅ Startup catch для `loadCfg()` теперь показывает toast-ошибку.
+
+**Следующие 10 задач**
+1. Убрать remaining inline-style из `report-form.html` заголовков.
+2. Убрать remaining inline-style из `report-form-admin` (точечно).
+3. Вынести `read/write state` хелпер в общий util для admin pages.
+4. Добавить unit-тесты для `url-state.js`.
+5. Добавить smoke test сценарий для `report-form-admin` фильтров+url-state.
+6. Добавить retry отдельный для `loadCfg` (не только `loadRows`).
+7. Добавить визуальный banner ошибки рядом с config блоком.
+8. Нормализовать modal close handlers во всех страницах через один helper.
+9. Привести `nrp.js` структуру обработчиков к более читаемому виду (без вложенности).
+10. Обновить roadmap-статусы A/B/C по факту итерации.
