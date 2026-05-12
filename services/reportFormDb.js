@@ -85,8 +85,47 @@ async function listSubmissions(filters = {}) {
   }));
 }
 
+
+
+async function getConfig() {
+  const pool = await getPool();
+  if (!pool) return null;
+
+  const [rows] = await pool.query(`SELECT fio_options_json, category_options_json
+                                   FROM report_form_config
+                                   WHERE id = 1
+                                   LIMIT 1`);
+  if (!rows.length) return { fioOptions: [], categoryOptions: ['NRP', 'Другое'] };
+
+  return {
+    fioOptions: JSON.parse(rows[0].fio_options_json || '[]'),
+    categoryOptions: JSON.parse(rows[0].category_options_json || '["NRP","Другое"]'),
+  };
+}
+
+async function saveConfig(config) {
+  const pool = await getPool();
+  if (!pool) return false;
+
+  const fioOptions = Array.isArray(config?.fioOptions) ? config.fioOptions : [];
+  const categoryOptions = Array.isArray(config?.categoryOptions) ? config.categoryOptions : ['NRP', 'Другое'];
+
+  await pool.query(
+    `INSERT INTO report_form_config (id, fio_options_json, category_options_json)
+     VALUES (1, ?, ?)
+     ON DUPLICATE KEY UPDATE
+       fio_options_json = VALUES(fio_options_json),
+       category_options_json = VALUES(category_options_json)`,
+    [JSON.stringify(fioOptions), JSON.stringify(categoryOptions)],
+  );
+
+  return true;
+}
+
 module.exports = {
   isReady,
   insertSubmission,
   listSubmissions,
+  getConfig,
+  saveConfig,
 };

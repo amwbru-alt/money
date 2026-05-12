@@ -16,16 +16,32 @@ const upload = multer({ storage: multer.diskStorage({ destination: (_r,_f,cb)=>c
 
 function readJson(file, fallback){ try { return JSON.parse(fs.readFileSync(file,'utf8')); } catch { return fallback; } }
 function writeJson(file, value){ fs.mkdirSync(path.dirname(file), {recursive:true}); fs.writeFileSync(file, JSON.stringify(value,null,2)); }
-function getConfig(){ return readJson(configPath, { fioOptions: [], categoryOptions: ['NRP', 'Другое'] }); }
+function getConfigFromFile(){ return readJson(configPath, { fioOptions: [], categoryOptions: ['NRP', 'Другое'] }); }
 function getSubmissions(){ return readJson(submissionsPath, []); }
 
-router.get('/public/report-form/config', (_req,res)=> res.json(getConfig()));
+async function loadConfig() {
+  if (await reportFormDb.isReady()) {
+    const dbConfig = await reportFormDb.getConfig();
+    if (dbConfig) return dbConfig;
+  }
+  return getConfigFromFile();
+}
+
+async function saveConfig(config) {
+  if (await reportFormDb.isReady()) {
+    await reportFormDb.saveConfig(config);
+    return;
+  }
+  writeJson(configPath, config);
+}
+
+router.get('/public/report-form/config', async (_req,res)=> res.json(await loadConfig()));
 router.post('/public/report-form/submit', upload.array('photos',5), async (req,res)=>{
   const { city = '', fio, machineNumber, category, description, online } = req.body || {};
   const photos = (req.files || []).map(f => `/uploads/report-form/${path.basename(f.path)}`);
   if (!fio || !machineNumber || !category || !online) return res.status(400).json({ error:'Заполните обязательные поля' });
   if (!photos.length) return res.status(400).json({ error:'Минимум 1 фото обязательно' });
-    const config = getConfig();
+    const config = await loadConfig();
   const formListsSnapshot = {
     fioOptions: Array.isArray(config.fioOptions) ? config.fioOptions : [],
     categoryOptions: Array.isArray(config.categoryOptions) ? config.categoryOptions : [],
@@ -62,8 +78,15 @@ router.get('/report-form/submissions', async (req,res)=>{
 
   res.json({ items: rows, total: rows.length });
 });
-router.get('/report-form/config', (_req,res)=> res.json(getConfig()));
-router.put('/report-form/config', (req,res)=>{ const c=getConfig(); c.fioOptions=req.body?.fioOptions||[]; c.categoryOptions=req.body?.categoryOptions||[]; writeJson(configPath,c); res.json({success:true}); });
+router.get('/report-form/config', async (_req,res)=> res.json(await loadConfig()));
+router.put('/report-form/config', async (req,res)=>{
+  const c = {
+    fioOptions: req.body?.fioOptions || [],
+    categoryOptions: req.body?.categoryOptions || [],
+  };
+  await saveConfig(c);
+  res.json({success:true});
+});
 router.get('/report-form/export.csv', async (req,res)=>{
   const rows = (await reportFormDb.isReady()) ? await reportFormDb.listSubmissions() : getSubmissions();
   const csv = buildCsv(
