@@ -74,3 +74,5 @@
 - Частично переведены загрузчики списков на единый API helper (`AppApi.getJson`).
 
 - URL-state для report-form-admin добавлен (restore + replaceState).
+
+- Добавлен быстрый сброс фильтров в report-form-admin (с очисткой URL-state).

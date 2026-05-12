@@ -8,7 +8,20 @@ function readStateFromUrl(){
     if (el && v !== null) el.value = v;
   });
   const page = Number(params.get('page'));
-  if (Number.isFinite(page) && page > 0) currentPage = page;
+  currentPage = Number.isFinite(page) && page > 0 ? Math.floor(page) : 1;
+}
+
+
+function resetFilters(){
+  ['q','cat','from','to'].forEach((id)=>{ const el=document.getElementById(id); if(el) el.value=''; });
+  const sortBy = document.getElementById('sortBy'); if (sortBy) sortBy.value = 'createdAt';
+  const sortOrder = document.getElementById('sortOrder'); if (sortOrder) sortOrder.value = 'desc';
+  const pageSize = document.getElementById('pageSize'); if (pageSize) pageSize.value = '20';
+  const statsPeriod = document.getElementById('statsPeriod'); if (statsPeriod) statsPeriod.value = 'all';
+  const statsSort = document.getElementById('statsSort'); if (statsSort) statsSort.value = 'count';
+  currentPage = 1;
+  writeStateToUrl();
+  loadRows();
 }
 
 function writeStateToUrl(){
@@ -220,6 +233,7 @@ document.getElementById('nextPage')?.addEventListener('click', ()=>{ currentPage
 ['pageSize','sortBy','sortOrder'].forEach((id)=>document.getElementById(id)?.addEventListener('change', ()=>{ currentPage = 1; loadRows(); }));
 
 document.getElementById('retryLoad')?.addEventListener('click', ()=>loadRows());
+document.getElementById('resetFilters')?.addEventListener('click', resetFilters);
 
 const debouncedLoad = (()=>{ let t; return ()=>{ clearTimeout(t); t=setTimeout(()=>{ currentPage = 1; loadRows(); }, 300); }; })();
 document.getElementById('q')?.addEventListener('input', debouncedLoad);
