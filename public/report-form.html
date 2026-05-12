@@ -103,11 +103,6 @@ async function init() {
         }
     } catch (error) {
         console.error('Ошибка загрузки конфигурации:', error);
-        const msgElement = document.getElementById('msg');
-        if (msgElement) {
-            msgElement.textContent = 'Не удалось загрузить список из базы, применены значения по умолчанию';
-            msgElement.style.color = '#dc3545';
-        }
     }
     
     // Получаем списки (с запасными значениями)
