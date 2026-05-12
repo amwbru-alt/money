@@ -15,6 +15,7 @@
     ] },
     { title: 'Система', items: [
       { page: 'settings', label: 'Настройки', path: '/settings', icon: '⚙' },
+      { page: 'form-admin', label: 'Формы', path: '/report-form-admin', icon: '📝' },
     ] },
   ];
   const ITEMS = MENU_GROUPS.flatMap((group) => group.items);
