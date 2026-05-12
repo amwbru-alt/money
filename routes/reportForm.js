@@ -30,7 +30,6 @@ async function loadConfig() {
 async function saveConfig(config) {
   if (await reportFormDb.isReady()) {
     await reportFormDb.saveConfig(config);
-    return;
   }
   writeJson(configPath, config);
 }
