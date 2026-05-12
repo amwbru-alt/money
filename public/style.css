@@ -1723,3 +1723,7 @@ textarea:focus,
 .adm-select{padding:9px 11px;border:1px solid var(--border-color);border-radius:10px;background:#fff;font:inherit;min-width:150px}
 
 .adm-btn-danger{min-height:34px;padding:7px 10px;background:#fff;border:1px solid #f1c0c0;color:#c62828}
+
+
+.adm-loading{padding:14px;border:1px dashed var(--border-color);border-radius:12px;background:#fff;color:var(--text-secondary);text-align:center}
+.adm-empty{padding:14px;border:1px solid var(--border-color);border-radius:12px;background:#fff;color:var(--text-secondary);text-align:center}

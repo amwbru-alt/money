@@ -40,6 +40,10 @@ function setRowsLoadingState(loading){
   if (prevBtn) prevBtn.disabled = loading || currentPage <= 1;
   if (nextBtn) nextBtn.disabled = loading || Boolean(setRowsLoadingState._isLastPage);
   if (loadBtnEl) loadBtnEl.textContent = loading ? 'Загрузка...' : 'Применить';
+  ['q','cat','from','to','sortBy','sortOrder','pageSize','statsPeriod','statsSort'].forEach((id)=>{
+    const el = document.getElementById(id);
+    if (el) el.disabled = loading;
+  });
 }
 
 async function loadCfg(){
@@ -53,6 +57,13 @@ async function loadCfg(){
 async function loadRows(){
   if (isLoadingRows) return;
   setRowsLoadingState(true);
+  try {
+  const stats = document.getElementById('catStats');
+  t.innerHTML = "<tr><td colspan=\"9\"><div class=\"adm-loading\">Загрузка заявок...</div></td></tr>";
+  if (stats) stats.innerHTML = "<div class=\"adm-loading\">Считаем статистику...</div>";
+  const retryBtn = document.getElementById('retryLoad');
+  if (retryBtn) retryBtn.style.display = 'none';
+
   const pageSize = Number(document.getElementById('pageSize')?.value || 20);
   const offset = (currentPage - 1) * pageSize;
   const sortBy = document.getElementById('sortBy')?.value || 'createdAt';
@@ -71,12 +82,19 @@ async function loadRows(){
     setRowsLoadingState(false);
     return loadRows();
   }
-  t.innerHTML='<tr><th>Дата</th><th>Город</th><th>ФИО</th><th>Аппарат</th><th>Категория</th><th>В сети</th><th>Описание</th><th>Фото</th><th></th></tr>'+(items.map(r=>`<tr><td>${esc(new Date(r.createdAt).toLocaleString('ru-RU'))}</td><td>${esc(r.city)}</td><td>${esc(r.fio)}</td><td>${esc(r.machineNumber)}</td><td>${esc(r.category)}</td><td>${esc(r.online)}</td><td>${esc(r.description)}</td><td class="adm-photos">${(r.photos||[]).map(p=>`<a href="#" class="photo-link" data-photo="${encodeURIComponent(p)}">Фото</a>`).join('')}</td><td><button class="adm-btn adm-btn-danger" data-del="${r.id}" type="button">Удалить</button></td></tr>`).join('')||'<tr><td colspan="9">Нет данных</td></tr>');
+  t.innerHTML='<tr><th>Дата</th><th>Город</th><th>ФИО</th><th>Аппарат</th><th>Категория</th><th>В сети</th><th>Описание</th><th>Фото</th><th></th></tr>'+(items.map(r=>`<tr><td>${esc(new Date(r.createdAt).toLocaleString('ru-RU'))}</td><td>${esc(r.city)}</td><td>${esc(r.fio)}</td><td>${esc(r.machineNumber)}</td><td>${esc(r.category)}</td><td>${esc(r.online)}</td><td>${esc(r.description)}</td><td class="adm-photos">${(r.photos||[]).map(p=>`<a href="#" class="photo-link" data-photo="${encodeURIComponent(p)}">Фото</a>`).join('')}</td><td><button class="adm-btn adm-btn-danger" data-del="${r.id}" type="button">Удалить</button></td></tr>`).join(''));
+  if (!items.length) t.innerHTML += '<tr><td colspan="9"><div class="adm-empty">Нет данных по текущим фильтрам</div></td></tr>'; 
   renderCategoryStats(items);
   t.querySelectorAll('[data-del]').forEach(btn=>btn.onclick=()=>deleteSubmission(btn.dataset.del));
   const pageSizeSafe2 = Number(document.getElementById('pageSize')?.value || 20);
   setRowsLoadingState._isLastPage = items.length < pageSizeSafe2;
   setRowsLoadingState(false);
+  } catch (error) {
+    setRowsLoadingState(false);
+    const retryBtn = document.getElementById('retryLoad');
+    if (retryBtn) retryBtn.style.display = 'inline-flex';
+    showToast(error?.message || 'Ошибка загрузки', true);
+  }
 }
 
 
@@ -105,7 +123,7 @@ function renderCategoryStats(items){
   const container = document.getElementById('catStats');
   if (!container) return;
   if (!items.length) {
-    container.innerHTML = '<div class="adm-sub">Нет данных для статистики</div>';
+    container.innerHTML = '<div class="adm-empty">Нет данных для статистики</div>'; 
     return;
   }
 
@@ -175,5 +193,21 @@ document.getElementById('prevPage')?.addEventListener('click', ()=>{ if (current
 document.getElementById('nextPage')?.addEventListener('click', ()=>{ currentPage += 1; loadRows(); });
 ['pageSize','sortBy','sortOrder'].forEach((id)=>document.getElementById(id)?.addEventListener('change', ()=>{ currentPage = 1; loadRows(); }));
 
-loadCfg().then(loadRows).catch((e)=>{ setRowsLoadingState(false); showToast(e.message || 'Ошибка загрузки report-form-admin', true); });
+document.getElementById('retryLoad')?.addEventListener('click', ()=>loadRows());
+
+const debouncedLoad = (()=>{ let t; return ()=>{ clearTimeout(t); t=setTimeout(()=>{ currentPage = 1; loadRows(); }, 300); }; })();
+document.getElementById('q')?.addEventListener('input', debouncedLoad);
+
+document.addEventListener('keydown', (e)=>{
+  if (e.key !== 'Escape') return;
+  photoModal.classList.remove('open');
+  document.getElementById('admConfirm')?.classList.remove('open');
+});
+
+loadCfg().then(loadRows).catch((e)=>{
+  setRowsLoadingState(false);
+  const retryBtn = document.getElementById('retryLoad');
+  if (retryBtn) retryBtn.style.display = 'inline-flex';
+  showToast(e.message || 'Ошибка загрузки report-form-admin', true);
+});
 
