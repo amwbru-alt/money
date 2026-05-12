@@ -1,7 +1,7 @@
 
 function readStateFromUrl(){
   const mapping = ['q','cat','from','to','sortBy','sortOrder','pageSize','statsPeriod','statsSort','deletedMode'];
-  const state = window.UrlState?.read([...mapping,'page']) || {};
+  const state = window.AdminState?.read(mapping,'page') || window.UrlState?.read([...mapping,'page']) || {};
   mapping.forEach((id)=>{
     const el = document.getElementById(id);
     const v = state[id];
@@ -32,6 +32,7 @@ function writeStateToUrl(){
     values[id] = el ? el.value : '';
   });
   values.page = currentPage > 1 ? String(currentPage) : '';
+  if (window.AdminState?.write) return window.AdminState.write(['q','cat','from','to','sortBy','sortOrder','pageSize','statsPeriod','statsSort','deletedMode'], values, 'page');
   if (window.UrlState?.write) return window.UrlState.write(values);
   const params = new URLSearchParams();
   Object.entries(values).forEach(([k,v])=>{ if (v) params.set(k,v); });
@@ -70,6 +71,10 @@ function confirmAction(text){
 
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]))}
 
+function bindEscClose(isOpen, onClose){
+  document.addEventListener('keydown', (e)=>{ if (e.key === 'Escape' && isOpen()) onClose(); });
+}
+
 let currentPage = 1;
 let isLoadingRows = false;
 let isSavingConfig = false;
@@ -91,8 +96,14 @@ function setRowsLoadingState(loading){
 }
 
 async function loadCfg(){
+  const cfgError = document.getElementById('cfgError');
+  if (cfgError) cfgError.textContent = '';
   const { ok, status, data } = await ReportFormApi.requestJson('/api/report-form/config');
-  if (!ok) throw new Error(data.error || `Ошибка загрузки конфигурации (${status})`);
+  if (!ok) {
+    const msg = data.error || `Ошибка загрузки конфигурации (${status})`;
+    if (cfgError) cfgError.textContent = msg;
+    throw new Error(msg);
+  }
   cat.innerHTML='<option value="">Все категории</option>'+(data.categoryOptions||[]).map(v=>`<option>${esc(v)}</option>`).join('');
   fio.value=(data.fioOptions||[]).join('\n');
   cats.value=(data.categoryOptions||[]).join('\n');
@@ -235,6 +246,7 @@ document.addEventListener('click', (e)=>{
   }
 });
 function closePhotoModal(){ photoModal.classList.remove('open'); if (lastPhotoTrigger && typeof lastPhotoTrigger.focus === "function") lastPhotoTrigger.focus(); }
+bindEscClose(()=>photoModal.classList.contains('open'), closePhotoModal);
 photoClose.onclick = ()=> closePhotoModal();
 photoModal.onclick = (e)=> { if (e.target === photoModal) closePhotoModal(); };
 
@@ -251,6 +263,7 @@ document.getElementById('csvBtn')?.addEventListener('click', ()=>{
 });
 
 document.getElementById('resetFilters')?.addEventListener('click', resetFilters);
+document.getElementById('retryCfg')?.addEventListener('click', ()=>loadCfg().then(loadRows).catch((e)=>showToast(e?.message || 'Ошибка конфигурации', true)));
 
 const debouncedLoad = (()=>{ let t; return ()=>{ clearTimeout(t); t=setTimeout(()=>{ currentPage = 1; loadRows(); }, 300); }; })();
 document.getElementById('q')?.addEventListener('input', debouncedLoad);

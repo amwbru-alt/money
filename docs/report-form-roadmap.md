@@ -175,3 +175,28 @@
 8. Нормализовать modal close handlers во всех страницах через один helper.
 9. Привести `nrp.js` структуру обработчиков к более читаемому виду (без вложенности).
 10. Обновить roadmap-статусы A/B/C по факту итерации.
+
+
+### 2026-05-12 (итерация: 10 задач (admin-state + cfg reliability))
+1. ✅ `report-form.html`: убраны inline-style у заголовка/подзаголовка.
+2. ✅ `report-form-admin`: подключен `admin-state.js`.
+3. ✅ Добавлен `public/admin-state.js` helper (read/write).
+4. ✅ `report-form-admin.js`: state read/write переведен на AdminState helper.
+5. ✅ Добавлен banner ошибок загрузки конфигурации (`cfgError`).
+6. ✅ Добавлена кнопка retry для отдельной перезагрузки конфигурации (`retryCfg`).
+7. ✅ Добавлены shared CSS классы для config error/actions.
+8. ✅ Добавлен helper `bindEscClose` для унификации close-handlers.
+9. ✅ Добавлены unit-тесты `tests/urlState.test.js`.
+10. ✅ Добавлены unit-тесты `tests/reportFormAdminState.test.js`.
+
+**Следующие 10 задач**
+1. Подключить unit-тесты новых helper-скриптов в общий `npm test` pipeline.
+2. Убрать remaining inline-style из `report-form-admin` статистики.
+3. Добавить smoke-сценарий для `report-form-admin` URL-state фильтров.
+4. Сделать единый modal-close helper и применить на `tasks/consumables`.
+5. Добавить визуальный loading-state в config блок админки.
+6. Укрепить `nrp.js` структуру обработчиков (распутать вложенности).
+7. Добавить URL-state тесты для `nrp` (`nq/nt/np`).
+8. Добавить тесты на `safeSchemaQuery` поведение при duplicate errors.
+9. Добавить проверку доступности `/uploads` в smoke check.
+10. Обновить статусы этапов roadmap по итогам тестовой итерации.
