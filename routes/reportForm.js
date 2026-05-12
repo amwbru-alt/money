@@ -20,12 +20,12 @@ function getSubmissions(){ return readJson(submissionsPath, []); }
 
 router.get('/public/report-form/config', (_req,res)=> res.json(getConfig()));
 router.post('/public/report-form/submit', upload.array('photos',5), (req,res)=>{
-  const { fio, machineNumber, category, description } = req.body || {};
+  const { city, fio, machineNumber, category, description, online } = req.body || {};
   const photos = (req.files || []).map(f => `/uploads/report-form/${path.basename(f.path)}`);
-  if (!fio || !machineNumber || !category || !description) return res.status(400).json({ error:'Заполните все поля' });
+  if (!city || !fio || !machineNumber || !category || !online) return res.status(400).json({ error:'Заполните обязательные поля' });
   if (!photos.length) return res.status(400).json({ error:'Минимум 1 фото обязательно' });
   const rows = getSubmissions();
-  rows.unshift({ id: Date.now(), fio, machineNumber, category, description, photos, createdAt: new Date().toISOString() });
+  rows.unshift({ id: Date.now(), city, fio, machineNumber, category, description, online, photos, createdAt: new Date().toISOString() });
   writeJson(submissionsPath, rows);
   res.json({ success:true });
 });
@@ -39,11 +39,11 @@ router.get('/report-form/submissions', (req,res)=>{
   if (category) rows = rows.filter(r => r.category === category);
   if (from) rows = rows.filter(r => String(r.createdAt).slice(0,10) >= from);
   if (to) rows = rows.filter(r => String(r.createdAt).slice(0,10) <= to);
-  if (q) rows = rows.filter(r => `${r.fio} ${r.machineNumber} ${r.category} ${r.description}`.toLowerCase().includes(q));
+  if (q) rows = rows.filter(r => `${r.city} ${r.fio} ${r.machineNumber} ${r.category} ${r.description} ${r.online}`.toLowerCase().includes(q));
   res.json({ items: rows, total: rows.length });
 });
 router.get('/report-form/config', (_req,res)=> res.json(getConfig()));
 router.put('/report-form/config', (req,res)=>{ const c=getConfig(); c.fioOptions=req.body?.fioOptions||[]; c.categoryOptions=req.body?.categoryOptions||[]; writeJson(configPath,c); res.json({success:true}); });
-router.get('/report-form/export.csv', (req,res)=>{ const rows = getSubmissions(); const csv = buildCsv(['date','fio','machine_number','category','description','photos'], rows.map(r=>[r.createdAt,r.fio,r.machineNumber,r.category,r.description,(r.photos||[]).join(' | ')])); res.setHeader('Content-Type','text/csv; charset=utf-8'); res.send(csv); });
+router.get('/report-form/export.csv', (req,res)=>{ const rows = getSubmissions(); const csv = buildCsv(['date','city','fio','machine_number','category','online','description','photos'], rows.map(r=>[r.createdAt,r.city,r.fio,r.machineNumber,r.category,r.online,r.description,(r.photos||[]).join(' | ')])); res.setHeader('Content-Type','text/csv; charset=utf-8'); res.send(csv); });
 
 module.exports = router;
