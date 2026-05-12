@@ -40,8 +40,8 @@
     document.getElementById('navSlotsNrp')?.addEventListener('click',()=>go('/'));
     document.getElementById('navSalaryNrp')?.addEventListener('click',()=>go('/salary'));
     document.getElementById('navNrpDesktop')?.addEventListener('click',()=>go('/nrp'));
-    document.getElementById('navTasksDesktop')?.addEventListener('click',()=>go('/tasks'));
     document.getElementById('navScheduleDesktop')?.addEventListener('click',()=>go('/schedule'));
+    document.getElementById('navTasksDesktop')?.addEventListener('click',()=>go('/tasks'));
     document.getElementById('navHeatmapDesktop')?.addEventListener('click',()=>go('/heatmap'));
     document.getElementById('navCompensationsDesktop')?.addEventListener('click',()=>go('/compensations'));
     document.getElementById('navRedListDesktop')?.addEventListener('click',()=>go('/red-list'));

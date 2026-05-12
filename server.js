@@ -146,7 +146,7 @@ function isCsvExportPath(pathname) {
 }
 
 async function requirePageAuth(req, res, next) {
-    const openPaths = ['/login', '/api/login', '/style.css'];
+    const openPaths = ['/login', '/api/login', '/style.css', '/report-form', '/report-form.html'];
     if (openPaths.includes(req.path)) return next();
     try {
         const user = await getSessionUser(req);
@@ -185,7 +185,7 @@ async function getValidBasicAuthUser(req) {
 }
 
 async function requireAuthForActions(req, res, next) {
-    if (req.path === '/login' || req.path === '/logout') return next();
+    if (req.path === '/login' || req.path === '/logout' || req.path.startsWith('/public/report-form')) return next();
     const isReadOnlyMethod = req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS';
 
     try {
@@ -328,6 +328,14 @@ app.get('/settings', requireAdminPage, (req, res) => {
 
 app.get('/heatmap', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'heatmap.html'));
+});
+
+app.get('/report-form', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'report-form.html'));
+});
+
+app.get('/report-form-admin', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'report-form-admin.html'));
 });
 
 async function startServer() {

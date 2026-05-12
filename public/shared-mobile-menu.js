@@ -3,8 +3,8 @@
     { title: 'Основное', items: [
       { page: 'slots', label: 'Слоты', path: '/', icon: '▦' },
       { page: 'salary', label: 'Зарплата', path: '/salary', icon: '₽' },
-      { page: 'tasks', label: 'Задачи', path: '/tasks', icon: '☑' },
       { page: 'schedule', label: 'Расписание', path: '/schedule', icon: '◷' },
+      { page: 'tasks', label: 'Задачи', path: '/tasks', icon: '☑' },
       { page: 'nrp', label: 'NRP', path: '/nrp', icon: '▤' },
       { page: 'heatmap', label: 'Теплокарта', path: '/heatmap', icon: '◉' },
     ] },
