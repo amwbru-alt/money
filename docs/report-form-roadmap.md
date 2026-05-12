@@ -175,3 +175,75 @@
 8. Нормализовать modal close handlers во всех страницах через один helper.
 9. Привести `nrp.js` структуру обработчиков к более читаемому виду (без вложенности).
 10. Обновить roadmap-статусы A/B/C по факту итерации.
+
+### 2026-05-12 (итерация: 10 задач по roadmap)
+1. ✅ `report-form.html`: убран inline-style из заголовка формы (`rf-title`).
+2. ✅ `report-form.html`: убран inline-style из подзаголовка (`rf-subtitle`).
+3. ✅ `style.css`: добавлен общий класс `rf-title` для заголовков формы.
+4. ✅ `style.css`: добавлен общий класс `rf-subtitle` для подзаголовков формы.
+5. ✅ `report-form-admin.html`: добавлен визуальный `cfgError` banner возле блока config.
+6. ✅ `report-form-admin.html`: добавлена кнопка retry `retryCfg` для `loadCfg`.
+7. ✅ `report-form-admin.js`: добавлен helper `toggleConfigError` для единого управления banner/retry.
+8. ✅ `report-form-admin.js`: startup catch `loadCfg` теперь показывает banner + корректный toast без дублей.
+9. ✅ `report-form-admin.js`: добавлен retry-flow для `loadCfg` по кнопке `retryCfg`.
+10. ✅ Добавлены unit-тесты для `url-state.js` (`tests/urlState.test.js`) и включены в `npm test`.
+
+### 2026-05-12 (итерация: следующие 10 задач)
+1. ✅ `report-form-admin`: вынесен read/write state helper в `public/admin-url-state.js`.
+2. ✅ `report-form-admin.html`: подключен `admin-url-state.js` после `url-state.js`.
+3. ✅ `report-form-admin.js`: `readStateFromUrl()` переведен на `AdminUrlState.read`.
+4. ✅ `report-form-admin.js`: `writeStateToUrl()` переведен на `AdminUrlState.write`.
+5. ✅ Добавлены unit-тесты для `admin-url-state.js` (`tests/adminUrlState.test.js`).
+6. ✅ Добавлен smoke-тест для `report-form-admin` (наличие retry/banner/scripts).
+7. ✅ Нормализованы Esc close handlers через общий helper `bindEscClose`.
+8. ✅ Удален дублирующий глобальный `keydown` обработчик в admin-странице.
+9. ✅ Сохранен и проверен отдельный retry-flow для `loadCfg` (`retryCfg`).
+10. ✅ Обновлен roadmap прогресс текущей итерации.
+
+### 2026-05-12 (итерация: 10 задач по другим модулям, без report-form)
+1. ✅ `nrp.html`: убран inline-style у source badge (mobile/desktop).
+2. ✅ `nrp.html`: убраны inline-style у select `nrpStatus` и `reason` (класс `nrp-input-compact`).
+3. ✅ `nrp.html`: убраны inline-style у `reasonOther`, `reasonOtherDesktop`, `editReasonOther` через `is-hidden`.
+4. ✅ `nrp.html`: убраны inline-style у mobile/desktop pagination (`nrp-pagination*`).
+5. ✅ `nrp.html`: убраны inline-style у desktop header/card actions (`nrp-card-head`, `nrp-head-actions`, `nrp-h3-reset`).
+6. ✅ `nrp.html`: убраны inline-style у `nrpFileDesktop`, `uploadPreviewDesktop`, `addBtnDesktop`.
+7. ✅ `nrp.js`: переведён cursor style у category rows на CSS-класс `is-clickable`.
+8. ✅ `nrp.js`: вынесена окраска user badge через `data-user-color` + `applyUserBadgeColors`.
+9. ✅ `shared-menu.js`: убраны inline-style из logout/user/footer блоков через shared CSS-классы.
+10. ✅ `nrp`: удалён inline `oninput` обработчик, подключены JS-listeners для desktop/mobile поиска + global `window.renderTablesDebounced`.
+
+### 2026-05-12 (итерация: следующие 10 задач, без report-form-admin)
+1. ✅ `nrp.js`: добавлен общий helper `setHidden(el, hidden)` для управления видимостью.
+2. ✅ `nrp.js`: в `setUploadTab` убраны style.display переключения (`uploadCreateBtn/addBtnDesktop`).
+3. ✅ `nrp.js`: `openUploadModal` переведён на class-based visibility (`is-hidden`).
+4. ✅ `nrp.js`: `closeUploadModal` переведён на class-based visibility (`is-hidden`).
+5. ✅ `nrp.js`: upload preview (`previewEl`) переведен с style.display на `setHidden`.
+6. ✅ `nrp.js`: переключение поля «Другое» для причин переведено на `setHidden`.
+7. ✅ `nrp.js`: open edit modal переведен на `setHidden` для form/overlay.
+8. ✅ `nrp.js`: close edit modal переведен на `setHidden` для form/overlay.
+9. ✅ `shared-menu.js`: top user bar переведен с `style.cssText` на CSS-класс `shared-user-topbar`.
+10. ✅ `style.css`: добавлен reusable-класс `shared-user-topbar`.
+
+### 2026-05-12 (итерация: следующие 10 задач)
+1. ✅ `nrp.js`: `renderTablesDebounced` вынесен из tab-click блока в единый top-level init.
+2. ✅ `nrp.js`: retry handler (`nrpRetryBtn`) вынесен из tab-click блока и навешивается один раз.
+3. ✅ `nrp.js`: восстановление активной tab-кнопки после `readNrpStateFromUrl()` при старте.
+4. ✅ `nrp.html`: добавлен `#nrpTableStatus` с `aria-live="polite"`.
+5. ✅ `style.css`: добавлен class `nrp-table-status`.
+6. ✅ `nrp.js`: добавлен helper `setTableStatus(text)`.
+7. ✅ `nrp.js`: loading-state теперь синхронно обновляет `nrpTableStatus`.
+8. ✅ `nrp.js`: empty-state теперь синхронно обновляет `nrpTableStatus`.
+9. ✅ `nrp.js`: success-state показывает количество найденных записей в `nrpTableStatus`.
+10. ✅ `nrp.js`: error-state выводит текст ошибки в `nrpTableStatus`.
+
+### 2026-05-12 (итерация: следующие 10 задач)
+1. ✅ `tasks`: mobile menu open переведен с `onclick` на `addEventListener`.
+2. ✅ `tasks`: mobile sidebar close переведен с `onclick` на `addEventListener`.
+3. ✅ `tasks`: mobile overlay close переведен с `onclick` на `addEventListener`.
+4. ✅ `tasks`: mobile nav buttons (`slots/schedule/salary/nrp`) переведены на `addEventListener`.
+5. ✅ `tasks`: row edit/delete actions в таблице переведены с `onclick` на `addEventListener`.
+6. ✅ `tasks`: open/close modal и overlay click-close переведены на `addEventListener`.
+7. ✅ `tasks`: `addCategory` и `addTask` handlers переведены на `addEventListener`.
+8. ✅ `tasks`: `retryTasksBtn` и `resetTasksFiltersBtn` переведены на `addEventListener`.
+9. ✅ `tasks`: `importTasksBtn` и `syncByCategoryBtn` переведены на `addEventListener`.
+10. ✅ `tasks`: `exportFilteredCsvBtn` переведен на `addEventListener`.

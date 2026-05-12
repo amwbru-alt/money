@@ -5,10 +5,10 @@
     if(!bar){
       bar=document.createElement('div');
       bar.id='sharedUserTopBar';
-      bar.style.cssText='position:fixed;top:10px;right:18px;z-index:9000;display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #e5e5ea;border-radius:999px;padding:8px 10px;box-shadow:0 4px 12px rgba(0,0,0,.08);font-size:13px;';
+      bar.className='shared-user-topbar';
       document.body.appendChild(bar);
     }
-    bar.innerHTML=`<span><b>${user?.login||'—'}</b> · ${user?.role||'—'}</span><button type="button" id="sharedTopLogoutBtn" style="border:0;background:#eee;border-radius:999px;padding:6px 10px;cursor:pointer;">Выйти</button>`;
+    bar.innerHTML=`<span><b>${user?.login||'—'}</b> · ${user?.role||'—'}</span><button type="button" id="sharedTopLogoutBtn" class="shared-logout-btn-pill">Выйти</button>`;
     document.getElementById('sharedTopLogoutBtn')?.addEventListener('click', async()=>{
       await fetch('/api/logout',{method:'POST'}).catch(()=>{});
       window.location.href='/login';
@@ -33,8 +33,8 @@
         <div class="eltgej vGEKNl THUkpl BcWlAh xoOMJe REsbCk"><button type="button" id="navNrpDesktop" class="IOtiej xBcMNl BcWlAh xoOMJe REsbCk AOYnjj VMcoRf ibeiqd lYRHWg ruXjNl Guzchn DQAXLd IfNAIm PptQdl knoQFk shlKBl uikJoc${isActive('nrp')}" aria-label="NRP"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M9 16h6m-5-5L8.5 9.5m0 0L7 8m1.5 1.5L7 11m1.5-1.5L10 8m7 3l-1.5-1.5m0 0L14 8m1.5 1.5L14 11m1.5-1.5L17 8"/></g></svg></button></div>
         <div class="eltgej vGEKNl THUkpl BcWlAh xoOMJe REsbCk"><button type="button" id="navHeatmapDesktop" class="IOtiej xBcMNl BcWlAh xoOMJe REsbCk AOYnjj VMcoRf ibeiqd lYRHWg ruXjNl Guzchn DQAXLd IfNAIm PptQdl knoQFk shlKBl uikJoc${isActive('heatmap')}" aria-label="Тепловая карта"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg></button></div>
       </div>
-      <div class="nav-section shared-user-box" style="margin-top:auto;margin-bottom:8px;font-size:11px;color:#666;text-align:center;"><div id="sharedUserLogin">...</div><button type="button" id="sharedLogoutBtn" style="margin-top:6px;border:0;background:#eee;border-radius:8px;padding:5px 6px;cursor:pointer;font-size:11px;">Выйти</button></div>
-      <div class="nav-section" style="margin-bottom:0;">
+      <div class="nav-section shared-user-box shared-user-footer"><div id="sharedUserLogin">...</div><button type="button" id="sharedLogoutBtn" class="shared-logout-btn-small">Выйти</button></div>
+      <div class="nav-section shared-nav-section-end">
         <div class="eltgej vGEKNl THUkpl BcWlAh xoOMJe REsbCk"><button type="button" id="navSettingsDesktop" class="IOtiej xBcMNl BcWlAh xoOMJe REsbCk AOYnjj VMcoRf ibeiqd lYRHWg ruXjNl Guzchn DQAXLd IfNAIm PptQdl knoQFk shlKBl uikJoc${isActive('settings')}" aria-label="Настройки"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" stroke="currentColor" stroke-width="1.7"/><path d="M19.4 15a1.8 1.8 0 0 0 .36 1.98l.05.05a2.1 2.1 0 0 1-2.97 2.97l-.05-.05a1.8 1.8 0 0 0-1.98-.36 1.8 1.8 0 0 0-1.09 1.65V21.4a2.1 2.1 0 0 1-4.2 0v-.08A1.8 1.8 0 0 0 8.43 19.7a1.8 1.8 0 0 0-1.98.36l-.05.05a2.1 2.1 0 0 1-2.97-2.97l.05-.05A1.8 1.8 0 0 0 3.84 15a1.8 1.8 0 0 0-1.65-1.09H2.1a2.1 2.1 0 0 1 0-4.2h.08A1.8 1.8 0 0 0 3.83 8a1.8 1.8 0 0 0-.36-1.98l-.05-.05A2.1 2.1 0 0 1 6.4 3l.05.05a1.8 1.8 0 0 0 1.98.36h.01A1.8 1.8 0 0 0 9.52 1.8V1.7a2.1 2.1 0 0 1 4.2 0v.08a1.8 1.8 0 0 0 1.09 1.65 1.8 1.8 0 0 0 1.98-.36l.05-.05a2.1 2.1 0 0 1 2.97 2.97l-.05.05A1.8 1.8 0 0 0 19.4 8a1.8 1.8 0 0 0 1.65 1.09h.08a2.1 2.1 0 0 1 0 4.2h-.08A1.8 1.8 0 0 0 19.4 15Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></button></div>
       <div class="eltgej vGEKNl THUkpl BcWlAh xoOMJe REsbCk"><button type="button" id="navFormAdminDesktop" class="IOtiej xBcMNl BcWlAh xoOMJe REsbCk AOYnjj VMcoRf ibeiqd lYRHWg ruXjNl Guzchn DQAXLd IfNAIm PptQdl knoQFk shlKBl uikJoc${isActive('form-admin')}" aria-label="Формы"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M7 3h8l4 4v14H7z" stroke="currentColor" stroke-width="1.8"/><path d="M15 3v4h4M10 12h6M10 16h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div></div>`;
     document.getElementById('navSlotsNrp')?.addEventListener('click',()=>go('/'));

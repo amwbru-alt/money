@@ -318,7 +318,7 @@
             <div class="nrp-actions">
                 <input type="file" id="nrpFile" accept=".csv,.txt">
                 <button class="nrp-btn" id="uploadBtnMobile">Загрузить файл</button>
-                <button class="nrp-btn" id="downloadBtnMobile">Скачать CSV</button><span id="nrpSourceBadgeMobile" class="nrp-template-link" style="margin-left:8px;">Источник: ...</span>
+                <button class="nrp-btn" id="downloadBtnMobile">Скачать CSV</button><span id="nrpSourceBadgeMobile" class="nrp-template-link" class="nrp-source-badge">Источник: ...</span>
                 <span id="uploadInfo"></span>
             </div>
         </div>
@@ -329,7 +329,7 @@
                 <input id="displayNumber" placeholder="Номер аппарата">
                 <input id="address" placeholder="Адрес">
                 <input id="tracker" placeholder="Ссылка на трекер">
-                <select id="nrpStatus" style="padding:8px;border:1px solid var(--border-color);border-radius:8px;">
+                <select id="nrpStatus" class="nrp-input-compact">
                     <option value="new">Новый</option>
                     <option value="pending_tracker">Создать трекер</option>
                     <option value="tracker">С трекером</option>
@@ -338,7 +338,7 @@
                     <option value="done">Готово</option>
                     <option value="archived">Архив</option>
                 </select>
-                <select id="reason" style="padding:8px;border:1px solid var(--border-color);border-radius:8px;">
+                <select id="reason" class="nrp-input-compact">
                     <option value="">Причина</option>
                     <option>Администрация выключает</option>
                     <option>Заведение Закрыто</option>
@@ -352,11 +352,12 @@
                     <option>Проблемы с сетью</option>
                     <option>Другое</option>
                 </select>
-                <input id="reasonOther" placeholder="Уточните причину" style="display:none;">
+                <input id="reasonOther" placeholder="Уточните причину" class="is-hidden">
             </div>
             <div class="nrp-actions"><button class="nrp-btn" id="addBtnMobile">Добавить</button></div>
         </div>
         <div class="nrp-card nrp-table-wrap nrp-list-card">
+            <div id="nrpTableStatus" class="nrp-table-status" aria-live="polite"></div>
             <div class="nrp-list-head"><div><span>Активный список</span><h3>Список NRP</h3></div></div>
             <div class="nrp-tabs">
                 <button class="nrp-tab-btn active" type="button" data-tab="tracker">С трекером<span class="tab-count" data-count="tracker">0</span></button>
@@ -372,11 +373,11 @@
                 <span class="nrp-legend-item"><span class="nrp-legend-dot nrp-dot-tracker-task"></span>Трекер-задача</span>
                 <span class="nrp-legend-item"><span class="nrp-legend-dot nrp-dot-observed"></span>Наблюдение</span>
             </div>
-            <table class="nrp-table" id="nrpTable"></table><div id="nrpPagination" style="display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:8px;padding:0 14px 14px;"><button class="nrp-btn" id="nrpPrevPage">←</button><span id="nrpPageInfo">1/1</span><button class="nrp-btn" id="nrpNextPage">→</button></div>
+            <table class="nrp-table" id="nrpTable"></table><div id="nrpPagination" class="nrp-pagination nrp-pagination-mobile"><button class="nrp-btn" id="nrpPrevPage">←</button><span id="nrpPageInfo">1/1</span><button class="nrp-btn" id="nrpNextPage">→</button></div>
         </div>
         <div class="nrp-card nrp-search-card">
             <label>Поиск по всем спискам:</label>
-            <input id="searchDisplayMobile" placeholder="Поиск по номеру, адресу, трекеру, причине" oninput="renderTablesDebounced()" style="margin-top:8px;padding:8px;border:1px solid var(--border-color);border-radius:8px;width:100%;">
+            <input id="searchDisplayMobile" placeholder="Поиск по номеру, адресу, трекеру, причине" class="nrp-search-mobile">
         </div>
     </div>
 </div>
@@ -389,14 +390,14 @@
                 <div class="ap-header">
                     <h2 class="ap-title">Аппараты NRP</h2>
                     <button class="ap-plus" type="button" id="openUploadModalBtn">+</button>
-                    <input class="ap-search" id="searchDisplayDesktop" placeholder="Поиск по номеру, адресу, трекеру, причине" oninput="renderTablesDebounced()"><button class="chip-btn" id="nrpRetryBtn" type="button">Повторить</button>
+                    <input class="ap-search" id="searchDisplayDesktop" placeholder="Поиск по номеру, адресу, трекеру, причине"><button class="chip-btn" id="nrpRetryBtn" type="button">Повторить</button>
                 </div>
                 <div class="ap-stats" id="apStats"><span>Всего <b>0</b></span><span>С трекером <b>0</b></span><span>Без трекера <b>0</b></span></div>
-                <div class="nrp-card" style="display:flex;justify-content:space-between;align-items:center;">
-                    <h3 style="margin:0;">Файлы NRP</h3>
-                    <div style="display:flex; gap:8px;">
+                <div class="nrp-card nrp-card-head">
+                    <h3 class="nrp-h3-reset">Файлы NRP</h3>
+                    <div class="nrp-head-actions">
                         <button class="nrp-btn" id="syncMasterBtnDesktop">Синхронизировать JSON</button>
-                        <button class="nrp-btn" id="downloadBtnDesktop">Скачать CSV</button><span id="nrpSourceBadgeDesktop" class="nrp-template-link" style="margin-left:8px;">Источник: ...</span>
+                        <button class="nrp-btn" id="downloadBtnDesktop">Скачать CSV</button><span id="nrpSourceBadgeDesktop" class="nrp-template-link" class="nrp-source-badge">Источник: ...</span>
                     </div>
                 </div>
 
@@ -416,7 +417,7 @@
                         <span class="nrp-legend-item"><span class="nrp-legend-dot nrp-dot-tracker-task"></span>Трекер-задача</span>
                         <span class="nrp-legend-item"><span class="nrp-legend-dot nrp-dot-observed"></span>Наблюдение</span>
                     </div>
-                    <table class="nrp-table" id="nrpTableDesktop"></table><div id="nrpPaginationDesktop" style="display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:8px;"><button class="nrp-btn" id="nrpPrevPageDesktop">←</button><span id="nrpPageInfoDesktop">1/1</span><button class="nrp-btn" id="nrpNextPageDesktop">→</button></div>
+                    <table class="nrp-table" id="nrpTableDesktop"></table><div id="nrpPaginationDesktop" class="nrp-pagination"><button class="nrp-btn" id="nrpPrevPageDesktop">←</button><span id="nrpPageInfoDesktop">1/1</span><button class="nrp-btn" id="nrpNextPageDesktop">→</button></div>
                 </div>
             </div>
         </main>
@@ -436,12 +437,12 @@
     <div class="upload-tab-panel active" id="uploadMassPanel">
       <h3 class="nrp-section-title">Список слотов</h3>
       <div class="nrp-dropzone">
-        <input type="file" id="nrpFileDesktop" accept=".csv,.txt" style="display:none;">
+        <input type="file" id="nrpFileDesktop" accept=".csv,.txt" class="is-hidden">
         <button class="nrp-btn nrp-file-btn" id="uploadBtnDesktop" type="button">📎 Выбрать файл</button>
         <div class="nrp-template-row"><a href="/api/nrp/template.csv" class="nrp-template-link">Скачать шаблон NRP</a></div>
       </div>
       <div id="uploadInfoDesktop" class="nrp-modal-info"></div>
-        <div id="uploadPreviewDesktop" class="upload-preview" style="display:none;"></div>
+        <div id="uploadPreviewDesktop" class="upload-preview is-hidden"></div>
     </div>
     <div class="upload-tab-panel" id="uploadSinglePanel">
       <h3 class="nrp-section-title">Одиночный NRP</h3>
@@ -474,12 +475,12 @@
             <option>Закрылось на ремонт</option>
             <option>Другое</option>
         </select>
-        <input id="reasonOtherDesktop" placeholder="Уточните причину" style="display:none;">
+        <input id="reasonOtherDesktop" placeholder="Уточните причину" class="is-hidden">
       </div>
     </div>
     <div class="nrp-modal-footer">
         <button class="nrp-btn nrp-modal-submit" id="uploadCreateBtn" type="button">Создать слоты</button>
-        <button class="nrp-btn nrp-modal-submit" id="addBtnDesktop" type="button" style="display:none;">Добавить</button>
+        <button class="nrp-btn nrp-modal-submit is-hidden" id="addBtnDesktop" type="button">Добавить</button>
     </div>
 </div>
 
@@ -507,7 +508,7 @@
             <option>Закрылось на ремонт</option>
             <option>Другое</option>
         </select>
-        <input id="editReasonOther" placeholder="Уточните причину" style="display:none;">
+        <input id="editReasonOther" placeholder="Уточните причину" class="is-hidden">
         <input id="editTracker" placeholder="Трекер">
     </div>
     <div class="nrp-modal-footer two-cols">

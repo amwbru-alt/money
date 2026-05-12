@@ -1,7 +1,7 @@
 
 function readStateFromUrl(){
-  const mapping = ['q','cat','from','to','sortBy','sortOrder','pageSize','statsPeriod','statsSort','deletedMode'];
-  const state = window.UrlState?.read([...mapping,'page']) || {};
+  const mapping = window.AdminUrlState?.DEFAULT_KEYS || ['q','cat','from','to','sortBy','sortOrder','pageSize','statsPeriod','statsSort','deletedMode'];
+  const state = window.AdminUrlState?.read(['page']) || {};
   mapping.forEach((id)=>{
     const el = document.getElementById(id);
     const v = state[id];
@@ -27,21 +27,18 @@ function resetFilters(){
 
 function writeStateToUrl(){
   const values = {};
-  ['q','cat','from','to','sortBy','sortOrder','pageSize','statsPeriod','statsSort','deletedMode'].forEach((id)=>{
+  const keys = window.AdminUrlState?.DEFAULT_KEYS || ['q','cat','from','to','sortBy','sortOrder','pageSize','statsPeriod','statsSort','deletedMode'];
+  keys.forEach((id)=>{
     const el = document.getElementById(id);
     values[id] = el ? el.value : '';
   });
   values.page = currentPage > 1 ? String(currentPage) : '';
-  if (window.UrlState?.write) return window.UrlState.write(values);
-  const params = new URLSearchParams();
-  Object.entries(values).forEach(([k,v])=>{ if (v) params.set(k,v); });
-  const q = params.toString();
-  const next = q ? `?${q}` : window.location.pathname;
-  window.history.replaceState(null, '', next);
+  return window.AdminUrlState?.write ? window.AdminUrlState.write(values) : window.UrlState?.write(values);
 }
 
 
 function showToast(text, isError=false){
+  toggleConfigError('');
   const el = document.getElementById('admToast');
   if(!el) return;
   el.textContent = text;
@@ -70,6 +67,23 @@ function confirmAction(text){
 
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]))}
 
+function bindEscClose(isOpen, onClose){
+  document.addEventListener('keydown', (e)=>{
+    if (e.key !== 'Escape') return;
+    if (isOpen()) onClose();
+  });
+}
+
+function toggleConfigError(text){
+  const banner = document.getElementById('cfgError');
+  const retryCfg = document.getElementById('retryCfg');
+  if (banner) {
+    banner.textContent = text || '';
+    banner.hidden = !text;
+  }
+  if (retryCfg) retryCfg.hidden = !text;
+}
+
 let currentPage = 1;
 let isLoadingRows = false;
 let isSavingConfig = false;
@@ -84,7 +98,8 @@ function setRowsLoadingState(loading){
   if (prevBtn) prevBtn.disabled = loading || currentPage <= 1;
   if (nextBtn) nextBtn.disabled = loading || Boolean(setRowsLoadingState._isLastPage);
   if (loadBtnEl) loadBtnEl.textContent = loading ? 'Загрузка...' : 'Применить';
-  ['q','cat','from','to','sortBy','sortOrder','pageSize','statsPeriod','statsSort','deletedMode'].forEach((id)=>{
+  const keys = window.AdminUrlState?.DEFAULT_KEYS || ['q','cat','from','to','sortBy','sortOrder','pageSize','statsPeriod','statsSort','deletedMode'];
+  keys.forEach((id)=>{
     const el = document.getElementById(id);
     if (el) el.disabled = loading;
   });
@@ -93,6 +108,7 @@ function setRowsLoadingState(loading){
 async function loadCfg(){
   const { ok, status, data } = await ReportFormApi.requestJson('/api/report-form/config');
   if (!ok) throw new Error(data.error || `Ошибка загрузки конфигурации (${status})`);
+  toggleConfigError('');
   cat.innerHTML='<option value="">Все категории</option>'+(data.categoryOptions||[]).map(v=>`<option>${esc(v)}</option>`).join('');
   fio.value=(data.fioOptions||[]).join('\n');
   cats.value=(data.categoryOptions||[]).join('\n');
@@ -237,12 +253,23 @@ document.addEventListener('click', (e)=>{
 function closePhotoModal(){ photoModal.classList.remove('open'); if (lastPhotoTrigger && typeof lastPhotoTrigger.focus === "function") lastPhotoTrigger.focus(); }
 photoClose.onclick = ()=> closePhotoModal();
 photoModal.onclick = (e)=> { if (e.target === photoModal) closePhotoModal(); };
+bindEscClose(()=>photoModal.classList.contains('open'), closePhotoModal);
+bindEscClose(()=>document.getElementById('admConfirm')?.classList.contains('open'), ()=>document.getElementById('admConfirm')?.classList.remove('open'));
 
 document.getElementById('prevPage')?.addEventListener('click', ()=>{ if (currentPage > 1) { currentPage -= 1; loadRows(); } });
 document.getElementById('nextPage')?.addEventListener('click', ()=>{ currentPage += 1; loadRows(); });
 ['pageSize','sortBy','sortOrder','deletedMode'].forEach((id)=>document.getElementById(id)?.addEventListener('change', ()=>{ currentPage = 1; loadRows(); }));
 
 document.getElementById('retryLoad')?.addEventListener('click', ()=>loadRows());
+document.getElementById('retryCfg')?.addEventListener('click', async ()=>{
+  try {
+    await loadCfg();
+    showToast('Настройки успешно загружены');
+  } catch (e) {
+    toggleConfigError(e?.message || 'Не удалось загрузить настройки формы');
+    showToast(e?.message || 'Не удалось загрузить настройки формы', true);
+  }
+});
 
 document.getElementById('csvBtn')?.addEventListener('click', ()=>{
   const includeDeleted = document.getElementById('deletedMode')?.value || 'active';
@@ -255,19 +282,14 @@ document.getElementById('resetFilters')?.addEventListener('click', resetFilters)
 const debouncedLoad = (()=>{ let t; return ()=>{ clearTimeout(t); t=setTimeout(()=>{ currentPage = 1; loadRows(); }, 300); }; })();
 document.getElementById('q')?.addEventListener('input', debouncedLoad);
 
-document.addEventListener('keydown', (e)=>{
-  if (e.key !== 'Escape') return;
-  closePhotoModal();
-  document.getElementById('admConfirm')?.classList.remove('open');
-});
-
 readStateFromUrl();
 
 loadCfg().then(loadRows).catch((e)=>{
   setRowsLoadingState(false);
-  showToast(e?.message || 'Не удалось загрузить конфигурацию', true);
+  const message = e?.message || 'Не удалось загрузить конфигурацию';
+  toggleConfigError(message);
+  showToast(message, true);
   const retryBtn = document.getElementById('retryLoad');
   if (retryBtn) retryBtn.style.display = 'inline-flex';
-  showToast(e.message || 'Ошибка загрузки report-form-admin', true);
 });
 
