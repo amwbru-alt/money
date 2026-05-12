@@ -32,6 +32,21 @@ document.getElementById('closeUploadModalBtn')?.addEventListener('click', closeU
 document.getElementById('uploadOverlay')?.addEventListener('click', closeUploadModal);
 let activeTab = 'tracker';
 let nrpPage = 1;
+
+function readNrpStateFromUrl(){
+  const state = window.UrlState?.read(['nq','nt']) || {};
+  if (state.nt) activeTab = state.nt;
+  const q = state.nq || '';
+  const desk = document.getElementById('searchDisplayDesktop');
+  const mob = document.getElementById('searchDisplayMobile');
+  if (desk) desk.value = q;
+  if (mob) mob.value = q;
+}
+
+function writeNrpStateToUrl(query){
+  window.UrlState?.write({nq: query || '', nt: activeTab});
+}
+
 const nrpPageSize = 200;
 let nrpTotalPages = 1;
 
@@ -42,6 +57,7 @@ async function apiJson(url, options = {}) {
   return apiClient.json(url, { method, body, headers });
 }
 let uploadPreviewReady = false;
+readNrpStateFromUrl();
 
 document.querySelectorAll('.nrp-tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -142,6 +158,7 @@ async function renderTables() {
     const data = await AppApi.getJson('/api/nrp');
 
     const query = (document.getElementById('searchDisplayDesktop')?.value || document.getElementById('searchDisplayMobile')?.value || '').trim();
+    writeNrpStateToUrl(query);
     const tabMatches = {
         tracker: (r) => statusOf(r) === 'tracker',
         pending_tracker: (r) => statusOf(r) === 'pending_tracker',
@@ -209,6 +226,13 @@ async function renderTables() {
             </td>
         </tr>`;
     }).join('');
+
+    if (!filtered.length) {
+      const empty = '<tr><td colspan="8">Нет данных по текущему фильтру</td></tr>';
+      if (t1) t1.innerHTML = empty;
+      if (t2) t2.innerHTML = empty;
+      return;
+    }
 
     const html = `<thead>
         <tr>

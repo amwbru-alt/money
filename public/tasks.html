@@ -41,6 +41,9 @@
     .task-plus{width:38px;height:38px;border-radius:12px;border:0;background:var(--yellow);font-size:28px;line-height:1;cursor:pointer}
     .task-filter{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:10px}
     .task-toolbar-spaced{margin-top:10px}
+    .task-grid-full{grid-column:1/-1}
+    .task-modal-footer{position:absolute;left:12px;right:12px;bottom:16px}
+    .task-btn-primary-wide{width:100%;border-radius:16px;padding:12px;background:#f8dd00}
 
     .task-modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;z-index:10000}
     .task-modal-overlay.open{display:flex}
@@ -148,8 +151,8 @@ function layout(){return `
 <div class="task-modal-overlay" id="taskModalOverlay">
   <div class="task-modal">
     <div class="task-modal-head"><h3 id="taskModalTitle">Создание задачи</h3><button class="task-close" id="closeTaskModal" type="button">✕</button></div>
-    <div class="task-grid"><input id="displayNumber" placeholder="Номер"><input id="placeName" placeholder="Заведение"><input id="address" placeholder="Адрес"><select id="status"><option value="">Статус</option><option>Новая</option><option>В работе</option><option>Ожидание</option><option>Завершена</option></select><select id="category" style="grid-column:1/-1"></select></div>
-    <div style="position:absolute;left:12px;right:12px;bottom:16px;"><button class="task-btn" id="addTask" style="width:100%;border-radius:16px;padding:12px;background:#f8dd00;">Добавить задачу</button></div>
+    <div class="task-grid"><input id="displayNumber" placeholder="Номер"><input id="placeName" placeholder="Заведение"><input id="address" placeholder="Адрес"><select id="status"><option value="">Статус</option><option>Новая</option><option>В работе</option><option>Ожидание</option><option>Завершена</option></select><select id="category" class="task-grid-full"></select></div>
+    <div class="task-modal-footer"><button class="task-btn task-btn-primary-wide" id="addTask">Добавить задачу</button></div>
   </div>
 </div>`;}
 

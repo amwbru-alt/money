@@ -120,6 +120,7 @@ function layoutHost(host){
     host,
     rows: [],
     editingId: null,
+    lastTrigger: null,
     els: {
       q: host.querySelector('[data-q]'),
       statusFilter: host.querySelector('[data-status-filter]'),
@@ -137,7 +138,7 @@ function layoutHost(host){
   };
   ctx.els.statusFilter.innerHTML = '<option value="">Все статусы</option>' + statusOptions('');
   ctx.els.status.innerHTML = statusOptions('issued');
-  host.querySelector('[data-open-modal]').onclick = () => openModal(ctx);
+  host.querySelector('[data-open-modal]').onclick = (event) => openModal(ctx, event.currentTarget);
   host.querySelector('[data-close-modal]').onclick = () => closeModal(ctx);
   host.querySelector('[data-export]').onclick = () => window.location.href = '/api/consumables/export.csv';
   ctx.els.overlay.onclick = (e) => { if(e.target === ctx.els.overlay) closeModal(ctx); };
@@ -150,6 +151,7 @@ function layoutHost(host){
     render(ctx);
   });
   host.querySelector('[data-retry]')?.addEventListener('click', () => loadRows(ctx));
+  host.addEventListener('keydown', (event)=>{ if (event.key === 'Escape' && ctx.els.overlay.classList.contains('open')) closeModal(ctx); });
   const debouncedRender = (()=>{ let t; return ()=>{ clearTimeout(t); t=setTimeout(()=>render(ctx), 250); }; })();
   ctx.els.q.addEventListener('input', debouncedRender);
   [ctx.els.statusFilter, ctx.els.sort].forEach(el => el.addEventListener('input', () => render(ctx)));
@@ -164,7 +166,7 @@ async function loadRows(ctx){
     ctx.rows = Array.isArray(data) ? data : [];
     render(ctx);
   } catch (e) {
-    ctx.els.table.innerHTML = '<tr><td colspan="7">Ошибка загрузки расходников</td></tr>';
+    ctx.els.table.innerHTML = '<tr><td colspan="7">Ошибка загрузки расходников. Нажмите «Повторить загрузку».</td></tr>';
     AppUI.notify('Ошибка загрузки расходников','error');
   }
 }
@@ -195,7 +197,8 @@ function render(ctx){
   ctx.els.table.querySelectorAll('[data-delete]').forEach(btn => btn.onclick = () => deleteRecord(ctx, Number(btn.dataset.delete)));
 }
 
-function openModal(ctx){
+function openModal(ctx, triggerEl){
+  ctx.lastTrigger = triggerEl || document.activeElement;
   ctx.editingId = null;
   ctx.els.modalTitle.textContent = 'Добавить расходник';
   ctx.els.save.textContent = 'Добавить';
@@ -206,7 +209,7 @@ function openModal(ctx){
   ctx.els.message.textContent = '';
   ctx.els.overlay.classList.add('open');
 }
-function closeModal(ctx){ctx.els.overlay.classList.remove('open');}
+function closeModal(ctx){ctx.els.overlay.classList.remove('open'); if (ctx.lastTrigger && typeof ctx.lastTrigger.focus === 'function') ctx.lastTrigger.focus();}
 function startEdit(ctx,id){
   const row = ctx.rows.find(item=>item.id===id);
   if(!row) return;

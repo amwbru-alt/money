@@ -112,3 +112,28 @@
 8. `style.css`: добавить shared utility классы для modal footer/buttons.
 9. Подключить shared utility классы в `report-form-admin`/`report-form`.
 10. Обновить roadmap-статусы Этапов A/B/C после выполнения.
+
+
+### 2026-05-12 (итерация: следующие 10 задач)
+1. ✅ `tasks`: убран inline-style у footer кнопки модалки (`task-modal-footer`, `task-btn-primary-wide`).
+2. ✅ `tasks`: вынесен inline-style `category` select в класс `task-grid-full`.
+3. ✅ `consumables`: добавлено закрытие modal по `Esc`.
+4. ✅ `consumables`: добавлен возврат фокуса к кнопке открытия после закрытия modal.
+5. ✅ `consumables`: улучшен error-row с подсказкой retry.
+6. ✅ `nrp.html`: подключен общий helper `url-state.js`.
+7. ✅ `nrp.js`: добавлено восстановление `tab/search` из URL-state.
+8. ✅ `nrp.js`: добавлена запись `tab/search` в URL-state при рендере.
+9. ✅ `nrp.js`: добавлен empty-state для таблиц mobile/desktop.
+10. ✅ `nrp.js`: добавлен error-state с retry-подсказкой для таблиц mobile/desktop.
+
+**Следующие 10 задач**
+1. Вынести повторяющиеся modal utility-классы из pages в `style.css`.
+2. Подключить modal utility-классы в `report-form-admin` и `report-form`.
+3. `nrp`: синхронизировать page в URL-state (`np`).
+4. `nrp`: добавить restore active tab button class при старте из URL.
+5. `tasks`: добавить `Esc`-закрытие модалки с возвратом фокуса.
+6. `tasks`: добавить более явный error-state + retry row в таблице.
+7. `consumables`: убрать inline-style у полей modal grid (`data-item`, `data-status`).
+8. `consumables`: добавить aria-live для table status сообщений.
+9. Обновить `docs/mobile-ux-checklist.md` по факту закрытых пунктов.
+10. Обновить статусы Этапов A/B/C в roadmap.
