@@ -90,7 +90,7 @@ async function init() {
     
     try {
         // Пробуем получить конфигурацию
-        const response = await fetch('/public/report-form/config');
+        const response = await fetch('/api/public/report-form/config');
         
         if (response.ok) {
             configData = await response.json();
@@ -240,7 +240,7 @@ rf.onsubmit = async (e) => {
     msg.style.color = '#007bff';
     
     try {
-        const response = await fetch('/public/report-form/submit', {
+        const response = await fetch('/api/public/report-form/submit', {
             method: 'POST',
             body: formData
         });
