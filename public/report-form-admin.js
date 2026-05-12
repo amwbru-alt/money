@@ -53,7 +53,19 @@ async function deleteSubmission(id){
   await loadRows();
 }
 
+function filterByStatsPeriod(items){
+  const period = document.getElementById('statsPeriod')?.value || 'all';
+  if (period === 'all') return items;
+  const days = Number(period);
+  if (!Number.isFinite(days) || days <= 0) return items;
+  const border = new Date();
+  border.setHours(0,0,0,0);
+  border.setDate(border.getDate() - days + 1);
+  return items.filter((row)=> new Date(row.createdAt) >= border);
+}
+
 function renderCategoryStats(items){
+  items = filterByStatsPeriod(items);
   const container = document.getElementById('catStats');
   if (!container) return;
   if (!items.length) {
@@ -77,6 +89,7 @@ function renderCategoryStats(items){
 }
 
 loadBtn.onclick=loadRows;
+document.getElementById('statsPeriod')?.addEventListener('change', loadRows);
 saveCfg.onclick=async()=>{
   const payload={
     fioOptions:fio.value.split(/\n+/).map(x=>x.trim()).filter(Boolean),
