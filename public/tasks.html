@@ -233,8 +233,8 @@ el.csvFile.addEventListener('change',()=>{
   el.csvFileName.textContent = file ? file.name : 'CSV или TXT до загрузки';
   el.importInfo.textContent = file ? `Файл выбран: ${file.name}` : '';
 });
-el.retryTasksBtn.onclick=()=>loadTasks();
-el.resetTasksFiltersBtn.onclick=()=>{
+if (el.retryTasksBtn) el.retryTasksBtn.onclick=()=>loadTasks();
+if (el.resetTasksFiltersBtn) el.resetTasksFiltersBtn.onclick=()=>{
   el.q.value='';
   el.fStatus.value='';
   el.fCategory.value='';
