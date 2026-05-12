@@ -1,0 +1,92 @@
+const { getPool } = require('./db');
+
+async function isReady() {
+  const pool = await getPool();
+  return Boolean(pool);
+}
+
+async function insertSubmission(payload) {
+  const pool = await getPool();
+  if (!pool) return null;
+
+  const {
+    city = '',
+    fio,
+    machineNumber,
+    category,
+    description = '',
+    online,
+    photos = [],
+    formListsSnapshot = {},
+    createdAt,
+  } = payload;
+
+  const [result] = await pool.query(
+    `INSERT INTO report_form_submissions
+      (city, fio, machine_number, category, description, online, photos_json, form_lists_snapshot_json, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      city,
+      fio,
+      machineNumber,
+      category,
+      description,
+      online,
+      JSON.stringify(photos),
+      JSON.stringify(formListsSnapshot),
+      createdAt || new Date(),
+    ],
+  );
+
+  return result.insertId;
+}
+
+async function listSubmissions(filters = {}) {
+  const pool = await getPool();
+  if (!pool) return null;
+
+  const where = [];
+  const params = [];
+
+  if (filters.category) {
+    where.push('category = ?');
+    params.push(filters.category);
+  }
+  if (filters.from) {
+    where.push('DATE(created_at) >= ?');
+    params.push(filters.from);
+  }
+  if (filters.to) {
+    where.push('DATE(created_at) <= ?');
+    params.push(filters.to);
+  }
+  if (filters.q) {
+    where.push('(LOWER(CONCAT_WS(" ", city, fio, machine_number, category, description, online)) LIKE ?)');
+    params.push(`%${String(filters.q).toLowerCase()}%`);
+  }
+
+  const sql = `SELECT id, city, fio, machine_number, category, description, online, photos_json, form_lists_snapshot_json, created_at
+               FROM report_form_submissions
+               ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+               ORDER BY created_at DESC`;
+
+  const [rows] = await pool.query(sql, params);
+  return rows.map((row) => ({
+    id: row.id,
+    city: row.city,
+    fio: row.fio,
+    machineNumber: row.machine_number,
+    category: row.category,
+    description: row.description,
+    online: row.online,
+    photos: JSON.parse(row.photos_json || '[]'),
+    formListsSnapshot: JSON.parse(row.form_lists_snapshot_json || '{}'),
+    createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at,
+  }));
+}
+
+module.exports = {
+  isReady,
+  insertSubmission,
+  listSubmissions,
+};
