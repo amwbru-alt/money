@@ -3,32 +3,17 @@
 const API_BASE = ''; // legacy var
 
 
-async function fetchJsonWithFallback(urls, options) {
-    let lastError = null;
-    for (const url of urls) {
-        try {
-            const response = await fetch(url, options);
-            if (!response.ok) {
-                lastError = new Error(`HTTP ${response.status} for ${url}`);
-                continue;
-            }
-            return await response.json();
-        } catch (error) {
-            lastError = error;
-        }
-    }
-    throw lastError || new Error('Не удалось загрузить данные');
-}
-
 async function init() {
     let configData = { fioOptions: [], categoryOptions: [] };
     
     try {
         // Пробуем получить конфигурацию
-        configData = await fetchJsonWithFallback([
+        const { ok, data } = await ReportFormApi.requestJsonWithFallback([
             '/api/public/report-form/config',
             '/public/report-form/config'
         ], { cache: 'no-store' });
+        if (!ok) throw new Error(data.error || 'Не удалось загрузить конфигурацию');
+        configData = data;
         console.log('Загружена конфигурация:', configData);
     } catch (error) {
         console.error('Ошибка загрузки конфигурации:', error);
@@ -163,9 +148,10 @@ rf.onsubmit = async (e) => {
         let result = {};
 
         for (const submitUrl of ['/api/public/report-form/submit', '/public/report-form/submit']) {
-            response = await fetch(submitUrl, { method: 'POST', body: formData });
-            result = await response.json().catch(() => ({}));
-            if (response.ok) break;
+            const submitResult = await ReportFormApi.requestJson(submitUrl, { method: 'POST', body: formData });
+            response = { ok: submitResult.ok };
+            result = submitResult.data || {};
+            if (submitResult.ok) break;
         }
 
         if (response && response.ok && result.success) {

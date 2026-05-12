@@ -1,14 +1,8 @@
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]))}
 
-async function safeJson(res){
-  const text = await res.text();
-  try { return text ? JSON.parse(text) : {}; } catch { return { raw: text }; }
-}
-
 async function loadCfg(){
-  const resp = await fetch('/api/report-form/config');
-  const data = await safeJson(resp);
-  if (!resp.ok) throw new Error(data.error || `Ошибка загрузки конфигурации (${resp.status})`);
+  const { ok, status, data } = await ReportFormApi.requestJson('/api/report-form/config');
+  if (!ok) throw new Error(data.error || `Ошибка загрузки конфигурации (${status})`);
   cat.innerHTML='<option value="">Все категории</option>'+(data.categoryOptions||[]).map(v=>`<option>${esc(v)}</option>`).join('');
   fio.value=(data.fioOptions||[]).join('\n');
   cats.value=(data.categoryOptions||[]).join('\n');
@@ -16,9 +10,8 @@ async function loadCfg(){
 
 async function loadRows(){
   const p=new URLSearchParams({q:q.value,category:cat.value,from:from.value,to:to.value});
-  const resp = await fetch('/api/report-form/submissions?'+p);
-  const d = await safeJson(resp);
-  if (!resp.ok) throw new Error(d.error || `Ошибка загрузки заявок (${resp.status})`);
+  const { ok, status, data: d } = await ReportFormApi.requestJson('/api/report-form/submissions?'+p);
+  if (!ok) throw new Error(d.error || `Ошибка загрузки заявок (${status})`);
   const items = d.items || [];
   t.innerHTML='<tr><th>Дата</th><th>Город</th><th>ФИО</th><th>Аппарат</th><th>Категория</th><th>В сети</th><th>Описание</th><th>Фото</th><th></th></tr>'+(items.map(r=>`<tr><td>${esc(new Date(r.createdAt).toLocaleString('ru-RU'))}</td><td>${esc(r.city)}</td><td>${esc(r.fio)}</td><td>${esc(r.machineNumber)}</td><td>${esc(r.category)}</td><td>${esc(r.online)}</td><td>${esc(r.description)}</td><td class="adm-photos">${(r.photos||[]).map(p=>`<a href="#" class="photo-link" data-photo="${encodeURIComponent(p)}">Фото</a>`).join('')}</td><td><button class="adm-btn" data-del="${r.id}" type="button" style="min-height:34px;padding:7px 10px;background:#fff;border:1px solid #f1c0c0;color:#c62828">Удалить</button></td></tr>`).join('')||'<tr><td colspan="9">Нет данных</td></tr>');
   renderCategoryStats(items);
@@ -29,9 +22,8 @@ async function loadRows(){
 
 async function deleteSubmission(id){
   if(!confirm('Удалить заявку?')) return;
-  const resp = await fetch(`/api/report-form/submissions/${id}`, { method:'DELETE' });
-  const data = await safeJson(resp);
-  if(!resp.ok){ alert('Не удалось удалить: ' + (data.error || resp.status)); return; }
+  const { ok, data } = await ReportFormApi.requestJson(`/api/report-form/submissions/${id}`, { method:'DELETE' });
+  if(!ok){ alert('Не удалось удалить: ' + (data.error || resp.status)); return; }
   await loadRows();
 }
 
@@ -64,9 +56,8 @@ saveCfg.onclick=async()=>{
     fioOptions:fio.value.split(/\n+/).map(x=>x.trim()).filter(Boolean),
     categoryOptions:cats.value.split(/\n+/).map(x=>x.trim()).filter(Boolean)
   };
-  const resp = await fetch('/api/report-form/config',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-  const data = await safeJson(resp);
-  if (!resp.ok) {
+  const { ok, data } = await ReportFormApi.requestJson('/api/report-form/config',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  if (!ok) {
     alert('Не удалось сохранить: ' + (data.error || resp.status));
     return;
   }
