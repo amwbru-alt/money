@@ -9,6 +9,17 @@ const router = express.Router();
 const dataDir = path.join(process.cwd(), 'data');
 const uploadsDir = path.join(process.cwd(), 'uploads', 'report-form');
 const submissionsPath = path.join(dataDir, 'report_form_submissions.json');
+
+const legacyConfigPath = path.join(dataDir, 'report_form_config.json');
+
+function normalizeConfig(config){
+  const fioOptions = Array.isArray(config?.fioOptions) ? config.fioOptions.map((v)=>String(v||'').trim()).filter(Boolean) : [];
+  const categoryOptions = Array.isArray(config?.categoryOptions) ? config.categoryOptions.map((v)=>String(v||'').trim()).filter(Boolean) : [];
+  return {
+    fioOptions: [...new Set(fioOptions)],
+    categoryOptions: categoryOptions.length ? [...new Set(categoryOptions)] : ['NRP', 'Другое'],
+  };
+}
 fs.mkdirSync(uploadsDir, { recursive: true });
 
 const upload = multer({
@@ -25,24 +36,25 @@ function writeJson(file, value){ fs.mkdirSync(path.dirname(file), {recursive:tru
 function getSubmissions(){ return readJson(submissionsPath, []); }
 
 async function loadConfig() {
-  if (!await reportFormDb.isReady()) {
-    throw new Error('DB_NOT_READY');
+  if (await reportFormDb.isReady()) {
+    return normalizeConfig(await reportFormDb.getConfig());
   }
-  return reportFormDb.getConfig();
+  return normalizeConfig(readJson(legacyConfigPath, { fioOptions: [], categoryOptions: ['NRP', 'Другое'] }));
 }
 
 async function saveConfig(config) {
-  if (!await reportFormDb.isReady()) {
-    throw new Error('DB_NOT_READY');
+  const normalized = normalizeConfig(config);
+  if (await reportFormDb.isReady()) {
+    await reportFormDb.saveConfig(normalized);
+    return;
   }
-  await reportFormDb.saveConfig(config);
+  writeJson(legacyConfigPath, normalized);
 }
 
 router.get('/public/report-form/config', async (_req,res)=>{
   try {
     res.json(await loadConfig());
   } catch (error) {
-    if (error.message === 'DB_NOT_READY') return res.status(503).json({ error: 'База данных недоступна' });
     res.status(500).json({ error: 'Ошибка загрузки конфигурации' });
   }
 });
@@ -134,7 +146,6 @@ router.get('/report-form/config', async (_req,res)=>{
   try {
     res.json(await loadConfig());
   } catch (error) {
-    if (error.message === 'DB_NOT_READY') return res.status(503).json({ error: 'База данных недоступна' });
     res.status(500).json({ error: 'Ошибка загрузки конфигурации' });
   }
 });
@@ -146,14 +157,13 @@ router.put('/report-form/config', async (req,res)=>{
     const submittedCategories = Array.isArray(req.body?.categoryOptions) ? req.body.categoryOptions.map(v => String(v || '').trim()).filter(Boolean) : null;
 
     const c = {
-      fioOptions: submittedFio && submittedFio.length ? [...new Set(submittedFio)] : (current.fioOptions || []),
-      categoryOptions: submittedCategories && submittedCategories.length ? [...new Set(submittedCategories)] : (current.categoryOptions || ['NRP', 'Другое']),
+      fioOptions: submittedFio && submittedFio.length ? submittedFio : (current.fioOptions || []),
+      categoryOptions: submittedCategories && submittedCategories.length ? submittedCategories : (current.categoryOptions || ['NRP', 'Другое']),
     };
 
     await saveConfig(c);
     res.json({success:true, config: c});
   } catch (error) {
-    if (error.message === 'DB_NOT_READY') return res.status(503).json({ error: 'База данных недоступна' });
     res.status(500).json({ error: 'Ошибка сохранения конфигурации' });
   }
 });
