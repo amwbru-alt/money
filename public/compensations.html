@@ -49,7 +49,9 @@
     .comp-title-plus { width:44px; height:44px; border:0; border-radius:14px; background:var(--yellow); color:#1d1d1f; font-size:30px; line-height:1; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; }
     .comp-title-plus:hover { background:var(--yellow-hover); transform:translateY(-1px); }
     .comp-modal-overlay { display:none; position:fixed; inset:0; background:rgba(15,23,42,.42); z-index:10000; backdrop-filter:blur(2px); }
+    .comp-modal-overlay.open { display:block; }
     .comp-drawer { display:none; position:fixed; top:0; right:0; bottom:0; z-index:10001; width:min(430px, 96vw); overflow-y:auto; background:#fff; border-left:1px solid var(--border-color); border-radius:22px 0 0 22px; padding:20px; padding-bottom:96px; box-shadow:-14px 0 40px rgba(15,23,42,.18); }
+    .comp-drawer.open { display:block; }
     .comp-modal-header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:18px; }
     .comp-modal-title { margin:0; font-size:24px; line-height:1.15; font-weight:800; color:var(--text-primary); }
     .comp-close-btn { width:36px; height:36px; border:0; border-radius:50%; background:#f3f4f6; font-size:18px; cursor:pointer; }
@@ -77,10 +79,10 @@
   <div class="mobile-sidebar" id="mobileSidebar">
     <div class="mobile-sidebar-header"><img src="https://yastatic.net/s3/fleet/brand/FaviconYandexTaxi.png" alt="logo" class="logo-img"><div class="app-name">YANDEX GO</div><button class="close-sidebar" id="closeSidebar">×</button></div>
     <div class="mobile-nav-section">
-      <div class="mobile-nav-item" onclick="location.href='/'"><span class="nav-label">Слоты</span></div>
-      <div class="mobile-nav-item" onclick="location.href='/salary'"><span class="nav-label">Зарплата</span></div>
-      <div class="mobile-nav-item" onclick="location.href='/tasks'"><span class="nav-label">Задачи</span></div>
-      <div class="mobile-nav-item" onclick="location.href='/nrp'"><span class="nav-label">NRP</span></div>
+      <button class="mobile-nav-item" type="button" data-nav-to="/"><span class="nav-label">Слоты</span></button>
+      <button class="mobile-nav-item" type="button" data-nav-to="/salary"><span class="nav-label">Зарплата</span></button>
+      <button class="mobile-nav-item" type="button" data-nav-to="/tasks"><span class="nav-label">Задачи</span></button>
+      <button class="mobile-nav-item" type="button" data-nav-to="/nrp"><span class="nav-label">NRP</span></button>
     </div>
   </div>
   <div class="mobile-sidebar-overlay" id="mobileSidebarOverlay"></div>
@@ -98,11 +100,11 @@
 </div>
 
 <template id="pageTemplate">
-  <div id="message"></div>
+  <div id="message" role="status" aria-live="polite"></div>
   <div id="compModalOverlay" class="comp-modal-overlay"></div>
-  <div id="compModalCard" class="comp-drawer">
+  <div id="compModalCard" class="comp-drawer" role="dialog" aria-modal="true" aria-labelledby="compModalTitle">
     <div class="comp-modal-header">
-      <h3 class="comp-modal-title">Добавление компенсации</h3>
+      <h3 class="comp-modal-title" id="compModalTitle">Добавление компенсации</h3>
       <button type="button" class="comp-close-btn" id="closeCompModalTop" aria-label="Закрыть">✕</button>
     </div>
     <form class="comp-modal-form" id="compForm">
@@ -134,6 +136,7 @@
 </template>
 
 <script src="/ui-utils.js"></script>
+<script src="/frontend-api.js"></script>
 <script>
   const REASONS = ['NRP', 'Почасовая оплата', 'Чеки', 'Стажировка', 'Аренда', 'Переклейка', 'Модульный ремонт', 'QR', 'Добавление ПБ'];
   const SPECIALIZATIONS = ['Мувер МСК', 'Инженер МСК', 'Инженер IOT', 'Курьер'];
@@ -145,6 +148,7 @@
 
   const mountedHosts = new WeakSet();
   let activeCompRoot = null;
+  let returnFocusElement = null;
 
   function getVisibleRoot() {
     const isMobile = window.matchMedia('(max-width: 768px)').matches;
@@ -155,10 +159,11 @@
     if (!root) return;
     mountPage(root);
     activeCompRoot = root;
+    returnFocusElement = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const modal = root.querySelector('#compModalCard');
     const overlay = root.querySelector('#compModalOverlay');
-    if (modal) modal.style.display = 'block';
-    if (overlay) overlay.style.display = 'block';
+    modal?.classList.add('open');
+    overlay?.classList.add('open');
     root.querySelector('#fio')?.focus();
   }
 
@@ -166,8 +171,10 @@
     if (!root) return;
     const modal = root.querySelector('#compModalCard');
     const overlay = root.querySelector('#compModalOverlay');
-    if (modal) modal.style.display = 'none';
-    if (overlay) overlay.style.display = 'none';
+    modal?.classList.remove('open');
+    overlay?.classList.remove('open');
+    if (returnFocusElement && document.contains(returnFocusElement)) returnFocusElement.focus();
+    returnFocusElement = null;
   }
 
   function mountPage(host) {
@@ -210,8 +217,7 @@
     const list = root.querySelector('#existingList');
     const datalist = root.querySelector('#peopleList');
     if (q.length < 2) { box.classList.remove('show'); list.innerHTML = ''; datalist.innerHTML = ''; return; }
-    const res = await fetch(`/api/compensations/people?q=${encodeURIComponent(q)}`);
-    const people = await res.json();
+    const people = await AppApi.getJson(`/api/compensations/people?q=${encodeURIComponent(q)}`);
     datalist.innerHTML = people.map(p => `<option value="${escapeHtml(p.fio)}"></option>`).join('');
     if (!people.length) { box.classList.remove('show'); list.innerHTML = ''; return; }
     list.innerHTML = people.map(p => `<div class="existing-item" data-fio="${escapeHtml(p.fio)}" data-spec="${escapeHtml(p.specialization)}"><span><strong>${escapeHtml(p.fio)}</strong><br><small>${escapeHtml(p.specialization)}</small></span><span><strong>${money(p.totalAmount)}</strong><br><small>всего</small></span></div>`).join('');
@@ -235,9 +241,9 @@
         reason: root.querySelector('#reason').value,
         specialization: root.querySelector('#specialization').value
       };
-      const res = await fetch('/api/compensations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || 'Ошибка сохранения');
+      const result = await AppApi.request('/api/compensations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      const data = result.data || {};
+      if (!result.ok || !data.success) throw new Error(data.error || 'Ошибка сохранения');
       root.querySelector('#amount').value = '';
       closeCompModal(root);
       showMessage(root, 'Компенсация сохранена', 'success');
@@ -268,9 +274,8 @@
     const results = root.querySelector('#resultsContainer');
     results.innerHTML = '<div class="comp-card">⏳ Загружаем статистику...</div>';
     try {
-      const res = await fetch(`/api/compensations/stats?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
-      const data = await res.json();
-      if (!res.ok || !data.success) throw new Error(data.error || 'Ошибка загрузки');
+      const data = await AppApi.getJson(`/api/compensations/stats?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+      if (!data.success) throw new Error(data.error || 'Ошибка загрузки');
       renderStats(root, data);
       renderResults(root, data);
     } catch (error) {
@@ -306,6 +311,8 @@
   window.addEventListener('resize', mountVisiblePage);
   document.getElementById('openCompModalMobile')?.addEventListener('click', () => openCompModal(document.getElementById('mobileContent')));
   document.getElementById('openCompModalDesktop')?.addEventListener('click', () => openCompModal(document.getElementById('desktopContent')));
+  document.querySelectorAll('[data-nav-to]').forEach((item) => item.addEventListener('click', () => { window.location.href = item.dataset.navTo; }));
+  document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeCompModal(); });
 
   document.getElementById('mobileMenuBtn')?.addEventListener('click', () => { document.getElementById('mobileSidebar')?.classList.add('open'); document.getElementById('mobileSidebarOverlay')?.classList.add('open'); });
   document.getElementById('closeSidebar')?.addEventListener('click', () => { document.getElementById('mobileSidebar')?.classList.remove('open'); document.getElementById('mobileSidebarOverlay')?.classList.remove('open'); });

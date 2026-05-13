@@ -456,6 +456,15 @@ body {
     flex: 1;
 }
 
+button.mobile-nav-item {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+}
+
 .mobile-nav-item {
     display: flex;
     align-items: center;

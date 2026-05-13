@@ -271,3 +271,15 @@
 8. ✅ `report-form.js`: inline `onsubmit` заменён на `addEventListener('submit', ...)`.
 9. ✅ `style.css`: добавлены reusable классы статусов `rf-msg` (`is-error`/`is-loading`/`is-success`) и отступ retry-кнопки.
 10. ✅ Добавлен `tests/reportFormPublic.smoke.test.js` и подключён в `npm test` для проверки публичных ассетов/справочников формы.
+
+### 2026-05-13 (итерация: следующие 10 задач по compensations)
+1. ✅ `compensations`: мобильная навигация переведена с inline `onclick` на `data-nav-to` + `addEventListener`.
+2. ✅ `compensations`: кнопки мобильной навигации нормализованы стилем `button.mobile-nav-item` без потери общего внешнего вида.
+3. ✅ `compensations`: модальное окно переведено со `style.display` на CSS-классы `.open`.
+4. ✅ `compensations`: overlay модалки переведен со `style.display` на CSS-классы `.open`.
+5. ✅ `compensations`: модалка получила `role="dialog"`, `aria-modal="true"` и связанный заголовок `compModalTitle`.
+6. ✅ `compensations`: контейнер сообщений получил `role="status"` и `aria-live="polite"`.
+7. ✅ `compensations`: добавлено закрытие модалки по `Esc`.
+8. ✅ `compensations`: добавлен возврат фокуса на исходный элемент после закрытия модалки.
+9. ✅ `compensations`: API-вызовы people/save/stats переведены с raw `fetch` на общий `AppApi`.
+10. ✅ Добавлен `tests/compensationsFrontend.smoke.test.js` и подключён в `npm test`.
