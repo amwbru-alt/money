@@ -16,7 +16,11 @@ document.getElementById('closeSidebarNrp')?.addEventListener('click',()=>{
 
 function setHidden(el, hidden){
     if (!el) return;
-    el.classList.toggle('is-hidden', Boolean(hidden));
+    const shouldHide = Boolean(hidden);
+    el.classList.toggle('is-hidden', shouldHide);
+    if (el.classList.contains('nrp-drawer') || el.classList.contains('nrp-modal-overlay')) {
+        el.classList.toggle('open', !shouldHide);
+    }
 }
 
 function setUploadTab(tab) {
