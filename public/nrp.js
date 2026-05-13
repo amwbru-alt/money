@@ -23,6 +23,17 @@ function setHidden(el, hidden){
     }
 }
 
+let lastNrpModalTrigger = null;
+function rememberNrpTrigger(event){
+    const target = event?.currentTarget;
+    if (target && typeof target.focus === 'function') lastNrpModalTrigger = target;
+}
+function restoreNrpTriggerFocus(){
+    if (lastNrpModalTrigger && typeof lastNrpModalTrigger.focus === 'function') {
+        lastNrpModalTrigger.focus();
+    }
+}
+
 function setUploadTab(tab) {
     const isSingle = tab === 'single';
     document.getElementById('uploadMassPanel')?.classList.toggle('active', !isSingle);
@@ -42,9 +53,16 @@ function openUploadModal(){
 function closeUploadModal(){
     setHidden(document.getElementById('uploadModalCard'), true);
     setHidden(document.getElementById('uploadOverlay'), true);
+    restoreNrpTriggerFocus();
 }
-document.getElementById('openUploadModalBtn')?.addEventListener('click', openUploadModal);
-document.getElementById('openUploadModalBtnMobile')?.addEventListener('click', openUploadModal);
+document.getElementById('openUploadModalBtn')?.addEventListener('click', (event) => {
+    rememberNrpTrigger(event);
+    openUploadModal();
+});
+document.getElementById('openUploadModalBtnMobile')?.addEventListener('click', (event) => {
+    rememberNrpTrigger(event);
+    openUploadModal();
+});
 document.getElementById('closeUploadModalBtn')?.addEventListener('click', closeUploadModal);
 document.getElementById('uploadOverlay')?.addEventListener('click', closeUploadModal);
 let activeTab = 'tracker';
@@ -349,51 +367,30 @@ function attachMobileRowToggleHandlers() {
 }
 
 function attachActionHandlers() {
-    // Кнопки действий
-    document.querySelectorAll('.menu-toggle-btn').forEach((btn) => {
-        btn.removeEventListener('click', handleMenuToggle);
-        btn.addEventListener('click', handleMenuToggle);
+    const actions = [
+        ['.menu-toggle-btn', handleMenuToggle],
+        ['.edit-row-btn', handleEdit],
+        ['.important-row-btn', handleImportant],
+        ['.create-tracker-btn', handleCreateTracker],
+        ['.tracker-task-btn', handleTrackerTask],
+        ['.observe-row-btn', handleObserve],
+        ['.archive-row-btn', handleArchive],
+        ['.history-row-btn', handleHistory],
+        ['.delete-row-btn', handleDelete]
+    ];
+    actions.forEach(([selector, handler]) => {
+        document.querySelectorAll(selector).forEach((btn) => {
+            btn.removeEventListener('click', handler);
+            btn.addEventListener('click', handler);
+        });
     });
+}
 
-    document.querySelectorAll('.edit-row-btn').forEach((btn) => {
-        btn.removeEventListener('click', handleEdit);
-        btn.addEventListener('click', handleEdit);
-    });
-
-    document.querySelectorAll('.important-row-btn').forEach((btn) => {
-        btn.removeEventListener('click', handleImportant);
-        btn.addEventListener('click', handleImportant);
-    });
-
-    document.querySelectorAll('.create-tracker-btn').forEach((btn) => {
-        btn.removeEventListener('click', handleCreateTracker);
-        btn.addEventListener('click', handleCreateTracker);
-    });
-
-    document.querySelectorAll('.tracker-task-btn').forEach((btn) => {
-        btn.removeEventListener('click', handleTrackerTask);
-        btn.addEventListener('click', handleTrackerTask);
-    });
-
-    document.querySelectorAll('.observe-row-btn').forEach((btn) => {
-        btn.removeEventListener('click', handleObserve);
-        btn.addEventListener('click', handleObserve);
-    });
-
-    document.querySelectorAll('.archive-row-btn').forEach((btn) => {
-        btn.removeEventListener('click', handleArchive);
-        btn.addEventListener('click', handleArchive);
-    });
-
-    document.querySelectorAll('.history-row-btn').forEach((btn) => {
-        btn.removeEventListener('click', handleHistory);
-        btn.addEventListener('click', handleHistory);
-    });
-
-    document.querySelectorAll('.delete-row-btn').forEach((btn) => {
-        btn.removeEventListener('click', handleDelete);
-        btn.addEventListener('click', handleDelete);
-    });
+function eventDisplay(e) {
+    return decodeURIComponent(e.currentTarget.getAttribute('data-display') || '');
+}
+function eventFlag(e, attr) {
+    return e.currentTarget.getAttribute(attr) === '1';
 }
 
 function handleMenuToggle(e) {
@@ -404,42 +401,43 @@ function handleMenuToggle(e) {
 }
 
 function handleEdit(e) {
-    const display = decodeURIComponent(e.currentTarget.getAttribute('data-display') || '');
+    const display = eventDisplay(e);
+    rememberNrpTrigger(e);
     editRow(display);
 }
 
 function handleImportant(e) {
-    const display = decodeURIComponent(e.currentTarget.getAttribute('data-display') || '');
-    const isImportant = e.currentTarget.getAttribute('data-important') === '1';
+    const display = eventDisplay(e);
+    const isImportant = eventFlag(e, 'data-important');
     markImportant(display, !isImportant);
 }
 
 function handleCreateTracker(e) {
-    const display = decodeURIComponent(e.currentTarget.getAttribute('data-display') || '');
-    const active = e.currentTarget.getAttribute('data-create-tracker') === '1';
+    const display = eventDisplay(e);
+    const active = eventFlag(e, 'data-create-tracker');
     toggleCreateTracker(display, !active);
 }
 
 function handleTrackerTask(e) {
-    const display = decodeURIComponent(e.currentTarget.getAttribute('data-display') || '');
-    const active = e.currentTarget.getAttribute('data-tracker-task') === '1';
+    const display = eventDisplay(e);
+    const active = eventFlag(e, 'data-tracker-task');
     toggleTrackerTask(display, !active);
 }
 
 function handleObserve(e) {
-    const display = decodeURIComponent(e.currentTarget.getAttribute('data-display') || '');
-    const observed = e.currentTarget.getAttribute('data-observed') === '1';
+    const display = eventDisplay(e);
+    const observed = eventFlag(e, 'data-observed');
     toggleObserve(display, !observed);
 }
 
 async function handleArchive(e) {
-    const display = decodeURIComponent(e.currentTarget.getAttribute('data-display') || '');
-    const archived = e.currentTarget.getAttribute('data-archived') === '1';
+    const display = eventDisplay(e);
+    const archived = eventFlag(e, 'data-archived');
     await toggleArchive(display, !archived);
 }
 
 async function handleHistory(e) {
-    const display = decodeURIComponent(e.currentTarget.getAttribute('data-display') || '');
+    const display = eventDisplay(e);
     const response = await fetch(`/api/nrp/${encodeURIComponent(display)}/history`);
     const data = await response.json();
     const lines = (data.logs || []).slice(0, 10).map((log) => `${new Date(log.createdAt).toLocaleString('ru-RU')} — ${log.createdBy || '—'} — ${log.action}`);
@@ -447,7 +445,7 @@ async function handleHistory(e) {
 }
 
 async function handleDelete(e) {
-    const display = decodeURIComponent(e.currentTarget.getAttribute('data-display') || '');
+    const display = eventDisplay(e);
     if (!(await AppUI.confirmDanger(`Удалить запись ${display}?`))) return;
     await deleteRow(display);
 }
@@ -649,6 +647,7 @@ function cancelEditForm() {
     setHidden(document.getElementById('editFormCard'), true);
     const overlay = document.getElementById('editOverlay');
     setHidden(overlay, true);
+    restoreNrpTriggerFocus();
 }
 
 async function markImportant(displayNumber, value) {
@@ -727,6 +726,11 @@ document.getElementById('saveEditBtn')?.addEventListener('click', saveEditForm);
 document.getElementById('cancelEditBtn')?.addEventListener('click', cancelEditForm);
 document.getElementById('cancelEditBtnTop')?.addEventListener('click', cancelEditForm);
 document.getElementById('editOverlay')?.addEventListener('click', cancelEditForm);
+document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    if (document.getElementById('uploadModalCard')?.classList.contains('open')) closeUploadModal();
+    if (document.getElementById('editFormCard')?.classList.contains('open')) cancelEditForm();
+});
 
 bindReasonSelect('reason', 'reasonOther');
 bindReasonSelect('reasonDesktop', 'reasonOtherDesktop');

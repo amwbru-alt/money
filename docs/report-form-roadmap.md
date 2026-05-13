@@ -307,3 +307,15 @@
 8. ✅ `red-list`: модалка получила `role="dialog"`, `aria-modal`, live status сообщений и закрытие по `Esc`.
 9. ✅ `red-list`: добавлен возврат фокуса после закрытия модалки и empty-state таблицы.
 10. ✅ Добавлен `tests/redListFrontend.smoke.test.js` и подключён в `npm test`.
+
+### 2026-05-13 (итерация: следующие 10 задач по NRP modal UX/code-health)
+1. ✅ `nrp.js`: `setHidden` синхронизирован с modal-state (`.open`) для `.nrp-drawer` и `.nrp-modal-overlay`.
+2. ✅ `nrp.js`: добавлен helper `rememberNrpTrigger(event)` для сохранения элемента, открывшего модалку.
+3. ✅ `nrp.js`: добавлен helper `restoreNrpTriggerFocus()` для возврата фокуса после закрытия модалок.
+4. ✅ `nrp.js`: открытие upload modal (desktop/mobile кнопки `+`) теперь сохраняет trigger перед open-flow.
+5. ✅ `nrp.js`: закрытие upload/edit модалок теперь восстанавливает фокус на исходный trigger.
+6. ✅ `nrp.js`: добавлено закрытие upload/edit модалок по `Escape`.
+7. ✅ `nrp.js`: refactor `attachActionHandlers` — массовая привязка через таблицу селектор/handler без дублирования блоков.
+8. ✅ `nrp.js`: добавлены общие helpers `eventDisplay` / `eventFlag` и переведены row-action handlers.
+9. ✅ `nrp.html`: модалки upload/edit получили `role="dialog"`, `aria-modal="true"` и `aria-labelledby`.
+10. ✅ Добавлен `tests/nrpFrontend.smoke.test.js` и включён в `npm test` для регрессий по modal/open/handlers.
