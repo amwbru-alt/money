@@ -295,3 +295,15 @@
 8. ✅ `heatmap.js`: загрузка списка файлов вынесена в `loadFiles()` с empty/error/retry состояниями.
 9. ✅ `heatmap.js`: render/save flow получил error handling и disabled-состояния контролов.
 10. ✅ Добавлен `tests/heatmapFrontend.smoke.test.js` и подключён в `npm test`.
+
+### 2026-05-13 (итерация: следующие 10 задач по red-list)
+1. ✅ `red-list.html`: inline CSS блока перенесен в общий `style.css`.
+2. ✅ `red-list.html`: inline `style` у select/footer/save button заменены на CSS-классы.
+3. ✅ `red-list`: мобильная навигация переведена на semantic `button[data-go]` без inline handlers.
+4. ✅ `red-list`: подключен общий `frontend-api.js`.
+5. ✅ `red-list`: API-вызовы list/save/indicator/delete переведены с raw `fetch` на `AppApi`.
+6. ✅ `red-list`: обработчики `.onclick/.onchange` заменены на `addEventListener`.
+7. ✅ `red-list`: добавлены status + retry состояния для загрузки таблицы.
+8. ✅ `red-list`: модалка получила `role="dialog"`, `aria-modal`, live status сообщений и закрытие по `Esc`.
+9. ✅ `red-list`: добавлен возврат фокуса после закрытия модалки и empty-state таблицы.
+10. ✅ Добавлен `tests/redListFrontend.smoke.test.js` и подключён в `npm test`.
