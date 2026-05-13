@@ -17,6 +17,9 @@ assert.ok(js.includes('rememberNrpTrigger(event);'));
 assert.ok(js.includes('async function updateNrpRecord(displayNumber, payload)'));
 assert.ok(js.includes('await AppApi.request(`/api/nrp/${encodeURIComponent(displayNumber)}`'));
 assert.ok(js.includes('await withNrpAction(async () => {'));
+assert.ok(js.includes('function updateNrpPaginationInfo()'));
+assert.ok(js.includes("setTableStatus(`Показано записей: ${filtered.length}`)"));
+assert.ok(js.includes("setTableStatus(`Ошибка загрузки: ${e?.message || 'неизвестно'}`)"));
 assert.ok(!js.includes('.onclick'));
 
 console.log('nrpFrontend.smoke.test.js passed');

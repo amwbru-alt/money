@@ -156,6 +156,19 @@ function setTableStatus(text){
     const status = document.getElementById('nrpTableStatus');
     if (status) status.textContent = text || '';
 }
+function updateNrpPaginationInfo() {
+    const text = `${nrpPage}/${nrpTotalPages}`;
+    const mobile = document.getElementById('nrpPageInfo');
+    const desktop = document.getElementById('nrpPageInfoDesktop');
+    if (mobile) mobile.textContent = text;
+    if (desktop) desktop.textContent = text;
+    const prevDisabled = nrpPage <= 1;
+    const nextDisabled = nrpPage >= nrpTotalPages;
+    document.getElementById('nrpPrevPage')?.toggleAttribute('disabled', prevDisabled);
+    document.getElementById('nrpPrevPageDesktop')?.toggleAttribute('disabled', prevDisabled);
+    document.getElementById('nrpNextPage')?.toggleAttribute('disabled', nextDisabled);
+    document.getElementById('nrpNextPageDesktop')?.toggleAttribute('disabled', nextDisabled);
+}
 
 function getNrpStatus(record) {
     if (statusOf(record) === 'observed') return { className: 'nrp-dot-observed', label: 'Наблюдение' };
@@ -235,6 +248,8 @@ async function renderTables() {
     });
     const source = query ? data : data.filter(tabMatches[activeTab] || tabMatches.tracker);
     const filtered = source.filter((r) => matchesNrpSearch(r, query));
+    nrpTotalPages = 1;
+    updateNrpPaginationInfo();
     const withTracker = data.filter(tabMatches.tracker).length;
 
     const pendingTracker = data.filter(tabMatches.pending_tracker).length;
@@ -295,6 +310,7 @@ async function renderTables() {
       if (t1) t1.innerHTML = empty;
       if (t2) t2.innerHTML = empty;
       setTableStatus('Нет данных по текущему фильтру');
+      updateNrpPaginationInfo();
       return;
     }
 
@@ -355,6 +371,8 @@ async function renderTables() {
 
     if (t1) t1.innerHTML = mobileHtml;
     if (t2) t2.innerHTML = html;
+    setTableStatus(`Показано записей: ${filtered.length}`);
+    updateNrpPaginationInfo();
 
     // Привязываем обработчики кнопок
     attachActionHandlers();
@@ -364,6 +382,8 @@ async function renderTables() {
     const errorHtml = '<tbody><tr><td colspan="6">Ошибка загрузки данных</td></tr></tbody>';
     if (t1) t1.innerHTML = errorHtml;
     if (t2) t2.innerHTML = errorHtml;
+    setTableStatus(`Ошибка загрузки: ${e?.message || 'неизвестно'}`);
+    updateNrpPaginationInfo();
   }
 }
 
@@ -422,25 +442,25 @@ function handleEdit(e) {
 function handleImportant(e) {
     const display = eventDisplay(e);
     const isImportant = eventFlag(e, 'data-important');
-    markImportant(display, !isImportant);
+    withNrpAction(() => markImportant(display, !isImportant));
 }
 
 function handleCreateTracker(e) {
     const display = eventDisplay(e);
     const active = eventFlag(e, 'data-create-tracker');
-    toggleCreateTracker(display, !active);
+    withNrpAction(() => toggleCreateTracker(display, !active));
 }
 
 function handleTrackerTask(e) {
     const display = eventDisplay(e);
     const active = eventFlag(e, 'data-tracker-task');
-    toggleTrackerTask(display, !active);
+    withNrpAction(() => toggleTrackerTask(display, !active));
 }
 
 function handleObserve(e) {
     const display = eventDisplay(e);
     const observed = eventFlag(e, 'data-observed');
-    toggleObserve(display, !observed);
+    withNrpAction(() => toggleObserve(display, !observed));
 }
 
 async function handleArchive(e) {
@@ -697,7 +717,7 @@ document.addEventListener('click', () => {
 // Инициализация
 document.getElementById('uploadBtnMobile')?.addEventListener('click', uploadNrpMobile);
 document.getElementById('downloadBtnMobile')?.addEventListener('click', downloadNrp);
-document.getElementById('addBtnMobile')?.addEventListener('click', () => addManual(false));
+document.getElementById('addBtnMobile')?.addEventListener('click', () => withNrpAction(() => addManual(false)));
 document.getElementById('uploadTabMass')?.addEventListener('click', () => setUploadTab('mass'));
 document.getElementById('uploadTabSingle')?.addEventListener('click', () => setUploadTab('single'));
 document.getElementById('uploadBtnDesktop')?.addEventListener('click', () => document.getElementById('nrpFileDesktop')?.click());
@@ -710,8 +730,8 @@ document.getElementById('nrpPrevPageDesktop')?.addEventListener('click', async (
 document.getElementById('nrpNextPageDesktop')?.addEventListener('click', async () => { if (nrpPage < nrpTotalPages) { nrpPage += 1; await renderTables(); } });
 refreshStorageSourceHint();
 document.getElementById('syncMasterBtnDesktop')?.addEventListener('click', () => syncFromMaster());
-document.getElementById('addBtnDesktop')?.addEventListener('click', () => addManual(true));
-document.getElementById('saveEditBtn')?.addEventListener('click', saveEditForm);
+document.getElementById('addBtnDesktop')?.addEventListener('click', () => withNrpAction(() => addManual(true)));
+document.getElementById('saveEditBtn')?.addEventListener('click', () => withNrpAction(saveEditForm));
 document.getElementById('cancelEditBtn')?.addEventListener('click', cancelEditForm);
 document.getElementById('cancelEditBtnTop')?.addEventListener('click', cancelEditForm);
 document.getElementById('editOverlay')?.addEventListener('click', cancelEditForm);

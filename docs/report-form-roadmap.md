@@ -331,3 +331,15 @@
 8. ✅ `nrp.js`: `addManual` переведен с raw `fetch` на `AppApi.request`.
 9. ✅ `nrp.js`: `deleteRow` переведен с raw `fetch` на `AppApi.request`.
 10. ✅ `nrp.js`: добавлен `withNrpAction` и обработчики history/archive/delete теперь показывают пользовательский error-toast при сбоях API.
+
+### 2026-05-13 (итерация: следующие 10 задач по NRP status/pagination UX)
+1. ✅ `nrp.js`: добавлен helper `updateNrpPaginationInfo()` для синхронного обновления mobile/desktop page info.
+2. ✅ `nrp.js`: `updateNrpPaginationInfo()` управляет disabled-state кнопок prev/next по границам страниц.
+3. ✅ `nrp.js`: в `renderTables()` добавлено обновление `nrpTotalPages`/pagination info сразу после фильтрации.
+4. ✅ `nrp.js`: в empty-state `renderTables()` добавлено явное обновление pagination info.
+5. ✅ `nrp.js`: в success-state `renderTables()` добавлен текст статуса `Показано записей: N`.
+6. ✅ `nrp.js`: в error-state `renderTables()` добавлен человекочитаемый статус ошибки с текстом исключения.
+7. ✅ `nrp.js`: row-handler `important` переведен на `withNrpAction`.
+8. ✅ `nrp.js`: row-handlers `create-tracker` / `tracker-task` / `observe` переведены на `withNrpAction`.
+9. ✅ `nrp.js`: кнопки `addBtnMobile` / `addBtnDesktop` переведены на `withNrpAction`.
+10. ✅ `nrp.js`: `saveEditBtn` handler переведен на `withNrpAction(saveEditForm)`, чтобы ошибки сохранения показывались пользователю.
