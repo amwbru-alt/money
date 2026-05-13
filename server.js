@@ -146,10 +146,20 @@ function isCsvExportPath(pathname) {
     return /download|export/.test(pathname) || pathname.endsWith('.csv');
 }
 
+function isPublicReportFormAsset(pathname) {
+    return [
+        '/report-form',
+        '/report-form.html',
+        '/report-form-api.js',
+        '/report-form.js',
+        '/style.css',
+    ].includes(pathname);
+}
+
 async function requirePageAuth(req, res, next) {
-    const openPaths = ['/login', '/api/login', '/style.css', '/report-form', '/report-form.html'];
+    const openPaths = ['/login', '/api/login'];
     if (req.path.startsWith('/api/public/report-form')) return next();
-    if (openPaths.includes(req.path)) return next();
+    if (openPaths.includes(req.path) || isPublicReportFormAsset(req.path)) return next();
     try {
         const user = await getSessionUser(req);
         if (setRequestUser(req, user)) {

@@ -1682,6 +1682,10 @@ textarea:focus,
         .rf-radio{display:flex;gap:10px;flex-wrap:wrap}
         .rf-radio label{border:1px solid var(--border-color);border-radius:10px;padding:10px 12px}
         .rf-msg{min-height:18px;font-size:13px;color:var(--text-secondary)}
+        .rf-msg.is-error{color:#dc3545}
+        .rf-msg.is-loading{color:#007bff}
+        .rf-msg.is-success{color:#28a745}
+        .rf-retry{margin-top:8px}
         .rf-submit{border:0;border-radius:12px;background:var(--yellow);color:var(--text-primary);font-weight:800;padding:12px 16px;cursor:pointer}
         .rf-submit:hover{background:var(--yellow-hover)}
         .error-field { border-color: #dc3545 !important; background-color: #fff8f8 !important; }

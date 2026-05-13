@@ -1,57 +1,88 @@
-
 // Исправленный URL - без /api
 const API_BASE = ''; // legacy var
 
+const CONFIG_ENDPOINTS = ['/api/public/report-form/config'];
+const SUBMIT_ENDPOINTS = ['/api/public/report-form/submit'];
 
-async function init() {
-    let configData = { fioOptions: [], categoryOptions: [] };
-    
-    try {
-        // Пробуем получить конфигурацию
-        const { ok, data } = await ReportFormApi.requestJsonWithFallback([
-            '/api/public/report-form/config',
-            '/public/report-form/config'
-        ], { cache: 'no-store' });
-        if (!ok) throw new Error(data.error || 'Не удалось загрузить конфигурацию');
-        configData = data;
-        console.log('Загружена конфигурация:', configData);
-    } catch (error) {
-        console.error('Ошибка загрузки конфигурации:', error);
-    }
-    
-    // Получаем списки (с запасными значениями)
-    const fioOptions = (configData.fioOptions && configData.fioOptions.length) ? configData.fioOptions : [];
-    const categoryOptions = (configData.categoryOptions && configData.categoryOptions.length) ? configData.categoryOptions : ['NRP', 'Другое'];
-    
-    // Заполняем список ФИО
-    const fioSelect = document.getElementById('fioSelect');
-    fioSelect.innerHTML = '<option value="">Выберите ФИО</option>';
-    
-    if (fioOptions.length > 0) {
-        fioOptions.forEach(fio => {
-            const option = document.createElement('option');
-            option.value = fio;
-            option.textContent = fio;
-            fioSelect.appendChild(option);
-        });
-    }
-    
-    // Заполняем список категорий
-    const categorySelect = document.getElementById('category');
-    categorySelect.innerHTML = '<option value="">Выберите категорию</option>';
-    categoryOptions.forEach(cat => {
+const rf = document.getElementById('rf');
+const msg = document.getElementById('msg');
+const machine = document.getElementById('machine');
+const comment = document.getElementById('comment');
+const category = document.getElementById('category');
+const fioSelect = document.getElementById('fioSelect');
+const photos = document.getElementById('photos');
+const fileName = document.getElementById('fileName');
+const retryConfig = document.getElementById('retryConfig');
+
+function setHidden(element, hidden) {
+    if (!element) return;
+    element.classList.toggle('is-hidden', Boolean(hidden));
+}
+
+function setMessage(text = '', type = '') {
+    msg.textContent = text;
+    msg.classList.remove('is-error', 'is-loading', 'is-success');
+    if (type) msg.classList.add(`is-${type}`);
+}
+
+function fillSelect(select, placeholder, options) {
+    select.replaceChildren();
+    const placeholderOption = document.createElement('option');
+    placeholderOption.value = '';
+    placeholderOption.textContent = placeholder;
+    select.appendChild(placeholderOption);
+
+    options.forEach((item) => {
         const option = document.createElement('option');
-        option.value = cat;
-        option.textContent = cat;
-        categorySelect.appendChild(option);
+        option.value = item;
+        option.textContent = item;
+        select.appendChild(option);
     });
 }
 
-// Обработчик изменения ФИО
-const fioSelect = document.getElementById('fioSelect');
-// Обработчик выбора файлов
-const photos = document.getElementById('photos');
-const fileName = document.getElementById('fileName');
+function setListsLoading() {
+    fillSelect(fioSelect, 'Загрузка списка ФИО...', []);
+    fillSelect(category, 'Загрузка категорий...', []);
+    fioSelect.disabled = true;
+    category.disabled = true;
+    setHidden(retryConfig, true);
+    setMessage('⏳ Загружаем списки ФИО и категорий...', 'loading');
+}
+
+function setListsReady(configData) {
+    const fioOptions = (configData.fioOptions && configData.fioOptions.length) ? configData.fioOptions : [];
+    const categoryOptions = (configData.categoryOptions && configData.categoryOptions.length) ? configData.categoryOptions : ['NRP', 'Другое'];
+
+    fillSelect(fioSelect, fioOptions.length ? 'Выберите ФИО' : 'Список ФИО пуст', fioOptions);
+    fillSelect(category, 'Выберите категорию', categoryOptions);
+    fioSelect.disabled = false;
+    category.disabled = false;
+    setHidden(retryConfig, true);
+    setMessage('', '');
+}
+
+function setListsFallback(error) {
+    console.error('Ошибка загрузки конфигурации:', error);
+    fillSelect(fioSelect, 'Список ФИО недоступен', []);
+    fillSelect(category, 'Выберите категорию', ['NRP', 'Другое']);
+    fioSelect.disabled = false;
+    category.disabled = false;
+    setHidden(retryConfig, false);
+    setMessage('✗ Не удалось загрузить списки. Категории доступны с резервными значениями, ФИО появятся после повтора.', 'error');
+}
+
+async function init() {
+    setListsLoading();
+
+    try {
+        const { ok, data } = await ReportFormApi.requestJsonWithFallback(CONFIG_ENDPOINTS, { cache: 'no-store' });
+        if (!ok) throw new Error(data.error || 'Не удалось загрузить конфигурацию');
+        setListsReady(data || {});
+        console.log('Загружена конфигурация:', data);
+    } catch (error) {
+        setListsFallback(error);
+    }
+}
 
 photos.addEventListener('change', () => {
     const fileList = [...photos.files].slice(0, 5);
@@ -70,112 +101,82 @@ function showToast(text){
     showToast._timer = setTimeout(()=>t.classList.remove('show'), 2600);
 }
 
-// Обработчик отправки формы
-const rf = document.getElementById('rf');
-const msg = document.getElementById('msg');
-const machine = document.getElementById('machine');
-const comment = document.getElementById('comment');
-const category = document.getElementById('category');
-
-// Функция для подсветки ошибок
 function showError(element, message) {
     element.classList.add('error-field');
-    msg.textContent = message;
-    msg.style.color = '#dc3545';
+    setMessage(message, 'error');
     setTimeout(() => {
         element.classList.remove('error-field');
     }, 3000);
 }
 
-rf.onsubmit = async (e) => {
+async function submitReportForm(e) {
     e.preventDefault();
-    msg.textContent = '';
-    msg.style.color = '';
-    
-    // Получаем ФИО
+    setMessage('', '');
+
     const selectedFio = fioSelect.value.trim();
-    
     const online = document.querySelector('input[name="online"]:checked');
     const files = [...photos.files].slice(0, 5);
     const machineNumber = machine.value.trim();
     const categoryValue = category.value;
-    
-    // Валидация
+
     if (!selectedFio) {
-        showError(fioSelect, '✗ Выберите или введите ФИО');
+        showError(fioSelect, '✗ Выберите ФИО');
         return;
     }
-    
+
     if (!machineNumber) {
         showError(machine, '✗ Введите номер аппарата');
         return;
     }
-    
+
     if (!categoryValue) {
         showError(category, '✗ Выберите категорию');
         return;
     }
-    
+
     if (!files.length) {
-        msg.textContent = '✗ Нужно прикрепить минимум 1 фото';
-        msg.style.color = '#dc3545';
+        setMessage('✗ Нужно прикрепить минимум 1 фото', 'error');
         return;
     }
-    
+
     if (!online) {
-        msg.textContent = '✗ Укажите, в сети ли аппарат';
-        msg.style.color = '#dc3545';
+        setMessage('✗ Укажите, в сети ли аппарат', 'error');
         return;
     }
-    
-    // Отправка данных
+
     const formData = new FormData();
     formData.append('fio', selectedFio);
     formData.append('machineNumber', machineNumber);
     formData.append('category', categoryValue);
     formData.append('description', comment.value.trim());
     formData.append('online', online.value);
-    
+
     for (const file of files) {
         formData.append('photos', file);
     }
-    
-    msg.textContent = '⏳ Отправляем...';
-    msg.style.color = '#007bff';
-    
+
+    setMessage('⏳ Отправляем...', 'loading');
+
     try {
-        let response = null;
-        let result = {};
+        const submitResult = await ReportFormApi.requestJsonWithFallback(SUBMIT_ENDPOINTS, { method: 'POST', body: formData });
+        const result = submitResult.data || {};
 
-        for (const submitUrl of ['/api/public/report-form/submit', '/public/report-form/submit']) {
-            const submitResult = await ReportFormApi.requestJson(submitUrl, { method: 'POST', body: formData });
-            response = { ok: submitResult.ok };
-            result = submitResult.data || {};
-            if (submitResult.ok) break;
-        }
-
-        if (response && response.ok && result.success) {
-            msg.textContent = '✓ Форма успешно отправлена!';
-            msg.style.color = '#28a745';
+        if (submitResult.ok && result.success) {
+            setMessage('✓ Форма успешно отправлена!', 'success');
             showToast('✅ Форма успешно отправлена');
-            
-            // Сброс формы
             rf.reset();
             fileName.textContent = 'Файлы не выбраны';
-            
-            // Перезагружаем списки (чтобы обновить динамические данные)
             setTimeout(() => init(), 1000);
         } else {
-            msg.textContent = '✗ ' + (result.error || 'Ошибка при отправке формы');
-            msg.style.color = '#dc3545';
+            setMessage('✗ ' + (result.error || 'Ошибка при отправке формы'), 'error');
         }
     } catch (error) {
         console.error('Ошибка отправки:', error);
-        msg.textContent = '✗ Ошибка соединения с сервером';
-        msg.style.color = '#dc3545';
+        setMessage('✗ Ошибка соединения с сервером', 'error');
     }
-};
+}
 
-// Загружаем данные при старте
+rf.addEventListener('submit', submitReportForm);
+if (retryConfig) retryConfig.addEventListener('click', init);
+
 init();
-

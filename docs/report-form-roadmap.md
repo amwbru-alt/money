@@ -259,3 +259,15 @@
 8. ✅ `consumables`: row delete handler переведен с `onclick` на `addEventListener`.
 9. ✅ `consumables`: render empty-state теперь обновляет `data-table-status` понятным текстом.
 10. ✅ `consumables`: render non-empty-state теперь показывает `Показано записей: N` в `data-table-status`.
+
+### 2026-05-13 (итерация: следующие 10 задач)
+1. ✅ `server.js`: публичная форма получила явный allowlist для `/report-form`, `/report-form.html`, `/report-form-api.js`, `/report-form.js` и `/style.css`, чтобы неавторизованные пользователи видели форму и списки.
+2. ✅ `server.js`: сохранён публичный доступ к `/api/public/report-form/*` для загрузки ФИО/категорий и отправки обращений без сессии.
+3. ✅ `report-form.html`: селекты ФИО и категорий переведены в loading-состояние до получения конфигурации.
+4. ✅ `report-form.html`: добавлена кнопка retry для повторной загрузки справочников формы.
+5. ✅ `report-form.html`: сообщение формы получило `role="status"` и `aria-live="polite"`.
+6. ✅ `report-form.js`: загрузка списков вынесена в явные states (`loading`/`ready`/`fallback`) без inline `style.color`.
+7. ✅ `report-form.js`: отправка формы переведена на общий `requestJsonWithFallback` для публичного submit endpoint.
+8. ✅ `report-form.js`: inline `onsubmit` заменён на `addEventListener('submit', ...)`.
+9. ✅ `style.css`: добавлены reusable классы статусов `rf-msg` (`is-error`/`is-loading`/`is-success`) и отступ retry-кнопки.
+10. ✅ Добавлен `tests/reportFormPublic.smoke.test.js` и подключён в `npm test` для проверки публичных ассетов/справочников формы.
