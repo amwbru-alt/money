@@ -283,3 +283,15 @@
 8. ✅ `compensations`: добавлен возврат фокуса на исходный элемент после закрытия модалки.
 9. ✅ `compensations`: API-вызовы people/save/stats переведены с raw `fetch` на общий `AppApi`.
 10. ✅ Добавлен `tests/compensationsFrontend.smoke.test.js` и подключён в `npm test`.
+
+### 2026-05-13 (итерация: следующие 10 задач по heatmap)
+1. ✅ `heatmap.html`: inline CSS блока перенесен в общий `style.css`.
+2. ✅ `heatmap.html`: inline `style` в заголовке, toolbar и легенде заменены на CSS-классы.
+3. ✅ `heatmap.html`: добавлен `retryHeatmapBtn` для повторной загрузки данных.
+4. ✅ `heatmap.html`: статус карты получил `role="status"` и `aria-live="polite"`.
+5. ✅ `heatmap.js`: обработчики `onchange` заменены на `addEventListener('change')`.
+6. ✅ `heatmap.js`: обработчики `onclick` заменены на `addEventListener('click')`.
+7. ✅ `heatmap.js`: добавлены helpers `setHidden`, `setStatus`, `setControlsDisabled` для единых UI-состояний.
+8. ✅ `heatmap.js`: загрузка списка файлов вынесена в `loadFiles()` с empty/error/retry состояниями.
+9. ✅ `heatmap.js`: render/save flow получил error handling и disabled-состояния контролов.
+10. ✅ Добавлен `tests/heatmapFrontend.smoke.test.js` и подключён в `npm test`.
