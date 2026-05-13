@@ -14,6 +14,9 @@ assert.ok(js.includes("el.classList.toggle('open', !shouldHide)"));
 assert.ok(js.includes("if (event.key !== 'Escape') return;"));
 assert.ok(js.includes("const actions = ["));
 assert.ok(js.includes('rememberNrpTrigger(event);'));
+assert.ok(js.includes('async function updateNrpRecord(displayNumber, payload)'));
+assert.ok(js.includes('await AppApi.request(`/api/nrp/${encodeURIComponent(displayNumber)}`'));
+assert.ok(js.includes('await withNrpAction(async () => {'));
 assert.ok(!js.includes('.onclick'));
 
 console.log('nrpFrontend.smoke.test.js passed');

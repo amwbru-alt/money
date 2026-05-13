@@ -93,6 +93,19 @@ async function apiJson(url, options = {}) {
   const headers = options.headers || {};
   return apiClient.json(url, { method, body, headers });
 }
+async function updateNrpRecord(displayNumber, payload) {
+    await AppApi.request(`/api/nrp/${encodeURIComponent(displayNumber)}`, {
+        method: 'PUT',
+        body: payload
+    });
+}
+async function withNrpAction(action) {
+    try {
+        await action();
+    } catch (error) {
+        AppUI.notify(error?.message || 'Ошибка операции NRP', 'error');
+    }
+}
 let uploadPreviewReady = false;
 readNrpStateFromUrl();
 document.querySelectorAll(`.nrp-tab-btn[data-tab="${activeTab}"]`).forEach((item) => item.classList.add('active'));
@@ -433,21 +446,22 @@ function handleObserve(e) {
 async function handleArchive(e) {
     const display = eventDisplay(e);
     const archived = eventFlag(e, 'data-archived');
-    await toggleArchive(display, !archived);
+    await withNrpAction(() => toggleArchive(display, !archived));
 }
 
 async function handleHistory(e) {
     const display = eventDisplay(e);
-    const response = await fetch(`/api/nrp/${encodeURIComponent(display)}/history`);
-    const data = await response.json();
-    const lines = (data.logs || []).slice(0, 10).map((log) => `${new Date(log.createdAt).toLocaleString('ru-RU')} — ${log.createdBy || '—'} — ${log.action}`);
-    AppUI.notify(lines.length ? lines.join(' • ') : 'История пуста', lines.length ? 'info' : 'warning', 7000);
+    await withNrpAction(async () => {
+        const data = await AppApi.getJson(`/api/nrp/${encodeURIComponent(display)}/history`);
+        const lines = (data.logs || []).slice(0, 10).map((log) => `${new Date(log.createdAt).toLocaleString('ru-RU')} — ${log.createdBy || '—'} — ${log.action}`);
+        AppUI.notify(lines.length ? lines.join(' • ') : 'История пуста', lines.length ? 'info' : 'warning', 7000);
+    });
 }
 
 async function handleDelete(e) {
     const display = eventDisplay(e);
     if (!(await AppUI.confirmDanger(`Удалить запись ${display}?`))) return;
-    await deleteRow(display);
+    await withNrpAction(() => deleteRow(display));
 }
 
 async function previewNrpUpload(inputId) {
@@ -550,10 +564,9 @@ async function addManual(isDesktop = false) {
     const selectedStatusValue = document.getElementById(`nrpStatus${prefix}`)?.value || 'new';
     const selectedStatus = trackerValue.trim() ? 'tracker' : selectedStatusValue;
 
-    await fetch('/api/nrp', {
+    await AppApi.request('/api/nrp', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+        body: {
             placeName: document.getElementById(`placeName${prefix}`).value,
             displayNumber: displayNumber,
             address: document.getElementById(`address${prefix}`).value,
@@ -564,7 +577,7 @@ async function addManual(isDesktop = false) {
             isTrackerTask: selectedStatus === 'pending_tracker',
             isObserved: selectedStatus === 'observed',
             isImportant: selectedStatus === 'important'
-        })
+        }
     });
 
     // Очищаем поля
@@ -634,11 +647,7 @@ async function saveEditForm() {
     const reason = document.getElementById('editReason').value;
     const tracker = document.getElementById('editTracker').value;
 
-    await fetch(`/api/nrp/${encodeURIComponent(displayNumber)}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ placeName, address, reason, tracker })
-    });
+    await updateNrpRecord(displayNumber, { placeName, address, reason, tracker });
     cancelEditForm();
     await renderTables();
 }
@@ -651,52 +660,32 @@ function cancelEditForm() {
 }
 
 async function markImportant(displayNumber, value) {
-    await fetch(`/api/nrp/${encodeURIComponent(displayNumber)}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ processingStatus: value ? 'important' : 'new' })
-    });
+    await updateNrpRecord(displayNumber, { processingStatus: value ? 'important' : 'new' });
     await renderTables();
 }
 
 async function toggleCreateTracker(displayNumber, value) {
-    await fetch(`/api/nrp/${encodeURIComponent(displayNumber)}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ processingStatus: value ? 'pending_tracker' : 'new' })
-    });
+    await updateNrpRecord(displayNumber, { processingStatus: value ? 'pending_tracker' : 'new' });
     await renderTables();
 }
 
 async function toggleTrackerTask(displayNumber, value) {
-    await fetch(`/api/nrp/${encodeURIComponent(displayNumber)}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ processingStatus: value ? 'tracker' : 'new' })
-    });
+    await updateNrpRecord(displayNumber, { processingStatus: value ? 'tracker' : 'new' });
     await renderTables();
 }
 
 async function toggleObserve(displayNumber, value) {
-    await fetch(`/api/nrp/${encodeURIComponent(displayNumber)}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ processingStatus: value ? 'observed' : 'new' })
-    });
+    await updateNrpRecord(displayNumber, { processingStatus: value ? 'observed' : 'new' });
     await renderTables();
 }
 
 async function toggleArchive(displayNumber, value) {
-    await fetch(`/api/nrp/${encodeURIComponent(displayNumber)}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ processingStatus: value ? 'archived' : 'new' })
-    });
+    await updateNrpRecord(displayNumber, { processingStatus: value ? 'archived' : 'new' });
     await renderTables();
 }
 
 async function deleteRow(displayNumber) {
-    await fetch(`/api/nrp/${encodeURIComponent(displayNumber)}`, { method: 'DELETE' });
+    await AppApi.request(`/api/nrp/${encodeURIComponent(displayNumber)}`, { method: 'DELETE' });
     await renderTables();
 }
 

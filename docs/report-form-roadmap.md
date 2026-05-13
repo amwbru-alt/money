@@ -319,3 +319,15 @@
 8. ✅ `nrp.js`: добавлены общие helpers `eventDisplay` / `eventFlag` и переведены row-action handlers.
 9. ✅ `nrp.html`: модалки upload/edit получили `role="dialog"`, `aria-modal="true"` и `aria-labelledby`.
 10. ✅ Добавлен `tests/nrpFrontend.smoke.test.js` и включён в `npm test` для регрессий по modal/open/handlers.
+
+### 2026-05-13 (итерация: следующие 10 задач по NRP API/error-flow consistency)
+1. ✅ `nrp.js`: добавлен helper `updateNrpRecord(displayNumber, payload)` для унификации PUT запросов.
+2. ✅ `nrp.js`: `saveEditForm` переведен на `updateNrpRecord` вместо raw `fetch`.
+3. ✅ `nrp.js`: `markImportant` переведен на `updateNrpRecord`.
+4. ✅ `nrp.js`: `toggleCreateTracker` переведен на `updateNrpRecord`.
+5. ✅ `nrp.js`: `toggleTrackerTask` переведен на `updateNrpRecord`.
+6. ✅ `nrp.js`: `toggleObserve` переведен на `updateNrpRecord`.
+7. ✅ `nrp.js`: `toggleArchive` переведен на `updateNrpRecord`.
+8. ✅ `nrp.js`: `addManual` переведен с raw `fetch` на `AppApi.request`.
+9. ✅ `nrp.js`: `deleteRow` переведен с raw `fetch` на `AppApi.request`.
+10. ✅ `nrp.js`: добавлен `withNrpAction` и обработчики history/archive/delete теперь показывают пользовательский error-toast при сбоях API.
