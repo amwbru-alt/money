@@ -106,6 +106,7 @@ async function initHeatmap(){
   let renderToken = 0;
   let autoRefreshTimer = null;
   let lastRenderKey = '';
+  let userAdjustedView = false;
 
   async function loadFiles() {
     setHidden(retryBtn, true);
@@ -197,9 +198,14 @@ async function initHeatmap(){
           map=new ymaps.Map('heatmapMap',{center,zoom}, { suppressMapOpenBlock: true });
           map.controls.add('zoomControl', { size: 'small', position: { right: 12, top: 12 } });
           map.behaviors.enable(['scrollZoom', 'dblClickZoom', 'multiTouch', 'drag']);
-          map.events.add('boundschange', () => {
+          map.events.add('boundschange', (event) => {
             const state = map.getState();
             if (window.AppStorage) window.AppStorage.set('heatmap:view', { center: state.center, zoom: state.zoom }); else localStorage.setItem('heatmap:view', JSON.stringify({ center: state.center, zoom: state.zoom }));
+            const oldZoom = event.get('oldZoom');
+            const newZoom = event.get('newZoom');
+            const oldCenter = event.get('oldCenter');
+            const newCenter = event.get('newCenter');
+            if ((Number.isFinite(oldZoom) && Number.isFinite(newZoom) && oldZoom !== newZoom) || JSON.stringify(oldCenter) !== JSON.stringify(newCenter)) userAdjustedView = true;
           });
         }
         map.geoObjects.removeAll();
@@ -213,7 +219,7 @@ async function initHeatmap(){
           clusterer.add(marks);
           map.geoObjects.add(clusterer);
         }
-        const shouldRefitBounds = !preserveView || lastRenderKey !== currentRenderKey;
+        const shouldRefitBounds = !preserveView || lastRenderKey !== currentRenderKey || !userAdjustedView;
         if (data.points.length && shouldRefitBounds) {
           const bounds = data.points.reduce((acc, p) => {
             acc.minLat = Math.min(acc.minLat, p.lat);
@@ -312,6 +318,7 @@ async function initHeatmap(){
   if (saveBtn) saveBtn.addEventListener('click', saveMapSnapshot);
   if (geoJsonBtn) geoJsonBtn.addEventListener('click', downloadGeoJson);
   if (resetBtn) resetBtn.addEventListener('click', async () => {
+    userAdjustedView = false;
     if (window.AppStorage) window.AppStorage.remove('heatmap:view'); else localStorage.removeItem('heatmap:view');
     if (window.AppStorage) window.AppStorage.remove('heatmap:polygon'); else localStorage.removeItem('heatmap:polygon');
     if (polygonSel) polygonSel.value = '';
