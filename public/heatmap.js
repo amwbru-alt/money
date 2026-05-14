@@ -180,14 +180,7 @@ async function initHeatmap(){
       if(legend) legend.textContent=`min ${counts[0]||0} · median ${mid} · max ${counts[counts.length-1]||0}`;
       ymaps.ready(()=>{
         if(!map) {
-          const savedView = window.AppStorage?.get('heatmap:view', null) || safeParseJson(localStorage.getItem('heatmap:view') || 'null', null);
-          const center = Array.isArray(savedView?.center) && savedView.center.length === 2 ? savedView.center : (data.points.length ? [data.points[0].lat, data.points[0].lon] : [55.75, 37.61]);
-          const zoom = Number.isFinite(savedView?.zoom) ? Math.max(3, Math.min(18, savedView.zoom)) : 10;
-          map=new ymaps.Map('heatmapMap',{center,zoom});
-          map.events.add('boundschange', () => {
-            const state = map.getState();
-            if (window.AppStorage) window.AppStorage.set('heatmap:view', { center: state.center, zoom: state.zoom }); else localStorage.setItem('heatmap:view', JSON.stringify({ center: state.center, zoom: state.zoom }));
-          });
+          map=new ymaps.Map('heatmapMap',{center:data.points.length?[data.points[0].lat,data.points[0].lon]:[55.75,37.61],zoom:10});
         }
         map.geoObjects.removeAll();
         const polygonGeometry = data.selectedPolygonGeometry || null;
@@ -287,7 +280,6 @@ async function initHeatmap(){
   if (saveBtn) saveBtn.addEventListener('click', saveMapSnapshot);
   if (geoJsonBtn) geoJsonBtn.addEventListener('click', downloadGeoJson);
   if (resetBtn) resetBtn.addEventListener('click', async () => {
-    if (window.AppStorage) window.AppStorage.remove('heatmap:view'); else localStorage.removeItem('heatmap:view');
     if (window.AppStorage) window.AppStorage.remove('heatmap:polygon'); else localStorage.removeItem('heatmap:polygon');
     if (polygonSel) polygonSel.value = '';
     if (modeSel) modeSel.value = 'points';
