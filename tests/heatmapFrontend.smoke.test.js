@@ -17,6 +17,7 @@ assert.ok(js.includes("fileSel.addEventListener('change', render)"));
 assert.ok(js.includes("saveBtn.addEventListener('click', saveMapSnapshot)"));
 assert.ok(js.includes("geoJsonBtn.addEventListener('click', downloadGeoJson)"));
 assert.ok(js.includes('/api/heatmap/polygons'));
+assert.ok(js.includes('function apiJson(url, options = {})'));
 assert.ok(js.includes('buildPolygonObjects'));
 assert.ok(js.includes('isValidGeoJsonFeatureCollection'));
 assert.ok(js.includes('По выбранному полигону аппараты не найдены'));

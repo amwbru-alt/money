@@ -1,5 +1,10 @@
 function markerColor(count){ return count>10?'#ef4444':count>5?'#f59e0b':'#22c55e'; }
 
+async function apiJson(url, options = {}) {
+  if (window.AppRuntime?.apiJson) return window.AppRuntime.apiJson(url, options);
+  return window.apiClient.json(url, options);
+}
+
 function setHidden(element, hidden) {
   if (!element) return;
   element.classList.toggle('is-hidden', Boolean(hidden));
@@ -84,14 +89,14 @@ async function initHeatmap(){
     setControlsDisabled(true, [fileSel, modeSel, polygonSel, saveBtn, geoJsonBtn]);
     setStatus(meta, 'Загрузка списка файлов...', 'loading');
     try {
-      const filesResp=await apiClient.get('/api/heatmap/files');
+      const filesResp=await apiJson('/api/heatmap/files');
       const filesMeta=filesResp.meta||[];
       fillFileOptions(fileSel, filesMeta);
       const savedFile = localStorage.getItem('heatmap:file');
       if (savedFile && filesMeta.some((file) => file.name === savedFile)) fileSel.value = savedFile;
       const savedMode = localStorage.getItem('heatmap:mode');
       if (savedMode) modeSel.value = savedMode;
-      const polygonsResp = await apiClient.get('/api/heatmap/polygons');
+      const polygonsResp = await apiJson('/api/heatmap/polygons');
       const polygons = polygonsResp.polygons || [];
       if (polygonSel) {
         polygonSel.replaceChildren();
@@ -127,7 +132,7 @@ async function initHeatmap(){
       if (fileSel.value) params.set('file', fileSel.value);
       if (polygonSel?.value) params.set('polygon', polygonSel.value);
       const q = params.toString() ? `?${params.toString()}` : '';
-      const data=await apiClient.get(`/api/heatmap/operations${q}`);
+      const data=await apiJson(`/api/heatmap/operations${q}`);
       localStorage.setItem('heatmap:lastData', JSON.stringify(data));
       localStorage.setItem('heatmap:file', fileSel.value || '');
       localStorage.setItem('heatmap:mode', modeSel.value || 'points');
@@ -168,7 +173,7 @@ async function initHeatmap(){
     if (!fileSel.value) return;
     const restoreLoading = window.AppUI?.setLoading ? window.AppUI.setLoading(saveBtn, 'Готовим скрин...') : () => {};
     try {
-      const data=await apiClient.get(`/api/heatmap/operations?file=${encodeURIComponent(fileSel.value)}`);
+      const data=await apiJson(`/api/heatmap/operations?file=${encodeURIComponent(fileSel.value)}`);
       const canvas=document.createElement('canvas'); canvas.width=1200; canvas.height=800; const ctx=canvas.getContext('2d');
       ctx.fillStyle='#fff'; ctx.fillRect(0,0,1200,800);
       const lats=data.points.map(p=>p.lat), lons=data.points.map(p=>p.lon);
@@ -226,7 +231,7 @@ async function initHeatmap(){
   polygonSel?.addEventListener('change', async () => {
     if (!polygonSel?.value) { selectedPolygonFeature = null; await render(); return; }
     try {
-      const resp = await apiClient.get(`/api/heatmap/polygon?name=${encodeURIComponent(polygonSel.value)}`);
+      const resp = await apiJson(`/api/heatmap/polygon?name=${encodeURIComponent(polygonSel.value)}`);
       selectedPolygonFeature = resp.polygon || null;
     } catch (_) { selectedPolygonFeature = null; }
     await render();
