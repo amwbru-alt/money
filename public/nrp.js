@@ -87,6 +87,7 @@ function writeNrpStateToUrl(query){
 const nrpPageSize = 200;
 let nrpTotalPages = 1;
 let nrpUserContext = { role: '', editorsAndAdmins: [] };
+let nrpRecordsCache = [];
 
 async function apiJson(url, options = {}) {
   const method = options.method || 'GET';
@@ -268,6 +269,7 @@ async function renderTables() {
   setTableStatus('Загрузка данных...');
   try {
     const data = await AppApi.getJson('/api/nrp');
+    nrpRecordsCache = Array.isArray(data) ? data : (data.items || []);
 
     const query = (document.getElementById('searchDisplayDesktop')?.value || document.getElementById('searchDisplayMobile')?.value || '').trim();
     writeNrpStateToUrl(query);
@@ -680,11 +682,18 @@ function downloadNrp() {
 }
 
 async function editRow(displayNumber) {
-    const payload = await AppApi.getJson(`/api/nrp?page=${nrpPage}&size=${nrpPageSize}`);
-    const data = Array.isArray(payload) ? payload : (payload.items || []);
-    if (!Array.isArray(payload)) { nrpTotalPages = Math.max(1, payload.pages || 1); }
-    const row = data.find(r => (r.displayNumber || '') === displayNumber);
-    if (!row) return;
+    const fromCache = (nrpRecordsCache || []).find((r) => (r.displayNumber || '') === displayNumber);
+    let row = fromCache;
+    if (!row) {
+        const payload = await AppApi.getJson('/api/nrp');
+        const items = Array.isArray(payload) ? payload : (payload.items || []);
+        nrpRecordsCache = items;
+        row = items.find((r) => (r.displayNumber || '') === displayNumber);
+    }
+    if (!row) {
+        AppUI.notify(`Запись ${displayNumber} не найдена`, 'warning');
+        return;
+    }
 
     setHidden(document.getElementById('editFormCard'), false);
     const overlay = document.getElementById('editOverlay');
