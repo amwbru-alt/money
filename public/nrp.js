@@ -88,6 +88,7 @@ const nrpPageSize = 200;
 let nrpTotalPages = 1;
 let nrpUserContext = { role: '', editorsAndAdmins: [] };
 let nrpRecordsCache = [];
+let nrpDataSourceLabel = 'актуальные данные';
 
 async function apiJson(url, options = {}) {
   const method = options.method || 'GET';
@@ -144,6 +145,30 @@ function escapeHtml(value) {
         '"': '&quot;',
         "'": '&#039;'
     }[m]));
+}
+
+
+function canEditCreatedBy(role) {
+    return role === 'admin';
+}
+
+function currentStatusLabel(record) {
+    const map = {
+        new: 'Новый', pending_tracker: 'Ждет трекер', tracker: 'С трекером', observed: 'Наблюдение', important: 'Важное', archived: 'Архив', repair: 'Ремонт', done: 'Готово'
+    };
+    return map[statusOf(record)] || statusOf(record);
+}
+
+function buildActionsMenu(record) {
+    const current = statusOf(record);
+    const display = encodeURIComponent(record.displayNumber || '');
+    return `<button class="menu-btn edit-row-btn" data-display="${display}">✏️ Редактировать</button>
+                        <button class="menu-btn important-row-btn" data-display="${display}" data-important="${current === 'important' ? '1' : '0'}">${current === 'important' ? '⭐ Снять важность' : '⭐ Важная'}</button>
+                        <button class="menu-btn create-tracker-btn" data-display="${display}" data-create-tracker="${current === 'pending_tracker' ? '1' : '0'}">${current === 'pending_tracker' ? '↩️ В новые' : '🧾 Создать трекер'}</button>
+                        <button class="menu-btn tracker-task-btn" data-display="${display}" data-tracker-task="${current === 'tracker' ? '1' : '0'}">${current === 'tracker' ? '↩️ В новые' : '✅ С трекером'}</button>
+                        <button class="menu-btn observe-row-btn" data-display="${display}" data-observed="${current === 'observed' ? '1' : '0'}">${current === 'observed' ? '👁️ Снять наблюдение' : '👁️ Наблюдать'}</button>
+                        <button class="menu-btn archive-row-btn" data-display="${display}" data-archived="${current === 'archived' ? '1' : '0'}">${current === 'archived' ? '📤 Достать из архива' : '📥 В архив'}</button><button class="menu-btn history-row-btn" data-display="${display}">🕘 История</button>
+                        <button class="menu-btn delete-row-btn" data-display="${display}">🗑️ Удалить строку</button>`;
 }
 
 function statusOf(record) {
@@ -269,6 +294,7 @@ async function renderTables() {
   setTableStatus('Загрузка данных...');
   try {
     const data = await AppApi.getJson('/api/nrp');
+    nrpDataSourceLabel = 'актуальные данные';
     nrpRecordsCache = Array.isArray(data) ? data : (data.items || []);
 
     const query = (document.getElementById('searchDisplayDesktop')?.value || document.getElementById('searchDisplayMobile')?.value || '').trim();
@@ -303,6 +329,7 @@ async function renderTables() {
     const rows = filtered.map(r => {
         const status = getNrpStatus(r);
         const trackerDisplay = getTrackerDisplay(r);
+        const actionsHtml = buildActionsMenu(r);
 
         return `<tr>
             <td class="nrp-status-cell"><span class="nrp-status-dot ${status.className}" title="${escapeHtml(status.label)}"></span></td>
@@ -321,23 +348,7 @@ async function renderTables() {
                             <circle cx="12" cy="19" r="2"/>
                         </svg>
                     </button>
-                    <div class="actions-menu">
-                        <button class="menu-btn edit-row-btn" data-display="${encodeURIComponent(r.displayNumber || '')}">✏️ Редактировать</button>
-                        <button class="menu-btn important-row-btn" data-display="${encodeURIComponent(r.displayNumber || '')}" data-important="${statusOf(r) === 'important' ? '1' : '0'}">
-                            ${statusOf(r) === 'important' ? '⭐ Снять важность' : '⭐ Важная'}
-                        </button>
-                        <button class="menu-btn create-tracker-btn" data-display="${encodeURIComponent(r.displayNumber || '')}" data-create-tracker="${statusOf(r) === 'pending_tracker' ? '1' : '0'}">
-                            ${statusOf(r) === 'pending_tracker' ? '↩️ В новые' : '🧾 Создать трекер'}
-                        </button>
-                        <button class="menu-btn tracker-task-btn" data-display="${encodeURIComponent(r.displayNumber || '')}" data-tracker-task="${statusOf(r) === 'tracker' ? '1' : '0'}">
-                            ${statusOf(r) === 'tracker' ? '↩️ В новые' : '✅ С трекером'}
-                        </button>
-                        <button class="menu-btn observe-row-btn" data-display="${encodeURIComponent(r.displayNumber || '')}" data-observed="${statusOf(r) === 'observed' ? '1' : '0'}">
-                            ${statusOf(r) === 'observed' ? '👁️ Снять наблюдение' : '👁️ Наблюдать'}
-                        </button>
-                        <button class="menu-btn archive-row-btn" data-display="${encodeURIComponent(r.displayNumber || '')}" data-archived="${statusOf(r) === 'archived' ? '1' : '0'}">${statusOf(r) === 'archived' ? '📤 Достать из архива' : '📥 В архив'}</button><button class="menu-btn history-row-btn" data-display="${encodeURIComponent(r.displayNumber || '')}">🕘 История</button>
-                        <button class="menu-btn delete-row-btn" data-display="${encodeURIComponent(r.displayNumber || '')}">🗑️ Удалить строку</button>
-                    </div>
+                    <div class="actions-menu">${actionsHtml}</div>
                 </div>
             </td>
         </tr>`;
@@ -386,8 +397,7 @@ async function renderTables() {
                 <p><b>Трекер:</b> ${trackerDisplay}</p>
                 <p><b>Добавил:</b> ${getUserBadge(r)}</p>
                 <div class="mobile-actions">
-                    <button class="menu-btn edit-row-btn" data-display="${encodeURIComponent(r.displayNumber || '')}">✏️ Редактировать</button>
-                    <button class="menu-btn important-row-btn" data-display="${encodeURIComponent(r.displayNumber || '')}" data-important="${statusOf(r) === 'important' ? '1' : '0'}">${statusOf(r) === 'important' ? '⭐ Снять важность' : '⭐ Важная'}</button>
+                    ${buildActionsMenu(r)}
                     <button class="menu-btn create-tracker-btn" data-display="${encodeURIComponent(r.displayNumber || '')}" data-create-tracker="${statusOf(r) === 'pending_tracker' ? '1' : '0'}">${statusOf(r) === 'pending_tracker' ? '↩️ В новые' : '🧾 Создать трекер'}</button>
                     <button class="menu-btn tracker-task-btn" data-display="${encodeURIComponent(r.displayNumber || '')}" data-tracker-task="${statusOf(r) === 'tracker' ? '1' : '0'}">${statusOf(r) === 'tracker' ? '↩️ В новые' : '✅ С трекером'}</button>
                     <button class="menu-btn observe-row-btn" data-display="${encodeURIComponent(r.displayNumber || '')}" data-observed="${statusOf(r) === 'observed' ? '1' : '0'}">${statusOf(r) === 'observed' ? '👁️ Снять наблюдение' : '👁️ Наблюдать'}</button>
@@ -686,6 +696,7 @@ async function editRow(displayNumber) {
     let row = fromCache;
     if (!row) {
         const payload = await AppApi.getJson('/api/nrp');
+        nrpDataSourceLabel = 'перезагружено из API';
         const items = Array.isArray(payload) ? payload : (payload.items || []);
         nrpRecordsCache = items;
         row = items.find((r) => (r.displayNumber || '') === displayNumber);
@@ -705,6 +716,10 @@ async function editRow(displayNumber) {
     document.getElementById('editReason').value = row.reason || '';
     document.getElementById('editTracker').value = row.tracker || '';
     fillEditCreatedBySelect(row.createdBy || '');
+    const statusEl = document.getElementById('editCurrentStatus');
+    if (statusEl) statusEl.textContent = `Статус: ${currentStatusLabel(row)}`;
+    const sourceEl = document.getElementById('editDataSource');
+    if (sourceEl) sourceEl.textContent = `Источник: ${nrpDataSourceLabel}`;
 }
 
 async function saveEditForm() {
@@ -715,7 +730,11 @@ async function saveEditForm() {
     const tracker = document.getElementById('editTracker').value;
     const createdBySelect = document.getElementById('editCreatedBy');
     const payload = { placeName, address, reason, tracker };
-    if (nrpUserContext.role === 'admin' && createdBySelect && !createdBySelect.classList.contains('is-hidden')) payload.createdBy = createdBySelect.value;
+    if (canEditCreatedBy(nrpUserContext.role) && createdBySelect && !createdBySelect.classList.contains('is-hidden')) payload.createdBy = createdBySelect.value;
+    if (!placeName.trim() || !address.trim()) {
+        AppUI.notify('Заполните обязательные поля: Название и Адрес', 'warning');
+        return;
+    }
 
     await updateNrpRecord(displayNumber, payload);
     cancelEditForm();

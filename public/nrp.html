@@ -488,13 +488,13 @@
 
 <div class="nrp-drawer" id="editFormCard" role="dialog" aria-modal="true" aria-labelledby="nrpEditModalTitle">
     <div class="nrp-modal-header">
-        <h3 class="nrp-modal-title" id="nrpEditModalTitle">Редактирование</h3>
+        <h3 class="nrp-modal-title" id="nrpEditModalTitle">Редактирование</h3><div id="editCurrentStatus" class="nrp-modal-info">Статус: —</div><div id="editDataSource" class="nrp-modal-info">Источник: —</div>
         <button type="button" class="nrp-btn nrp-close-btn" id="cancelEditBtnTop" aria-label="Закрыть">✕</button>
     </div>
     <div class="nrp-modal-grid">
         <input id="editDisplayNumber" placeholder="Номер аппарата" disabled>
-        <input id="editPlaceName" placeholder="Название">
-        <input id="editAddress" placeholder="Адрес">
+        <input id="editPlaceName" placeholder="Название" required><small class="nrp-template-link">Обязательное поле</small>
+        <input id="editAddress" placeholder="Адрес" required><small class="nrp-template-link">Обязательное поле</small>
         <select id="editReason">
             <option value="">Причина</option>
             <option>Администрация выключает</option>
@@ -511,7 +511,7 @@
             <option>Другое</option>
         </select>
         <input id="editReasonOther" placeholder="Уточните причину" class="is-hidden">
-        <input id="editTracker" placeholder="Трекер">
+        <input id="editTracker" placeholder="Трекер"><small class="nrp-template-link">Можно ссылку без https</small>
         <select id="editCreatedBy" class="is-hidden" aria-label="Пользователь публикации"></select>
     </div>
     <div class="nrp-modal-footer two-cols">
