@@ -94,6 +94,7 @@ async function initHeatmap(){
   const fileSel=document.getElementById('fileSelect');
   const modeSel=document.getElementById('modeSelect');
   const polygonSel=document.getElementById('polygonSelect');
+  const minCountSel=document.getElementById('minCountSelect');
   const meta=document.getElementById('meta');
   const saveBtn=document.getElementById('saveMapBtn');
   const geoJsonBtn=document.getElementById('downloadGeoJsonBtn');
@@ -107,7 +108,7 @@ async function initHeatmap(){
 
   async function loadFiles() {
     setHidden(retryBtn, true);
-    setControlsDisabled(true, [fileSel, modeSel, polygonSel, saveBtn, geoJsonBtn]);
+    setControlsDisabled(true, [fileSel, modeSel, polygonSel, minCountSel, saveBtn, geoJsonBtn]);
     setStatus(meta, 'Загрузка списка файлов...', 'loading');
     try {
       const filesResp=await apiJson('/api/heatmap/files');
@@ -128,15 +129,17 @@ async function initHeatmap(){
         polygons.forEach((name) => { const option = document.createElement('option'); option.value = name; option.textContent = name; polygonSel.appendChild(option); });
         const savedPolygon = localStorage.getItem('heatmap:polygon');
         if (savedPolygon && polygons.includes(savedPolygon)) polygonSel.value = savedPolygon;
+      const savedMinCount = localStorage.getItem('heatmap:minCount');
+      if (savedMinCount && minCountSel) minCountSel.value = savedMinCount;
       }
-      setControlsDisabled(!filesMeta.length, [fileSel, modeSel, polygonSel, saveBtn, geoJsonBtn]);
+      setControlsDisabled(!filesMeta.length, [fileSel, modeSel, polygonSel, minCountSel, saveBtn, geoJsonBtn]);
       if (!filesMeta.length) {
         setStatus(meta, 'Файлы операций не найдены', 'error');
         return;
       }
       await render();
     } catch (error) {
-      setControlsDisabled(false, [fileSel, modeSel, polygonSel]);
+      setControlsDisabled(false, [fileSel, modeSel, polygonSel, minCountSel]);
       if (saveBtn) saveBtn.disabled = true;
       if (geoJsonBtn) geoJsonBtn.disabled = true;
       setHidden(retryBtn, false);
@@ -146,7 +149,7 @@ async function initHeatmap(){
 
   async function render(){
     setHidden(retryBtn, true);
-    setControlsDisabled(true, [fileSel, modeSel, polygonSel, saveBtn, geoJsonBtn]);
+    setControlsDisabled(true, [fileSel, modeSel, polygonSel, minCountSel, saveBtn, geoJsonBtn]);
     setStatus(meta, 'Загрузка данных...', 'loading');
     try {
       const params = new URLSearchParams();
@@ -160,11 +163,17 @@ async function initHeatmap(){
       localStorage.setItem('heatmap:file', fileSel.value || '');
       localStorage.setItem('heatmap:mode', modeSel.value || 'points');
       localStorage.setItem('heatmap:polygon', polygonSel?.value || '');
+      localStorage.setItem('heatmap:minCount', minCountSel?.value || '0');
+      const minCount = Number(minCountSel?.value || 0);
+      const visiblePoints = (data.points || []).filter((point) => point.count >= minCount);
+      const hiddenByMinCount = (data.points || []).length - visiblePoints.length;
+      data.points = visiblePoints;
       lastSuccessData = data;
       const polygonText = data.selectedPolygon ? ` Полигон: ${data.selectedPolygon}.` : '';
       const coverageText = ` Точек в полигоне: ${data.matchedPoints}/${data.totalAvailablePoints || data.matchedPoints}.`;
+      const minCountText = Number(minCountSel?.value || 0) > 0 ? ` Фильтр: от ${minCountSel.value} (скрыто ${hiddenByMinCount}).` : '';
       const emptyPolygon = Boolean(data.selectedPolygon && data.matchedPoints === 0);
-      const statusText = emptyPolygon ? `Файл: ${data.operationsFile}.${polygonText}${coverageText} По выбранному полигону аппараты не найдены. Обновлено: ${formatDateTime()}.` : `Файл: ${data.operationsFile}.${polygonText}${coverageText} Операций: ${data.totalOperations}. Пик по точке: ${data.maxCount || 0}. Обновлено: ${formatDateTime()}.`;
+      const statusText = emptyPolygon ? `Файл: ${data.operationsFile}.${polygonText}${coverageText}${minCountText} По выбранному полигону аппараты не найдены. Обновлено: ${formatDateTime()}.` : `Файл: ${data.operationsFile}.${polygonText}${coverageText}${minCountText} Операций: ${data.totalOperations}. Пик по точке: ${data.maxCount || 0}. Обновлено: ${formatDateTime()}.`;
       setStatus(meta, statusText, emptyPolygon ? 'error' : 'success');
       const counts=data.points.map(p=>p.count).sort((a,b)=>a-b);
       const mid=counts.length?counts[Math.floor(counts.length/2)]:0;
@@ -191,13 +200,23 @@ async function initHeatmap(){
           clusterer.add(marks);
           map.geoObjects.add(clusterer);
         }
+        if (data.points.length) {
+          const bounds = data.points.reduce((acc, p) => {
+            acc.minLat = Math.min(acc.minLat, p.lat);
+            acc.maxLat = Math.max(acc.maxLat, p.lat);
+            acc.minLon = Math.min(acc.minLon, p.lon);
+            acc.maxLon = Math.max(acc.maxLon, p.lon);
+            return acc;
+          }, { minLat: Infinity, maxLat: -Infinity, minLon: Infinity, maxLon: -Infinity });
+          map.setBounds([[bounds.minLat, bounds.minLon], [bounds.maxLat, bounds.maxLon]], { checkZoomRange: true, zoomMargin: 24 });
+        }
       });
     } catch (error) {
       setHidden(retryBtn, false);
       setStatus(meta, `${error.message || 'Ошибка загрузки карты'}. Попробуйте сменить файл или полигон.`, 'error');
       if (lastSuccessData) AppUI.notifyByType('ℹ️ Показаны последние успешно загруженные данные', 'info');
     } finally {
-      setControlsDisabled(false, [fileSel, modeSel, polygonSel]);
+      setControlsDisabled(false, [fileSel, modeSel, polygonSel, minCountSel]);
       if (saveBtn) saveBtn.disabled = !fileSel.value || !(lastSuccessData?.points || []).length;
       if (geoJsonBtn) geoJsonBtn.disabled = !fileSel.value || !(lastSuccessData?.points || []).length;
     }
@@ -273,6 +292,7 @@ async function initHeatmap(){
 
   fileSel.addEventListener('change', render);
   modeSel.addEventListener('change', render);
+  minCountSel?.addEventListener('change', render);
   polygonSel?.addEventListener('change', async () => {
     if (!polygonSel?.value) { selectedPolygonFeature = null; await render(); return; }
     try {
@@ -289,6 +309,7 @@ async function initHeatmap(){
     localStorage.removeItem('heatmap:polygon');
     if (polygonSel) polygonSel.value = '';
     if (modeSel) modeSel.value = 'points';
+    if (minCountSel) minCountSel.value = '0';
     await render();
     AppUI.notifyByType('✅ Фильтры тепловой карты сброшены', 'success');
   });
