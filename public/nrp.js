@@ -94,9 +94,10 @@ async function apiJson(url, options = {}) {
   return apiClient.json(url, { method, body, headers });
 }
 async function updateNrpRecord(displayNumber, payload) {
-    await AppApi.request(`/api/nrp/${encodeURIComponent(displayNumber)}`, {
+    await apiJson(`/api/nrp/${encodeURIComponent(displayNumber)}`, {
         method: 'PUT',
-        body: payload
+        body: JSON.stringify(payload || {}),
+        headers: { 'Content-Type': 'application/json' }
     });
 }
 async function withNrpAction(action) {
@@ -584,9 +585,9 @@ async function addManual(isDesktop = false) {
     const selectedStatusValue = document.getElementById(`nrpStatus${prefix}`)?.value || 'new';
     const selectedStatus = trackerValue.trim() ? 'tracker' : selectedStatusValue;
 
-    await AppApi.request('/api/nrp', {
+    await apiJson('/api/nrp', {
         method: 'POST',
-        body: {
+        body: JSON.stringify({
             placeName: document.getElementById(`placeName${prefix}`).value,
             displayNumber: displayNumber,
             address: document.getElementById(`address${prefix}`).value,
@@ -597,7 +598,8 @@ async function addManual(isDesktop = false) {
             isTrackerTask: selectedStatus === 'pending_tracker',
             isObserved: selectedStatus === 'observed',
             isImportant: selectedStatus === 'important'
-        }
+        }),
+        headers: { 'Content-Type': 'application/json' }
     });
 
     // Очищаем поля
