@@ -88,5 +88,23 @@
     });
   }
 
+
+  function normalizeApiError(error) {
+    const message = String(error?.message || '').trim();
+    if (/409/.test(message) || /конфликт/i.test(message)) return { type: 'warning', message: `⚠ Конфликт данных: ${message || 'обновите страницу и повторите действие'}` };
+    if (/404/.test(message)) return { type: 'warning', message: `⚠ Объект не найден: ${message}` };
+    return { type: 'error', message: `❌ Ошибка: ${message || 'неизвестная ошибка'}` };
+  }
+
+  async function apiJson(url, options = {}) {
+    const method = options.method || 'GET';
+    let body = options.body;
+    if (typeof body === 'string') {
+      try { body = JSON.parse(body); } catch (_) {}
+    }
+    return window.apiClient.json(url, { method, body, headers: options.headers || {} });
+  }
+
   window.AppUI={notify,setLoading,confirmDanger};
+  window.AppRuntime={apiJson,normalizeApiError};
 })();

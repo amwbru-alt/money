@@ -91,13 +91,11 @@ let nrpRecordsCache = [];
 let nrpDataSourceLabel = 'актуальные данные';
 
 async function apiJson(url, options = {}) {
+  if (window.AppRuntime?.apiJson) return window.AppRuntime.apiJson(url, options);
   const method = options.method || 'GET';
-  const headers = options.headers || {};
   let body = options.body;
-  if (typeof body === 'string') {
-    try { body = JSON.parse(body); } catch (_) {}
-  }
-  return apiClient.json(url, { method, body, headers });
+  if (typeof body === 'string') { try { body = JSON.parse(body); } catch (_) {} }
+  return apiClient.json(url, { method, body, headers: options.headers || {} });
 }
 async function updateNrpRecord(displayNumber, payload) {
     await apiJson(`/api/nrp/${encodeURIComponent(displayNumber)}`, {
@@ -106,11 +104,15 @@ async function updateNrpRecord(displayNumber, payload) {
         headers: { 'Content-Type': 'application/json' }
     });
 }
-async function withNrpAction(action) {
+async function withNrpAction(action, button = null) {
+    const done = button ? AppUI.setLoading(button, 'Выполняем...') : () => {};
     try {
         await action();
     } catch (error) {
-        AppUI.notify(error?.message || 'Ошибка операции NRP', 'error');
+        const normalized = window.AppRuntime?.normalizeApiError ? window.AppRuntime.normalizeApiError(error) : { type: 'error', message: error?.message || 'Ошибка операции NRP' };
+        AppUI.notify(normalized.message, normalized.type);
+    } finally {
+        done();
     }
 }
 let uploadPreviewReady = false;
@@ -490,31 +492,31 @@ function handleEdit(e) {
 function handleImportant(e) {
     const display = eventDisplay(e);
     const isImportant = eventFlag(e, 'data-important');
-    withNrpAction(() => markImportant(display, !isImportant));
+    withNrpAction(() => markImportant(display, !isImportant), e.currentTarget);
 }
 
 function handleCreateTracker(e) {
     const display = eventDisplay(e);
     const active = eventFlag(e, 'data-create-tracker');
-    withNrpAction(() => toggleCreateTracker(display, !active));
+    withNrpAction(() => toggleCreateTracker(display, !active), e.currentTarget);
 }
 
 function handleTrackerTask(e) {
     const display = eventDisplay(e);
     const active = eventFlag(e, 'data-tracker-task');
-    withNrpAction(() => toggleTrackerTask(display, !active));
+    withNrpAction(() => toggleTrackerTask(display, !active), e.currentTarget);
 }
 
 function handleObserve(e) {
     const display = eventDisplay(e);
     const observed = eventFlag(e, 'data-observed');
-    withNrpAction(() => toggleObserve(display, !observed));
+    withNrpAction(() => toggleObserve(display, !observed), e.currentTarget);
 }
 
 async function handleArchive(e) {
     const display = eventDisplay(e);
     const archived = eventFlag(e, 'data-archived');
-    await withNrpAction(() => toggleArchive(display, !archived));
+    await withNrpAction(() => toggleArchive(display, !archived), e.currentTarget);
 }
 
 async function handleHistory(e) {
@@ -529,7 +531,7 @@ async function handleHistory(e) {
 async function handleDelete(e) {
     const display = eventDisplay(e);
     if (!(await AppUI.confirmDanger(`Удалить запись ${display}?`))) return;
-    await withNrpAction(() => deleteRow(display));
+    await withNrpAction(() => deleteRow(display), e.currentTarget);
 }
 
 async function previewNrpUpload(inputId) {
