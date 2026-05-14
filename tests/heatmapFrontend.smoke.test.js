@@ -34,6 +34,12 @@ assert.ok(js.includes('Попробуйте сменить файл или по�
 assert.ok(js.includes('GeoJSON экспортирован'));
 assert.ok(js.includes('Скриншот карты сохранен'));
 assert.ok(js.includes('withApiAction(async () => {'));
+assert.ok(js.includes('Не удалось загрузить геометрию полигона'));
+assert.ok(js.includes('operationsFile'));
+assert.ok(js.includes('generatedAt'));
+assert.ok(js.includes('Показаны последние успешно загруженные данные'));
+assert.ok(js.includes('lastSuccessData'));
+assert.ok(js.includes('formatDateTime'));
 assert.ok(js.includes("polygonSel?.addEventListener('change', async () =>"));
 assert.ok(js.includes('FeatureCollection'));
 assert.ok(js.includes('metadata'));

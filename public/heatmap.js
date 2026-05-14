@@ -4,6 +4,10 @@ function safeParseJson(raw, fallback = null) {
   try { return JSON.parse(raw); } catch (_) { return fallback; }
 }
 
+function formatDateTime(date = new Date()) {
+  return date.toLocaleString('ru-RU');
+}
+
 function nowStamp() {
   const d = new Date();
   const pad = (n) => String(n).padStart(2, '0');
@@ -98,6 +102,7 @@ async function initHeatmap(){
   const legend=document.getElementById('legendText');
   let map;
   let selectedPolygonFeature = null;
+  let lastSuccessData = null;
   let renderToken = 0;
 
   async function loadFiles() {
@@ -155,10 +160,11 @@ async function initHeatmap(){
       localStorage.setItem('heatmap:file', fileSel.value || '');
       localStorage.setItem('heatmap:mode', modeSel.value || 'points');
       localStorage.setItem('heatmap:polygon', polygonSel?.value || '');
+      lastSuccessData = data;
       const polygonText = data.selectedPolygon ? ` Полигон: ${data.selectedPolygon}.` : '';
       const coverageText = ` Точек в полигоне: ${data.matchedPoints}/${data.totalAvailablePoints || data.matchedPoints}.`;
       const emptyPolygon = Boolean(data.selectedPolygon && data.matchedPoints === 0);
-      const statusText = emptyPolygon ? `Файл: ${data.operationsFile}.${polygonText}${coverageText} По выбранному полигону аппараты не найдены.` : `Файл: ${data.operationsFile}.${polygonText}${coverageText} Операций: ${data.totalOperations}. Пик по точке: ${data.maxCount || 0}`;
+      const statusText = emptyPolygon ? `Файл: ${data.operationsFile}.${polygonText}${coverageText} По выбранному полигону аппараты не найдены. Обновлено: ${formatDateTime()}.` : `Файл: ${data.operationsFile}.${polygonText}${coverageText} Операций: ${data.totalOperations}. Пик по точке: ${data.maxCount || 0}. Обновлено: ${formatDateTime()}.`;
       setStatus(meta, statusText, emptyPolygon ? 'error' : 'success');
       const counts=data.points.map(p=>p.count).sort((a,b)=>a-b);
       const mid=counts.length?counts[Math.floor(counts.length/2)]:0;
@@ -189,10 +195,11 @@ async function initHeatmap(){
     } catch (error) {
       setHidden(retryBtn, false);
       setStatus(meta, `${error.message || 'Ошибка загрузки карты'}. Попробуйте сменить файл или полигон.`, 'error');
+      if (lastSuccessData) AppUI.notifyByType('ℹ️ Показаны последние успешно загруженные данные', 'info');
     } finally {
       setControlsDisabled(false, [fileSel, modeSel, polygonSel]);
-      if (saveBtn) saveBtn.disabled = !fileSel.value;
-      if (geoJsonBtn) geoJsonBtn.disabled = !fileSel.value;
+      if (saveBtn) saveBtn.disabled = !fileSel.value || !(lastSuccessData?.points || []).length;
+      if (geoJsonBtn) geoJsonBtn.disabled = !fileSel.value || !(lastSuccessData?.points || []).length;
     }
   }
 
@@ -220,7 +227,7 @@ async function initHeatmap(){
   async function downloadGeoJson(){
     if (!fileSel.value) return;
     await withApiAction(async () => {
-    const mapData = safeParseJson(localStorage.getItem('heatmap:lastData') || 'null', null);
+    const mapData = safeParseJson(localStorage.getItem('heatmap:lastData') || 'null', null) || lastSuccessData;
     if (!mapData || !Array.isArray(mapData.points)) {
       setStatus(meta, 'Нет данных для экспорта GeoJSON', 'error');
       return;
@@ -233,7 +240,9 @@ async function initHeatmap(){
       type: 'FeatureCollection',
       metadata: {
         name: mapData.selectedPolygon ? `Heatmap ${mapData.selectedPolygon}` : 'Heatmap export',
-        creator: 'Yandex Map Constructor'
+        creator: 'Yandex Map Constructor',
+        generatedAt: formatDateTime(),
+        operationsFile: mapData.operationsFile || ''
       },
       features: mapData.points.map((point, index) => ({
         type: 'Feature',
@@ -270,7 +279,7 @@ async function initHeatmap(){
       const resp = await withApiAction(() => apiJson(`/api/heatmap/polygon?name=${encodeURIComponent(polygonSel.value)}`));
       selectedPolygonFeature = resp.polygon || null;
       if (selectedPolygonFeature?.name) AppUI.notifyByType(`ℹ️ Выбран полигон: ${selectedPolygonFeature.name}`, 'info');
-    } catch (_) { selectedPolygonFeature = null; }
+    } catch (_) { selectedPolygonFeature = null; AppUI.notifyByType('⚠️ Не удалось загрузить геометрию полигона', 'warning'); }
     await render();
   });
   if (saveBtn) saveBtn.addEventListener('click', saveMapSnapshot);
