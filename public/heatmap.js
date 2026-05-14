@@ -4,6 +4,12 @@ function safeParseJson(raw, fallback = null) {
   try { return JSON.parse(raw); } catch (_) { return fallback; }
 }
 
+function nowStamp() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`;
+}
+
 async function apiJson(url, options = {}) {
   if (window.AppRuntime?.apiJson) return window.AppRuntime.apiJson(url, options);
   return window.apiClient.json(url, options);
@@ -92,6 +98,7 @@ async function initHeatmap(){
   const legend=document.getElementById('legendText');
   let map;
   let selectedPolygonFeature = null;
+  let renderToken = 0;
 
   async function loadFiles() {
     setHidden(retryBtn, true);
@@ -141,7 +148,9 @@ async function initHeatmap(){
       if (fileSel.value) params.set('file', fileSel.value);
       if (polygonSel?.value) params.set('polygon', polygonSel.value);
       const q = params.toString() ? `?${params.toString()}` : '';
+      const token = ++renderToken;
       const data=await apiJson(`/api/heatmap/operations${q}`);
+      if (token !== renderToken) return;
       localStorage.setItem('heatmap:lastData', JSON.stringify(data));
       localStorage.setItem('heatmap:file', fileSel.value || '');
       localStorage.setItem('heatmap:mode', modeSel.value || 'points');
@@ -155,7 +164,16 @@ async function initHeatmap(){
       const mid=counts.length?counts[Math.floor(counts.length/2)]:0;
       if(legend) legend.textContent=`min ${counts[0]||0} · median ${mid} · max ${counts[counts.length-1]||0}`;
       ymaps.ready(()=>{
-        if(!map) map=new ymaps.Map('heatmapMap',{center:data.points.length?[data.points[0].lat,data.points[0].lon]:[55.75,37.61],zoom:10});
+        if(!map) {
+          const savedView = safeParseJson(localStorage.getItem('heatmap:view') || 'null', null);
+          const center = Array.isArray(savedView?.center) && savedView.center.length === 2 ? savedView.center : (data.points.length ? [data.points[0].lat, data.points[0].lon] : [55.75, 37.61]);
+          const zoom = Number.isFinite(savedView?.zoom) ? Math.max(3, Math.min(18, savedView.zoom)) : 10;
+          map=new ymaps.Map('heatmapMap',{center,zoom});
+          map.events.add('boundschange', () => {
+            const state = map.getState();
+            localStorage.setItem('heatmap:view', JSON.stringify({ center: state.center, zoom: state.zoom }));
+          });
+        }
         map.geoObjects.removeAll();
         const polygonGeometry = data.selectedPolygonGeometry || selectedPolygonFeature?.geometry || null;
         buildPolygonObjects(polygonGeometry).forEach((polygonObject) => map.geoObjects.add(polygonObject));
@@ -188,7 +206,7 @@ async function initHeatmap(){
       const lats=data.points.map(p=>p.lat), lons=data.points.map(p=>p.lon);
       const minLat=Math.min(...lats), maxLat=Math.max(...lats), minLon=Math.min(...lons), maxLon=Math.max(...lons);
       data.points.forEach((p)=>{ const x=((p.lon-minLon)/(maxLon-minLon||1))*1100+50; const y=((maxLat-p.lat)/(maxLat-minLat||1))*700+50; ctx.fillStyle=markerColor(p.count); ctx.beginPath(); ctx.arc(x,y,4,0,Math.PI*2); ctx.fill(); });
-      const a=document.createElement('a'); a.href=canvas.toDataURL('image/png'); a.download='heatmap-points.png'; a.click();
+      const a=document.createElement('a'); a.href=canvas.toDataURL('image/png'); a.download=`heatmap-points-${nowStamp()}.png`; a.click();
       AppUI.notifyByType('✅ Скриншот карты сохранен', 'success');
     } catch (error) {
       setStatus(meta, error.message || 'Ошибка сохранения скрина', 'error');
@@ -207,10 +225,14 @@ async function initHeatmap(){
       setStatus(meta, 'Нет данных для экспорта GeoJSON', 'error');
       return;
     }
+    if (!mapData.points.length) {
+      setStatus(meta, 'Нет точек для экспорта в GeoJSON', 'error');
+      return;
+    }
     const geojson = {
       type: 'FeatureCollection',
       metadata: {
-        name: 'Без названия',
+        name: mapData.selectedPolygon ? `Heatmap ${mapData.selectedPolygon}` : 'Heatmap export',
         creator: 'Yandex Map Constructor'
       },
       features: mapData.points.map((point, index) => ({
@@ -232,7 +254,8 @@ async function initHeatmap(){
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `heatmap-${mapData.operationsFile.replace(/\.csv$/i, '')}.geojson`;
+    const polygonSuffix = mapData.selectedPolygon ? `-${mapData.selectedPolygon.replace(/[^a-zA-Z0-9_-]+/g, '_')}` : '';
+    a.download = `heatmap-${mapData.operationsFile.replace(/\.csv$/i, '')}${polygonSuffix}-${nowStamp()}.geojson`; 
     a.click();
     URL.revokeObjectURL(url);
     AppUI.notifyByType('✅ GeoJSON экспортирован', 'success');
