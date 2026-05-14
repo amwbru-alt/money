@@ -269,13 +269,21 @@ async function initHeatmap(){
     try {
       const resp = await withApiAction(() => apiJson(`/api/heatmap/polygon?name=${encodeURIComponent(polygonSel.value)}`));
       selectedPolygonFeature = resp.polygon || null;
+      if (selectedPolygonFeature?.name) AppUI.notifyByType(`ℹ️ Выбран полигон: ${selectedPolygonFeature.name}`, 'info');
     } catch (_) { selectedPolygonFeature = null; }
     await render();
   });
   if (saveBtn) saveBtn.addEventListener('click', saveMapSnapshot);
   if (geoJsonBtn) geoJsonBtn.addEventListener('click', downloadGeoJson);
-  if (resetBtn) resetBtn.addEventListener('click', () => location.reload());
-  if (retryBtn) retryBtn.addEventListener('click', loadFiles);
+  if (resetBtn) resetBtn.addEventListener('click', async () => {
+    localStorage.removeItem('heatmap:view');
+    localStorage.removeItem('heatmap:polygon');
+    if (polygonSel) polygonSel.value = '';
+    if (modeSel) modeSel.value = 'points';
+    await render();
+    AppUI.notifyByType('✅ Фильтры тепловой карты сброшены', 'success');
+  });
+  if (retryBtn) retryBtn.addEventListener('click', () => withApiAction(() => loadFiles(), { button: retryBtn, loadingText: 'Повторяем...' }));
   await loadFiles();
 }
 
