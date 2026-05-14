@@ -38,6 +38,7 @@ async function initHeatmap(){
   const modeSel=document.getElementById('modeSelect');
   const meta=document.getElementById('meta');
   const saveBtn=document.getElementById('saveMapBtn');
+  const geoJsonBtn=document.getElementById('downloadGeoJsonBtn');
   const resetBtn=document.getElementById('resetMapBtn');
   const retryBtn=document.getElementById('retryHeatmapBtn');
   const legend=document.getElementById('legendText');
@@ -45,7 +46,7 @@ async function initHeatmap(){
 
   async function loadFiles() {
     setHidden(retryBtn, true);
-    setControlsDisabled(true, [fileSel, modeSel, saveBtn]);
+    setControlsDisabled(true, [fileSel, modeSel, saveBtn, geoJsonBtn]);
     setStatus(meta, 'Загрузка списка файлов...', 'loading');
     try {
       const filesResp=await apiClient.get('/api/heatmap/files');
@@ -55,7 +56,7 @@ async function initHeatmap(){
       if (savedFile && filesMeta.some((file) => file.name === savedFile)) fileSel.value = savedFile;
       const savedMode = localStorage.getItem('heatmap:mode');
       if (savedMode) modeSel.value = savedMode;
-      setControlsDisabled(!filesMeta.length, [fileSel, modeSel, saveBtn]);
+      setControlsDisabled(!filesMeta.length, [fileSel, modeSel, saveBtn, geoJsonBtn]);
       if (!filesMeta.length) {
         setStatus(meta, 'Файлы операций не найдены', 'error');
         return;
@@ -64,6 +65,7 @@ async function initHeatmap(){
     } catch (error) {
       setControlsDisabled(false, [fileSel, modeSel]);
       if (saveBtn) saveBtn.disabled = true;
+      if (geoJsonBtn) geoJsonBtn.disabled = true;
       setHidden(retryBtn, false);
       setStatus(meta, error.message || 'Ошибка загрузки списка файлов', 'error');
     }
@@ -71,11 +73,12 @@ async function initHeatmap(){
 
   async function render(){
     setHidden(retryBtn, true);
-    setControlsDisabled(true, [fileSel, modeSel, saveBtn]);
+    setControlsDisabled(true, [fileSel, modeSel, saveBtn, geoJsonBtn]);
     setStatus(meta, 'Загрузка данных...', 'loading');
     try {
       const q=fileSel.value?`?file=${encodeURIComponent(fileSel.value)}`:'';
       const data=await apiClient.get(`/api/heatmap/operations${q}`);
+      localStorage.setItem('heatmap:lastData', JSON.stringify(data));
       localStorage.setItem('heatmap:file', fileSel.value || '');
       localStorage.setItem('heatmap:mode', modeSel.value || 'points');
       setStatus(meta, `Файл: ${data.operationsFile}. Точек: ${data.matchedPoints}. Операций: ${data.totalOperations}. Пик по точке: ${data.maxCount || 0}`, 'success');
@@ -100,6 +103,7 @@ async function initHeatmap(){
     } finally {
       setControlsDisabled(false, [fileSel, modeSel]);
       if (saveBtn) saveBtn.disabled = !fileSel.value;
+      if (geoJsonBtn) geoJsonBtn.disabled = !fileSel.value;
     }
   }
 
@@ -121,9 +125,39 @@ async function initHeatmap(){
     }
   }
 
+
+
+  function downloadGeoJson(){
+    if (!fileSel.value) return;
+    const mapData = JSON.parse(localStorage.getItem('heatmap:lastData') || 'null');
+    if (!mapData || !Array.isArray(mapData.points)) {
+      setStatus(meta, 'Нет данных для экспорта GeoJSON', 'error');
+      return;
+    }
+    const geojson = {
+      type: 'FeatureCollection',
+      features: mapData.points.map((point) => ({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [point.lon, point.lat] },
+        properties: {
+          machineNumber: point.displayNumber,
+          visits: point.count
+        }
+      }))
+    };
+    const blob = new Blob([JSON.stringify(geojson, null, 2)], { type: 'application/geo+json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `heatmap-${mapData.operationsFile.replace(/\.csv$/i, '')}.geojson`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   fileSel.addEventListener('change', render);
   modeSel.addEventListener('change', render);
   if (saveBtn) saveBtn.addEventListener('click', saveMapSnapshot);
+  if (geoJsonBtn) geoJsonBtn.addEventListener('click', downloadGeoJson);
   if (resetBtn) resetBtn.addEventListener('click', () => location.reload());
   if (retryBtn) retryBtn.addEventListener('click', loadFiles);
   await loadFiles();
