@@ -102,7 +102,6 @@ async function initHeatmap(){
   const retryBtn=document.getElementById('retryHeatmapBtn');
   const legend=document.getElementById('legendText');
   let map;
-  let selectedPolygonFeature = null;
   let lastSuccessData = null;
   let renderToken = 0;
 
@@ -190,7 +189,7 @@ async function initHeatmap(){
           });
         }
         map.geoObjects.removeAll();
-        const polygonGeometry = data.selectedPolygonGeometry || selectedPolygonFeature?.geometry || null;
+        const polygonGeometry = data.selectedPolygonGeometry || null;
         buildPolygonObjects(polygonGeometry).forEach((polygonObject) => map.geoObjects.add(polygonObject));
         if(modeSel.value==='heat'){
           data.points.forEach(p=>map.geoObjects.add(new ymaps.Circle([[p.lat,p.lon],150+Math.min(500,p.count*35)],{}, {fillColor:'rgba(239,68,68,0.2)',strokeWidth:0})));
@@ -293,15 +292,7 @@ async function initHeatmap(){
   fileSel.addEventListener('change', render);
   modeSel.addEventListener('change', render);
   minCountSel?.addEventListener('change', render);
-  polygonSel?.addEventListener('change', async () => {
-    if (!polygonSel?.value) { selectedPolygonFeature = null; await render(); return; }
-    try {
-      const resp = await withApiAction(() => apiJson(`/api/heatmap/polygon?name=${encodeURIComponent(polygonSel.value)}`));
-      selectedPolygonFeature = resp.polygon || null;
-      if (selectedPolygonFeature?.name) AppUI.notifyByType(`ℹ️ Выбран полигон: ${selectedPolygonFeature.name}`, 'info');
-    } catch (_) { selectedPolygonFeature = null; AppUI.notifyByType('⚠️ Не удалось загрузить геометрию полигона', 'warning'); }
-    await render();
-  });
+  polygonSel?.addEventListener('change', render);
   if (saveBtn) saveBtn.addEventListener('click', saveMapSnapshot);
   if (geoJsonBtn) geoJsonBtn.addEventListener('click', downloadGeoJson);
   if (resetBtn) resetBtn.addEventListener('click', async () => {
