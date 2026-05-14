@@ -107,7 +107,10 @@ async function updateNrpRecord(displayNumber, payload) {
 async function withNrpAction(action, button = null) {
     try {
         await (window.AppRuntime?.withApiAction ? window.AppRuntime.withApiAction(action, { button, loadingText: 'Выполняем...' }) : action());
-    } catch (_) {}
+        return true;
+    } catch (_) {
+        return false;
+    }
 }
 let uploadPreviewReady = false;
 readNrpStateFromUrl();
@@ -351,7 +354,7 @@ async function renderTables() {
     }).join('');
 
     if (!filtered.length) {
-      const empty = '<tr><td colspan="8">Нет данных по текущему фильтру</td></tr>';
+      const empty = '<tr><td colspan="8">Нет данных по текущему фильтру. Попробуйте сбросить фильтры или изменить вкладку.</td></tr>';
       if (t1) t1.innerHTML = empty;
       if (t2) t2.innerHTML = empty;
       setTableStatus('Нет данных по текущему фильтру');
@@ -732,9 +735,24 @@ async function saveEditForm() {
         return;
     }
 
-    await updateNrpRecord(displayNumber, payload);
-    cancelEditForm();
-    await renderTables();
+    setEditFormDisabled(true);
+    try {
+        const ok = await withNrpAction(() => updateNrpRecord(displayNumber, payload), document.getElementById('saveEditBtn'));
+        if (!ok) return;
+        cancelEditForm();
+        await renderTables();
+        AppUI.notifyByType('✅ Изменения сохранены', 'success');
+    } finally {
+        setEditFormDisabled(false);
+    }
+}
+
+
+function setEditFormDisabled(disabled) {
+    ['editPlaceName', 'editAddress', 'editReason', 'editReasonOther', 'editTracker', 'editCreatedBy', 'saveEditBtn', 'cancelEditBtn', 'cancelEditBtnTop'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.disabled = Boolean(disabled);
+    });
 }
 
 function cancelEditForm() {
@@ -782,7 +800,7 @@ document.addEventListener('click', () => {
 // Инициализация
 document.getElementById('uploadBtnMobile')?.addEventListener('click', uploadNrpMobile);
 document.getElementById('downloadBtnMobile')?.addEventListener('click', downloadNrp);
-document.getElementById('addBtnMobile')?.addEventListener('click', () => withNrpAction(() => addManual(false)));
+document.getElementById('addBtnMobile')?.addEventListener('click', (event) => withNrpAction(() => addManual(false), event.currentTarget));
 document.getElementById('uploadTabMass')?.addEventListener('click', () => setUploadTab('mass'));
 document.getElementById('uploadTabSingle')?.addEventListener('click', () => setUploadTab('single'));
 document.getElementById('uploadBtnDesktop')?.addEventListener('click', () => document.getElementById('nrpFileDesktop')?.click());
@@ -795,8 +813,8 @@ document.getElementById('nrpPrevPageDesktop')?.addEventListener('click', async (
 document.getElementById('nrpNextPageDesktop')?.addEventListener('click', async () => { if (nrpPage < nrpTotalPages) { nrpPage += 1; await renderTables(); } });
 refreshStorageSourceHint();
 document.getElementById('syncMasterBtnDesktop')?.addEventListener('click', () => syncFromMaster());
-document.getElementById('addBtnDesktop')?.addEventListener('click', () => withNrpAction(() => addManual(true)));
-document.getElementById('saveEditBtn')?.addEventListener('click', () => withNrpAction(saveEditForm));
+document.getElementById('addBtnDesktop')?.addEventListener('click', (event) => withNrpAction(() => addManual(true), event.currentTarget));
+document.getElementById('saveEditBtn')?.addEventListener('click', (event) => withNrpAction(saveEditForm, event.currentTarget));
 document.getElementById('cancelEditBtn')?.addEventListener('click', cancelEditForm);
 document.getElementById('cancelEditBtnTop')?.addEventListener('click', cancelEditForm);
 document.getElementById('editOverlay')?.addEventListener('click', cancelEditForm);
