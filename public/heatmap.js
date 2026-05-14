@@ -113,9 +113,9 @@ async function initHeatmap(){
       const filesResp=await apiJson('/api/heatmap/files');
       const filesMeta=filesResp.meta||[];
       fillFileOptions(fileSel, filesMeta);
-      const savedFile = localStorage.getItem('heatmap:file');
+      const savedFile = (window.AppStorage?.get('heatmap:file', null) ?? localStorage.getItem('heatmap:file'));
       if (savedFile && filesMeta.some((file) => file.name === savedFile)) fileSel.value = savedFile;
-      const savedMode = localStorage.getItem('heatmap:mode');
+      const savedMode = (window.AppStorage?.get('heatmap:mode', null) ?? localStorage.getItem('heatmap:mode'));
       if (savedMode) modeSel.value = savedMode;
       const polygonsResp = await apiJson('/api/heatmap/polygons');
       const polygons = polygonsResp.polygons || [];
@@ -126,9 +126,9 @@ async function initHeatmap(){
         allOption.textContent = 'Все полигоны';
         polygonSel.appendChild(allOption);
         polygons.forEach((name) => { const option = document.createElement('option'); option.value = name; option.textContent = name; polygonSel.appendChild(option); });
-        const savedPolygon = localStorage.getItem('heatmap:polygon');
+        const savedPolygon = (window.AppStorage?.get('heatmap:polygon', null) ?? localStorage.getItem('heatmap:polygon'));
         if (savedPolygon && polygons.includes(savedPolygon)) polygonSel.value = savedPolygon;
-      const savedMinCount = localStorage.getItem('heatmap:minCount');
+      const savedMinCount = (window.AppStorage?.get('heatmap:minCount', null) ?? localStorage.getItem('heatmap:minCount'));
       if (savedMinCount && minCountSel) minCountSel.value = savedMinCount;
       }
       setControlsDisabled(!filesMeta.length, [fileSel, modeSel, polygonSel, minCountSel, saveBtn, geoJsonBtn]);
@@ -158,11 +158,11 @@ async function initHeatmap(){
       const token = ++renderToken;
       const data=await apiJson(`/api/heatmap/operations${q}`);
       if (token !== renderToken) return;
-      localStorage.setItem('heatmap:lastData', JSON.stringify(data));
-      localStorage.setItem('heatmap:file', fileSel.value || '');
-      localStorage.setItem('heatmap:mode', modeSel.value || 'points');
-      localStorage.setItem('heatmap:polygon', polygonSel?.value || '');
-      localStorage.setItem('heatmap:minCount', minCountSel?.value || '0');
+      if (window.AppStorage) window.AppStorage.set('heatmap:lastData', data); else localStorage.setItem('heatmap:lastData', JSON.stringify(data));
+      if (window.AppStorage) window.AppStorage.set('heatmap:file', fileSel.value || ''); else localStorage.setItem('heatmap:file', fileSel.value || '');
+      if (window.AppStorage) window.AppStorage.set('heatmap:mode', modeSel.value || 'points'); else localStorage.setItem('heatmap:mode', modeSel.value || 'points');
+      if (window.AppStorage) window.AppStorage.set('heatmap:polygon', polygonSel?.value || ''); else localStorage.setItem('heatmap:polygon', polygonSel?.value || '');
+      if (window.AppStorage) window.AppStorage.set('heatmap:minCount', minCountSel?.value || '0'); else localStorage.setItem('heatmap:minCount', minCountSel?.value || '0');
       const minCount = Number(minCountSel?.value || 0);
       const visiblePoints = (data.points || []).filter((point) => point.count >= minCount);
       const hiddenByMinCount = (data.points || []).length - visiblePoints.length;
@@ -179,13 +179,13 @@ async function initHeatmap(){
       if(legend) legend.textContent=`min ${counts[0]||0} · median ${mid} · max ${counts[counts.length-1]||0}`;
       ymaps.ready(()=>{
         if(!map) {
-          const savedView = safeParseJson(localStorage.getItem('heatmap:view') || 'null', null);
+          const savedView = window.AppStorage?.get('heatmap:view', null) || safeParseJson(localStorage.getItem('heatmap:view') || 'null', null);
           const center = Array.isArray(savedView?.center) && savedView.center.length === 2 ? savedView.center : (data.points.length ? [data.points[0].lat, data.points[0].lon] : [55.75, 37.61]);
           const zoom = Number.isFinite(savedView?.zoom) ? Math.max(3, Math.min(18, savedView.zoom)) : 10;
           map=new ymaps.Map('heatmapMap',{center,zoom});
           map.events.add('boundschange', () => {
             const state = map.getState();
-            localStorage.setItem('heatmap:view', JSON.stringify({ center: state.center, zoom: state.zoom }));
+            if (window.AppStorage) window.AppStorage.set('heatmap:view', { center: state.center, zoom: state.zoom }); else localStorage.setItem('heatmap:view', JSON.stringify({ center: state.center, zoom: state.zoom }));
           });
         }
         map.geoObjects.removeAll();
@@ -245,7 +245,7 @@ async function initHeatmap(){
   async function downloadGeoJson(){
     if (!fileSel.value) return;
     await withApiAction(async () => {
-    const mapData = safeParseJson(localStorage.getItem('heatmap:lastData') || 'null', null) || lastSuccessData;
+    const mapData = (window.AppStorage?.get('heatmap:lastData', null) || safeParseJson(localStorage.getItem('heatmap:lastData') || 'null', null) || lastSuccessData);
     if (!mapData || !Array.isArray(mapData.points)) {
       setStatus(meta, 'Нет данных для экспорта GeoJSON', 'error');
       return;
@@ -296,8 +296,8 @@ async function initHeatmap(){
   if (saveBtn) saveBtn.addEventListener('click', saveMapSnapshot);
   if (geoJsonBtn) geoJsonBtn.addEventListener('click', downloadGeoJson);
   if (resetBtn) resetBtn.addEventListener('click', async () => {
-    localStorage.removeItem('heatmap:view');
-    localStorage.removeItem('heatmap:polygon');
+    if (window.AppStorage) window.AppStorage.remove('heatmap:view'); else localStorage.removeItem('heatmap:view');
+    if (window.AppStorage) window.AppStorage.remove('heatmap:polygon'); else localStorage.removeItem('heatmap:polygon');
     if (polygonSel) polygonSel.value = '';
     if (modeSel) modeSel.value = 'points';
     if (minCountSel) minCountSel.value = '0';
