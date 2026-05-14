@@ -166,14 +166,7 @@ async function initHeatmap(){
       const minCount = Number(minCountSel?.value || 0);
       const rawPoints = data.points || [];
       let visiblePoints = rawPoints.filter((point) => point.count >= minCount);
-      let hiddenByMinCount = rawPoints.length - visiblePoints.length;
-      if (minCount > 0 && rawPoints.length > 0 && visiblePoints.length === 0) {
-        visiblePoints = rawPoints;
-        hiddenByMinCount = 0;
-        if (minCountSel) minCountSel.value = '0';
-        if (window.AppStorage) window.AppStorage.set('heatmap:minCount', '0'); else localStorage.setItem('heatmap:minCount', '0');
-        AppUI.notifyByType('⚠️ Фильтр скрыл все точки, фильтр сброшен', 'warning');
-      }
+      const hiddenByMinCount = rawPoints.length - visiblePoints.length;
       data.points = visiblePoints;
       lastSuccessData = data;
       const polygonText = data.selectedPolygon ? ` Полигон: ${data.selectedPolygon}.` : '';
