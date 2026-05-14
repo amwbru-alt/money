@@ -200,16 +200,6 @@ async function initHeatmap(){
           clusterer.add(marks);
           map.geoObjects.add(clusterer);
         }
-        if (data.points.length) {
-          const bounds = data.points.reduce((acc, p) => {
-            acc.minLat = Math.min(acc.minLat, p.lat);
-            acc.maxLat = Math.max(acc.maxLat, p.lat);
-            acc.minLon = Math.min(acc.minLon, p.lon);
-            acc.maxLon = Math.max(acc.maxLon, p.lon);
-            return acc;
-          }, { minLat: Infinity, maxLat: -Infinity, minLon: Infinity, maxLon: -Infinity });
-          map.setBounds([[bounds.minLat, bounds.minLon], [bounds.maxLat, bounds.maxLon]], { checkZoomRange: true, zoomMargin: 24 });
-        }
       });
     } catch (error) {
       setHidden(retryBtn, false);
