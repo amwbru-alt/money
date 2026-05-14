@@ -14,9 +14,11 @@ const { validateCreateOrUpdateNrp, mapValidationErrors } = require('../services/
 })();
 
 (function testUpdateValidation() {
-  const invalid = validateCreateOrUpdateNrp({ displayNumber: '123', placeName: '', address: '' }, { isUpdate: true });
-  assert.strictEqual(invalid.valid, false);
-  assert.ok(invalid.errors.some((e) => e.field === 'placeName'));
+  const validPartial = validateCreateOrUpdateNrp({ displayNumber: '123', placeName: '', address: '' }, { isUpdate: true });
+  assert.strictEqual(validPartial.valid, true);
+
+  const invalidFormat = validateCreateOrUpdateNrp({ displayNumber: '12A' }, { isUpdate: true });
+  assert.strictEqual(invalidFormat.valid, false);
 })();
 
 (function testErrorMapping() {

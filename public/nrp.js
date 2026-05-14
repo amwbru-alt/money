@@ -89,8 +89,11 @@ let nrpTotalPages = 1;
 
 async function apiJson(url, options = {}) {
   const method = options.method || 'GET';
-  const body = options.body ? JSON.parse(options.body) : undefined;
   const headers = options.headers || {};
+  let body = options.body;
+  if (typeof body === 'string') {
+    try { body = JSON.parse(body); } catch (_) {}
+  }
   return apiClient.json(url, { method, body, headers });
 }
 async function updateNrpRecord(displayNumber, payload) {

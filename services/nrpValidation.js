@@ -19,8 +19,8 @@ function validateCreateOrUpdateNrp(body = {}, { isUpdate = false } = {}) {
 
   if (!isUpdate && !payload.displayNumber) errors.push(makeError('displayNumber', 'DisplayNumber обязателен'));
   if (payload.displayNumber && !/^\d+$/.test(payload.displayNumber)) errors.push(makeError('displayNumber', 'DisplayNumber должен содержать только цифры', payload.displayNumber));
-  if (!payload.placeName) errors.push(makeError('placeName', 'PlaceName обязателен'));
-  if (!payload.address) errors.push(makeError('address', 'Address обязателен'));
+  if (!isUpdate && !payload.placeName) errors.push(makeError('placeName', 'PlaceName обязателен'));
+  if (!isUpdate && !payload.address) errors.push(makeError('address', 'Address обязателен'));
   return { valid: errors.length === 0, errors, payload };
 }
 
