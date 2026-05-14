@@ -42,6 +42,16 @@ function buildBalloonContent(point) {
   return `<strong>Аппарат ${point.displayNumber}</strong><br/>Перезарядок: ${point.count}<br/><ul>${buildPointDetailsHtml(point)}</ul>`;
 }
 
+function buildGeoJsonDescription(point) {
+  const byFio = new Map();
+  (point.details || []).forEach((item) => {
+    const fio = String(item.fio || 'Не указано').trim() || 'Не указано';
+    byFio.set(fio, (byFio.get(fio) || 0) + Number(item.count || 0));
+  });
+  if (!byFio.size) return 'Нет данных';
+  return Array.from(byFio.entries()).map(([fio, count]) => `${fio} - ${count}`).join('\n');
+}
+
 async function initHeatmap(){
   const fileSel=document.getElementById('fileSelect');
   const modeSel=document.getElementById('modeSelect');
@@ -145,16 +155,18 @@ async function initHeatmap(){
     }
     const geojson = {
       type: 'FeatureCollection',
-      features: mapData.points.map((point) => ({
+      metadata: {
+        name: 'Без названия',
+        creator: 'Yandex Map Constructor'
+      },
+      features: mapData.points.map((point, index) => ({
         type: 'Feature',
-        geometry: { type: 'Point', coordinates: [point.lon, point.lat] },
+        id: index,
+        geometry: { coordinates: [point.lon, point.lat], type: 'Point' },
         properties: {
-          machineNumber: point.displayNumber,
-          visits: point.count,
-          details: point.details || [],
-          iconContent: String(point.displayNumber),
-          hintContent: `Аппарат ${point.displayNumber}`,
-          balloonContent: buildBalloonContent(point)
+          description: buildGeoJsonDescription(point),
+          iconCaption: String(point.displayNumber),
+          'marker-color': '#1e98ff'
         }
       }))
     };
