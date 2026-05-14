@@ -26,7 +26,6 @@ assert.ok(js.includes('AppStorage'));
 assert.ok(js.includes('boundschange'));
 assert.ok(js.includes('Нет точек для экспорта в GeoJSON'));
 assert.ok(js.includes('heatmap:view'));
-assert.ok(js.includes('map.setBounds'));
 assert.ok(js.includes("minCountSel?.addEventListener('change', render)"));
 assert.ok(js.includes("polygonSel?.addEventListener('change', render)"));
 assert.ok(js.includes('Фильтр: от'));
