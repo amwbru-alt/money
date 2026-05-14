@@ -164,8 +164,16 @@ async function initHeatmap(){
       if (window.AppStorage) window.AppStorage.set('heatmap:polygon', polygonSel?.value || ''); else localStorage.setItem('heatmap:polygon', polygonSel?.value || '');
       if (window.AppStorage) window.AppStorage.set('heatmap:minCount', minCountSel?.value || '0'); else localStorage.setItem('heatmap:minCount', minCountSel?.value || '0');
       const minCount = Number(minCountSel?.value || 0);
-      const visiblePoints = (data.points || []).filter((point) => point.count >= minCount);
-      const hiddenByMinCount = (data.points || []).length - visiblePoints.length;
+      const rawPoints = data.points || [];
+      let visiblePoints = rawPoints.filter((point) => point.count >= minCount);
+      let hiddenByMinCount = rawPoints.length - visiblePoints.length;
+      if (minCount > 0 && rawPoints.length > 0 && visiblePoints.length === 0) {
+        visiblePoints = rawPoints;
+        hiddenByMinCount = 0;
+        if (minCountSel) minCountSel.value = '0';
+        if (window.AppStorage) window.AppStorage.set('heatmap:minCount', '0'); else localStorage.setItem('heatmap:minCount', '0');
+        AppUI.notifyByType('⚠️ Фильтр скрыл все точки, фильтр сброшен', 'warning');
+      }
       data.points = visiblePoints;
       lastSuccessData = data;
       const polygonText = data.selectedPolygon ? ` Полигон: ${data.selectedPolygon}.` : '';

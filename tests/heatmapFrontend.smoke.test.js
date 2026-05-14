@@ -29,6 +29,7 @@ assert.ok(js.includes('heatmap:view'));
 assert.ok(js.includes("minCountSel?.addEventListener('change', render)"));
 assert.ok(js.includes("polygonSel?.addEventListener('change', render)"));
 assert.ok(js.includes('Фильтр: от'));
+assert.ok(js.includes('Фильтр скрыл все точки, фильтр сброшен'));
 assert.ok(js.includes('heatmap:minCount'));
 assert.ok(js.includes('renderToken'));
 assert.ok(js.includes('function nowStamp()'));
