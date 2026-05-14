@@ -33,6 +33,15 @@ function setControlsDisabled(disabled, controls) {
   controls.forEach((control) => { if (control) control.disabled = disabled; });
 }
 
+
+function buildPointDetailsHtml(point) {
+  return (point.details || []).map((d) => `<li>${d.date}: ${d.fio} — ${d.count}</li>`).join('') || '<li>Нет деталей</li>';
+}
+
+function buildBalloonContent(point) {
+  return `<strong>Аппарат ${point.displayNumber}</strong><br/>Перезарядок: ${point.count}<br/><ul>${buildPointDetailsHtml(point)}</ul>`;
+}
+
 async function initHeatmap(){
   const fileSel=document.getElementById('fileSelect');
   const modeSel=document.getElementById('modeSelect');
@@ -92,7 +101,7 @@ async function initHeatmap(){
           data.points.forEach(p=>map.geoObjects.add(new ymaps.Circle([[p.lat,p.lon],150+Math.min(500,p.count*35)],{}, {fillColor:'rgba(239,68,68,0.2)',strokeWidth:0})));
         }else{
           const clusterer = new ymaps.Clusterer({ preset: 'islands#invertedBlueClusterIcons', groupByCoordinates: false, clusterDisableClickZoom: false });
-          const marks = data.points.map((p)=>{ const detailsHtml=(p.details||[]).map((d)=>`<li>${d.date}: ${d.fio} — ${d.count}</li>`).join(''); return new ymaps.Placemark([p.lat,p.lon],{hintContent:`Аппарат ${p.displayNumber}`,iconContent:String(p.displayNumber),balloonContent:`<strong>Аппарат ${p.displayNumber}</strong><br/>Перезарядок: ${p.count}<br/><ul>${detailsHtml || '<li>Нет деталей</li>'}</ul>`},{preset:'islands#redStretchyIcon'}); });
+          const marks = data.points.map((p)=>new ymaps.Placemark([p.lat,p.lon],{hintContent:`Аппарат ${p.displayNumber}`,iconContent:String(p.displayNumber),balloonContent:buildBalloonContent(p)},{preset:'islands#redStretchyIcon'}));
           clusterer.add(marks);
           map.geoObjects.add(clusterer);
         }
@@ -142,7 +151,10 @@ async function initHeatmap(){
         properties: {
           machineNumber: point.displayNumber,
           visits: point.count,
-          details: point.details || []
+          details: point.details || [],
+          iconContent: String(point.displayNumber),
+          hintContent: `Аппарат ${point.displayNumber}`,
+          balloonContent: buildBalloonContent(point)
         }
       }))
     };
