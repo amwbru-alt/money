@@ -86,6 +86,7 @@ function writeNrpStateToUrl(query){
 
 const nrpPageSize = 200;
 let nrpTotalPages = 1;
+let nrpUserContext = { role: '', editorsAndAdmins: [] };
 
 async function apiJson(url, options = {}) {
   const method = options.method || 'GET';
@@ -155,6 +156,37 @@ function isTrackerGroup(record) {
 function isUnprocessed(record) {
     return statusOf(record) === 'new';
 }
+
+
+async function loadNrpUserContext() {
+    try {
+        const me = await AppApi.getJson('/api/me');
+        nrpUserContext.role = me?.user?.role || '';
+        if (nrpUserContext.role !== 'admin') return;
+        const settings = await apiJson('/api/settings/users');
+        nrpUserContext.editorsAndAdmins = (settings.users || [])
+            .filter((user) => user.isActive && (user.role === 'admin' || user.role === 'manager'))
+            .map((user) => user.login)
+            .sort((a, b) => a.localeCompare(b, 'ru'));
+    } catch (_) {}
+}
+
+function fillEditCreatedBySelect(selectedLogin = '') {
+    const select = document.getElementById('editCreatedBy');
+    if (!select) return;
+    const isAdmin = nrpUserContext.role === 'admin';
+    setHidden(select, !isAdmin);
+    if (!isAdmin) return;
+    select.replaceChildren();
+    nrpUserContext.editorsAndAdmins.forEach((login) => {
+        const option = document.createElement('option');
+        option.value = login;
+        option.textContent = login;
+        select.appendChild(option);
+    });
+    if (selectedLogin && nrpUserContext.editorsAndAdmins.includes(selectedLogin)) select.value = selectedLogin;
+}
+
 
 function setTableStatus(text){
     const status = document.getElementById('nrpTableStatus');
@@ -663,6 +695,7 @@ async function editRow(displayNumber) {
     document.getElementById('editAddress').value = row.address || '';
     document.getElementById('editReason').value = row.reason || '';
     document.getElementById('editTracker').value = row.tracker || '';
+    fillEditCreatedBySelect(row.createdBy || '');
 }
 
 async function saveEditForm() {
@@ -671,8 +704,11 @@ async function saveEditForm() {
     const address = document.getElementById('editAddress').value;
     const reason = document.getElementById('editReason').value;
     const tracker = document.getElementById('editTracker').value;
+    const createdBySelect = document.getElementById('editCreatedBy');
+    const payload = { placeName, address, reason, tracker };
+    if (nrpUserContext.role === 'admin' && createdBySelect && !createdBySelect.classList.contains('is-hidden')) payload.createdBy = createdBySelect.value;
 
-    await updateNrpRecord(displayNumber, { placeName, address, reason, tracker });
+    await updateNrpRecord(displayNumber, payload);
     cancelEditForm();
     await renderTables();
 }
@@ -751,7 +787,7 @@ bindReasonSelect('reasonDesktop', 'reasonOtherDesktop');
 bindReasonSelect('editReason', 'editReasonOther');
 
 // Загружаем данные
-renderTables();
+loadNrpUserContext().finally(() => renderTables());
 async function onRepairClick(e) {
     const displayNumber = decodeURIComponent(e.currentTarget.getAttribute('data-display') || '');
     const value = e.currentTarget.getAttribute('data-repair') !== '1';
