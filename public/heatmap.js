@@ -1,5 +1,9 @@
 function markerColor(count){ return count>10?'#ef4444':count>5?'#f59e0b':'#22c55e'; }
 
+function safeParseJson(raw, fallback = null) {
+  try { return JSON.parse(raw); } catch (_) { return fallback; }
+}
+
 async function apiJson(url, options = {}) {
   if (window.AppRuntime?.apiJson) return window.AppRuntime.apiJson(url, options);
   return window.apiClient.json(url, options);
@@ -124,7 +128,7 @@ async function initHeatmap(){
       if (saveBtn) saveBtn.disabled = true;
       if (geoJsonBtn) geoJsonBtn.disabled = true;
       setHidden(retryBtn, false);
-      setStatus(meta, error.message || 'Ошибка загрузки списка файлов', 'error');
+      setStatus(meta, `${error.message || 'Ошибка загрузки списка файлов'}. Нажмите «Повторить загрузку».`, 'error');
     }
   }
 
@@ -166,7 +170,7 @@ async function initHeatmap(){
       });
     } catch (error) {
       setHidden(retryBtn, false);
-      setStatus(meta, error.message || 'Ошибка загрузки карты', 'error');
+      setStatus(meta, `${error.message || 'Ошибка загрузки карты'}. Попробуйте сменить файл или полигон.`, 'error');
     } finally {
       setControlsDisabled(false, [fileSel, modeSel, polygonSel]);
       if (saveBtn) saveBtn.disabled = !fileSel.value;
@@ -185,6 +189,7 @@ async function initHeatmap(){
       const minLat=Math.min(...lats), maxLat=Math.max(...lats), minLon=Math.min(...lons), maxLon=Math.max(...lons);
       data.points.forEach((p)=>{ const x=((p.lon-minLon)/(maxLon-minLon||1))*1100+50; const y=((maxLat-p.lat)/(maxLat-minLat||1))*700+50; ctx.fillStyle=markerColor(p.count); ctx.beginPath(); ctx.arc(x,y,4,0,Math.PI*2); ctx.fill(); });
       const a=document.createElement('a'); a.href=canvas.toDataURL('image/png'); a.download='heatmap-points.png'; a.click();
+      AppUI.notifyByType('✅ Скриншот карты сохранен', 'success');
     } catch (error) {
       setStatus(meta, error.message || 'Ошибка сохранения скрина', 'error');
     } finally {
@@ -194,9 +199,10 @@ async function initHeatmap(){
 
 
 
-  function downloadGeoJson(){
+  async function downloadGeoJson(){
     if (!fileSel.value) return;
-    const mapData = JSON.parse(localStorage.getItem('heatmap:lastData') || 'null');
+    await withApiAction(async () => {
+    const mapData = safeParseJson(localStorage.getItem('heatmap:lastData') || 'null', null);
     if (!mapData || !Array.isArray(mapData.points)) {
       setStatus(meta, 'Нет данных для экспорта GeoJSON', 'error');
       return;
@@ -229,6 +235,8 @@ async function initHeatmap(){
     a.download = `heatmap-${mapData.operationsFile.replace(/\.csv$/i, '')}.geojson`;
     a.click();
     URL.revokeObjectURL(url);
+    AppUI.notifyByType('✅ GeoJSON экспортирован', 'success');
+  }, { button: geoJsonBtn, loadingText: 'Экспортируем...' });
   }
 
   fileSel.addEventListener('change', render);
