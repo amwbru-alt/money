@@ -105,15 +105,9 @@ async function updateNrpRecord(displayNumber, payload) {
     });
 }
 async function withNrpAction(action, button = null) {
-    const done = button ? AppUI.setLoading(button, 'Выполняем...') : () => {};
     try {
-        await action();
-    } catch (error) {
-        const normalized = window.AppRuntime?.normalizeApiError ? window.AppRuntime.normalizeApiError(error) : { type: 'error', message: error?.message || 'Ошибка операции NRP' };
-        AppUI.notify(normalized.message, normalized.type);
-    } finally {
-        done();
-    }
+        await (window.AppRuntime?.withApiAction ? window.AppRuntime.withApiAction(action, { button, loadingText: 'Выполняем...' }) : action());
+    } catch (_) {}
 }
 let uploadPreviewReady = false;
 readNrpStateFromUrl();

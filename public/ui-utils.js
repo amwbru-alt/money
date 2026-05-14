@@ -105,6 +105,27 @@
     return window.apiClient.json(url, { method, body, headers: options.headers || {} });
   }
 
-  window.AppUI={notify,setLoading,confirmDanger};
-  window.AppRuntime={apiJson,normalizeApiError};
+
+  function notifyByType(message, type = 'info') {
+    return notify(message, type);
+  }
+
+  async function withApiAction(action, { button = null, loadingText = 'Сохраняем...', successMessage = '', onError } = {}) {
+    const done = button ? setLoading(button, loadingText) : () => {};
+    try {
+      const result = await action();
+      if (successMessage) notifyByType(`✅ ${successMessage}`, 'success');
+      return result;
+    } catch (error) {
+      const normalized = normalizeApiError(error);
+      notifyByType(normalized.message, normalized.type);
+      if (typeof onError === 'function') onError(error, normalized);
+      throw error;
+    } finally {
+      done();
+    }
+  }
+
+  window.AppUI={notify,setLoading,confirmDanger,notifyByType};
+  window.AppRuntime={apiJson,normalizeApiError,withApiAction};
 })();

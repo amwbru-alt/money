@@ -5,6 +5,11 @@ async function apiJson(url, options = {}) {
   return window.apiClient.json(url, options);
 }
 
+async function withApiAction(action, opts = {}) {
+  if (window.AppRuntime?.withApiAction) return window.AppRuntime.withApiAction(action, opts);
+  return action();
+}
+
 function setHidden(element, hidden) {
   if (!element) return;
   element.classList.toggle('is-hidden', Boolean(hidden));
@@ -173,7 +178,7 @@ async function initHeatmap(){
     if (!fileSel.value) return;
     const restoreLoading = window.AppUI?.setLoading ? window.AppUI.setLoading(saveBtn, 'Готовим скрин...') : () => {};
     try {
-      const data=await apiJson(`/api/heatmap/operations?file=${encodeURIComponent(fileSel.value)}`);
+      const data=await withApiAction(() => apiJson(`/api/heatmap/operations?file=${encodeURIComponent(fileSel.value)}`), { button: saveBtn, loadingText: 'Готовим скрин...' });
       const canvas=document.createElement('canvas'); canvas.width=1200; canvas.height=800; const ctx=canvas.getContext('2d');
       ctx.fillStyle='#fff'; ctx.fillRect(0,0,1200,800);
       const lats=data.points.map(p=>p.lat), lons=data.points.map(p=>p.lon);
@@ -231,7 +236,7 @@ async function initHeatmap(){
   polygonSel?.addEventListener('change', async () => {
     if (!polygonSel?.value) { selectedPolygonFeature = null; await render(); return; }
     try {
-      const resp = await apiJson(`/api/heatmap/polygon?name=${encodeURIComponent(polygonSel.value)}`);
+      const resp = await withApiAction(() => apiJson(`/api/heatmap/polygon?name=${encodeURIComponent(polygonSel.value)}`));
       selectedPolygonFeature = resp.polygon || null;
     } catch (_) { selectedPolygonFeature = null; }
     await render();
