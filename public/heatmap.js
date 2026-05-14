@@ -104,6 +104,8 @@ async function initHeatmap(){
   let map;
   let lastSuccessData = null;
   let renderToken = 0;
+  let autoRefreshTimer = null;
+  let lastRenderKey = '';
 
   async function loadFiles() {
     setHidden(retryBtn, true);
@@ -146,7 +148,8 @@ async function initHeatmap(){
     }
   }
 
-  async function render(){
+  async function render(options = {}){
+    const { preserveView = true } = options;
     setHidden(retryBtn, true);
     setControlsDisabled(true, [fileSel, modeSel, polygonSel, minCountSel, saveBtn, geoJsonBtn]);
     setStatus(meta, 'Загрузка данных...', 'loading');
@@ -156,6 +159,7 @@ async function initHeatmap(){
       if (polygonSel?.value) params.set('polygon', polygonSel.value);
       const q = params.toString() ? `?${params.toString()}` : '';
       const token = ++renderToken;
+      const currentRenderKey = `${fileSel.value || ''}::${polygonSel?.value || ''}`;
       const data=await apiJson(`/api/heatmap/operations${q}`);
       if (token !== renderToken) return;
       if (window.AppStorage) window.AppStorage.set('heatmap:lastData', data); else localStorage.setItem('heatmap:lastData', JSON.stringify(data));
@@ -209,7 +213,8 @@ async function initHeatmap(){
           clusterer.add(marks);
           map.geoObjects.add(clusterer);
         }
-        if (data.points.length) {
+        const shouldRefitBounds = !preserveView || lastRenderKey !== currentRenderKey;
+        if (data.points.length && shouldRefitBounds) {
           const bounds = data.points.reduce((acc, p) => {
             acc.minLat = Math.min(acc.minLat, p.lat);
             acc.maxLat = Math.max(acc.maxLat, p.lat);
@@ -219,6 +224,7 @@ async function initHeatmap(){
           }, { minLat: Infinity, maxLat: -Infinity, minLon: Infinity, maxLon: -Infinity });
           map.setBounds([[bounds.minLat, bounds.minLon], [bounds.maxLat, bounds.maxLon]], { checkZoomRange: true, zoomMargin: 24 });
         }
+        lastRenderKey = currentRenderKey;
       });
     } catch (error) {
       setHidden(retryBtn, false);
@@ -299,10 +305,10 @@ async function initHeatmap(){
   }, { button: geoJsonBtn, loadingText: 'Экспортируем...' });
   }
 
-  fileSel.addEventListener('change', render);
-  modeSel.addEventListener('change', render);
-  minCountSel?.addEventListener('change', render);
-  polygonSel?.addEventListener('change', render);
+  fileSel.addEventListener('change', () => render({ preserveView: false }));
+  modeSel.addEventListener('change', () => render({ preserveView: true }));
+  minCountSel?.addEventListener('change', () => render({ preserveView: true }));
+  polygonSel?.addEventListener('change', () => render({ preserveView: false }));
   if (saveBtn) saveBtn.addEventListener('click', saveMapSnapshot);
   if (geoJsonBtn) geoJsonBtn.addEventListener('click', downloadGeoJson);
   if (resetBtn) resetBtn.addEventListener('click', async () => {
@@ -315,6 +321,10 @@ async function initHeatmap(){
     AppUI.notifyByType('✅ Фильтры тепловой карты сброшены', 'success');
   });
   if (retryBtn) retryBtn.addEventListener('click', () => withApiAction(() => loadFiles(), { button: retryBtn, loadingText: 'Повторяем...' }));
+  if (autoRefreshTimer) clearInterval(autoRefreshTimer);
+  autoRefreshTimer = setInterval(() => {
+    if (!document.hidden) render({ preserveView: true });
+  }, 30000);
   await loadFiles();
 }
 

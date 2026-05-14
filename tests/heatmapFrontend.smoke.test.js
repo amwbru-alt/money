@@ -16,7 +16,7 @@ assert.ok(html.includes('role="status" aria-live="polite"'));
 assert.ok(html.includes('class="heatmap-legend"'));
 assert.ok(html.includes('/local-storage.js'));
 assert.ok(!html.includes('style='));
-assert.ok(js.includes("fileSel.addEventListener('change', render)"));
+assert.ok(js.includes("fileSel.addEventListener('change', () => render({ preserveView: false }))"));
 assert.ok(js.includes("saveBtn.addEventListener('click', saveMapSnapshot)"));
 assert.ok(js.includes("geoJsonBtn.addEventListener('click', downloadGeoJson)"));
 assert.ok(js.includes('/api/heatmap/polygons'));
@@ -26,8 +26,8 @@ assert.ok(js.includes('AppStorage'));
 assert.ok(js.includes('boundschange'));
 assert.ok(js.includes('Нет точек для экспорта в GeoJSON'));
 assert.ok(js.includes('heatmap:view'));
-assert.ok(js.includes("minCountSel?.addEventListener('change', render)"));
-assert.ok(js.includes("polygonSel?.addEventListener('change', render)"));
+assert.ok(js.includes("minCountSel?.addEventListener('change', () => render({ preserveView: true }))"));
+assert.ok(js.includes("polygonSel?.addEventListener('change', () => render({ preserveView: false }))"));
 assert.ok(js.includes('Фильтр: от'));
 assert.ok(js.includes('Фильтр скрыл все точки, фильтр сброшен'));
 assert.ok(js.includes('heatmap:minCount'));
@@ -69,3 +69,6 @@ assert.ok(css.includes('.heatmap-btn'));
 assert.ok(css.includes('.heatmap-status.is-error'));
 
 console.log('heatmapFrontend.smoke.test.js passed');
+
+assert.ok(js.includes('setInterval(() => {'));
+assert.ok(js.includes('document.hidden'));
