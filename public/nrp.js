@@ -86,17 +86,23 @@ function writeNrpStateToUrl(query){
 
 const nrpPageSize = 200;
 let nrpTotalPages = 1;
+let nrpUserContext = { role: '', editorsAndAdmins: [] };
+let nrpRecordsCache = [];
 
 async function apiJson(url, options = {}) {
   const method = options.method || 'GET';
-  const body = options.body ? JSON.parse(options.body) : undefined;
   const headers = options.headers || {};
+  let body = options.body;
+  if (typeof body === 'string') {
+    try { body = JSON.parse(body); } catch (_) {}
+  }
   return apiClient.json(url, { method, body, headers });
 }
 async function updateNrpRecord(displayNumber, payload) {
-    await AppApi.request(`/api/nrp/${encodeURIComponent(displayNumber)}`, {
+    await apiJson(`/api/nrp/${encodeURIComponent(displayNumber)}`, {
         method: 'PUT',
-        body: payload
+        body: JSON.stringify(payload || {}),
+        headers: { 'Content-Type': 'application/json' }
     });
 }
 async function withNrpAction(action) {
@@ -151,6 +157,37 @@ function isTrackerGroup(record) {
 function isUnprocessed(record) {
     return statusOf(record) === 'new';
 }
+
+
+async function loadNrpUserContext() {
+    try {
+        const me = await AppApi.getJson('/api/me');
+        nrpUserContext.role = me?.user?.role || '';
+        if (nrpUserContext.role !== 'admin') return;
+        const settings = await apiJson('/api/settings/users');
+        nrpUserContext.editorsAndAdmins = (settings.users || [])
+            .filter((user) => user.isActive && (user.role === 'admin' || user.role === 'manager'))
+            .map((user) => user.login)
+            .sort((a, b) => a.localeCompare(b, 'ru'));
+    } catch (_) {}
+}
+
+function fillEditCreatedBySelect(selectedLogin = '') {
+    const select = document.getElementById('editCreatedBy');
+    if (!select) return;
+    const isAdmin = nrpUserContext.role === 'admin';
+    setHidden(select, !isAdmin);
+    if (!isAdmin) return;
+    select.replaceChildren();
+    nrpUserContext.editorsAndAdmins.forEach((login) => {
+        const option = document.createElement('option');
+        option.value = login;
+        option.textContent = login;
+        select.appendChild(option);
+    });
+    if (selectedLogin && nrpUserContext.editorsAndAdmins.includes(selectedLogin)) select.value = selectedLogin;
+}
+
 
 function setTableStatus(text){
     const status = document.getElementById('nrpTableStatus');
@@ -232,6 +269,7 @@ async function renderTables() {
   setTableStatus('Загрузка данных...');
   try {
     const data = await AppApi.getJson('/api/nrp');
+    nrpRecordsCache = Array.isArray(data) ? data : (data.items || []);
 
     const query = (document.getElementById('searchDisplayDesktop')?.value || document.getElementById('searchDisplayMobile')?.value || '').trim();
     writeNrpStateToUrl(query);
@@ -584,9 +622,9 @@ async function addManual(isDesktop = false) {
     const selectedStatusValue = document.getElementById(`nrpStatus${prefix}`)?.value || 'new';
     const selectedStatus = trackerValue.trim() ? 'tracker' : selectedStatusValue;
 
-    await AppApi.request('/api/nrp', {
+    await apiJson('/api/nrp', {
         method: 'POST',
-        body: {
+        body: JSON.stringify({
             placeName: document.getElementById(`placeName${prefix}`).value,
             displayNumber: displayNumber,
             address: document.getElementById(`address${prefix}`).value,
@@ -597,7 +635,8 @@ async function addManual(isDesktop = false) {
             isTrackerTask: selectedStatus === 'pending_tracker',
             isObserved: selectedStatus === 'observed',
             isImportant: selectedStatus === 'important'
-        }
+        }),
+        headers: { 'Content-Type': 'application/json' }
     });
 
     // Очищаем поля
@@ -643,11 +682,18 @@ function downloadNrp() {
 }
 
 async function editRow(displayNumber) {
-    const payload = await AppApi.getJson(`/api/nrp?page=${nrpPage}&size=${nrpPageSize}`);
-    const data = Array.isArray(payload) ? payload : (payload.items || []);
-    if (!Array.isArray(payload)) { nrpTotalPages = Math.max(1, payload.pages || 1); }
-    const row = data.find(r => (r.displayNumber || '') === displayNumber);
-    if (!row) return;
+    const fromCache = (nrpRecordsCache || []).find((r) => (r.displayNumber || '') === displayNumber);
+    let row = fromCache;
+    if (!row) {
+        const payload = await AppApi.getJson('/api/nrp');
+        const items = Array.isArray(payload) ? payload : (payload.items || []);
+        nrpRecordsCache = items;
+        row = items.find((r) => (r.displayNumber || '') === displayNumber);
+    }
+    if (!row) {
+        AppUI.notify(`Запись ${displayNumber} не найдена`, 'warning');
+        return;
+    }
 
     setHidden(document.getElementById('editFormCard'), false);
     const overlay = document.getElementById('editOverlay');
@@ -658,6 +704,7 @@ async function editRow(displayNumber) {
     document.getElementById('editAddress').value = row.address || '';
     document.getElementById('editReason').value = row.reason || '';
     document.getElementById('editTracker').value = row.tracker || '';
+    fillEditCreatedBySelect(row.createdBy || '');
 }
 
 async function saveEditForm() {
@@ -666,8 +713,11 @@ async function saveEditForm() {
     const address = document.getElementById('editAddress').value;
     const reason = document.getElementById('editReason').value;
     const tracker = document.getElementById('editTracker').value;
+    const createdBySelect = document.getElementById('editCreatedBy');
+    const payload = { placeName, address, reason, tracker };
+    if (nrpUserContext.role === 'admin' && createdBySelect && !createdBySelect.classList.contains('is-hidden')) payload.createdBy = createdBySelect.value;
 
-    await updateNrpRecord(displayNumber, { placeName, address, reason, tracker });
+    await updateNrpRecord(displayNumber, payload);
     cancelEditForm();
     await renderTables();
 }
@@ -746,7 +796,7 @@ bindReasonSelect('reasonDesktop', 'reasonOtherDesktop');
 bindReasonSelect('editReason', 'editReasonOther');
 
 // Загружаем данные
-renderTables();
+loadNrpUserContext().finally(() => renderTables());
 async function onRepairClick(e) {
     const displayNumber = decodeURIComponent(e.currentTarget.getAttribute('data-display') || '');
     const value = e.currentTarget.getAttribute('data-repair') !== '1';

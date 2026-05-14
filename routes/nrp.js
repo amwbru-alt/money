@@ -3,6 +3,7 @@ const multer = require('multer');
 const { getPool } = require('../services/db');
 const { logAudit, listAuditLogs } = require('../services/auditService');
 const { validateCreateOrUpdateNrp, mapValidationErrors } = require('../services/nrpValidation');
+const { listUsers } = require('../services/authService');
 const { 
     readNrpRecords, 
     saveNrpRecords, 
@@ -77,6 +78,20 @@ function applyTrackerStatusFromEdit(current, body = {}) {
     if (tracker) return { ...body, processingStatus: 'tracker', isTrackerTask: true };
     if ((current.processingStatus || '') === 'tracker') return { ...body, processingStatus: 'new', isTrackerTask: false };
     return body;
+}
+
+
+async function sanitizeCreatedByForUpdate(req, body = {}, current) {
+    if (!hasOwn(body, 'createdBy')) return body;
+    if (req.authUser?.role !== 'admin') {
+        const { createdBy, ...rest } = body;
+        return rest;
+    }
+    const editorsAndAdmins = (await listUsers()).filter((user) => ['admin', 'manager'].includes(user.role) && user.isActive).map((user) => user.login);
+    if (!editorsAndAdmins.includes(String(body.createdBy || '').trim())) {
+        throw new Error('Нельзя назначить этого пользователя как автора');
+    }
+    return { ...body, createdBy: String(body.createdBy || '').trim() || current.createdBy };
 }
 
 function getFirstQueryValue(value) {
@@ -173,7 +188,8 @@ router.put('/:displayNumber', async (req, res) => {
         if (!validation.valid) {
             return res.status(400).json({ error: 'Некорректные данные', errors: mapValidationErrors(validation.errors) });
         }
-        const body = applyTrackerStatusFromEdit(current, req.body || {});
+        const sanitizedBody = await sanitizeCreatedByForUpdate(req, req.body || {}, current);
+        const body = applyTrackerStatusFromEdit(current, sanitizedBody);
         const updated = normalizeRecord({
             ...current,
             ...body,

@@ -33,19 +33,55 @@ function setControlsDisabled(disabled, controls) {
   controls.forEach((control) => { if (control) control.disabled = disabled; });
 }
 
+
+function buildPointDetailsHtml(point) {
+  return (point.details || []).map((d) => `<li>${d.date}: ${d.fio} — ${d.count}</li>`).join('') || '<li>Нет деталей</li>';
+}
+
+function buildBalloonContent(point) {
+  return `<strong>Аппарат ${point.displayNumber}</strong><br/>Перезарядок: ${point.count}<br/><ul>${buildPointDetailsHtml(point)}</ul>`;
+}
+
+function buildGeoJsonDescription(point) {
+  const byFio = new Map();
+  (point.details || []).forEach((item) => {
+    const fio = String(item.fio || 'Не указано').trim() || 'Не указано';
+    byFio.set(fio, (byFio.get(fio) || 0) + Number(item.count || 0));
+  });
+  if (!byFio.size) return 'Нет данных';
+  return Array.from(byFio.entries()).map(([fio, count]) => `${fio} - ${count}`).join('\n');
+}
+
+
+function isValidGeoJsonFeatureCollection(data) {
+  if (!data || data.type !== 'FeatureCollection' || !Array.isArray(data.features)) return false;
+  return data.features.every((feature) => feature && feature.type === 'Feature' && feature.geometry && feature.geometry.type === 'Point' && Array.isArray(feature.geometry.coordinates) && feature.geometry.coordinates.length === 2 && feature.geometry.coordinates.every((n) => Number.isFinite(Number(n))));
+}
+
+function buildPolygonObjects(geometry) {
+  if (!geometry || !geometry.coordinates) return [];
+  const toLatLon = (ring) => ring.map((coord) => [Number(coord[1]), Number(coord[0])]);
+  if (geometry.type === 'Polygon') return [new ymaps.Polygon((geometry.coordinates || []).map(toLatLon), {}, { fillColor: 'rgba(30,152,255,0.12)', strokeColor: '#1e98ff', strokeWidth: 2 })];
+  if (geometry.type === 'MultiPolygon') return (geometry.coordinates || []).map((poly) => new ymaps.Polygon((poly || []).map(toLatLon), {}, { fillColor: 'rgba(30,152,255,0.12)', strokeColor: '#1e98ff', strokeWidth: 2 }));
+  return [];
+}
+
 async function initHeatmap(){
   const fileSel=document.getElementById('fileSelect');
   const modeSel=document.getElementById('modeSelect');
+  const polygonSel=document.getElementById('polygonSelect');
   const meta=document.getElementById('meta');
   const saveBtn=document.getElementById('saveMapBtn');
+  const geoJsonBtn=document.getElementById('downloadGeoJsonBtn');
   const resetBtn=document.getElementById('resetMapBtn');
   const retryBtn=document.getElementById('retryHeatmapBtn');
   const legend=document.getElementById('legendText');
   let map;
+  let selectedPolygonFeature = null;
 
   async function loadFiles() {
     setHidden(retryBtn, true);
-    setControlsDisabled(true, [fileSel, modeSel, saveBtn]);
+    setControlsDisabled(true, [fileSel, modeSel, polygonSel, saveBtn, geoJsonBtn]);
     setStatus(meta, 'Загрузка списка файлов...', 'loading');
     try {
       const filesResp=await apiClient.get('/api/heatmap/files');
@@ -55,15 +91,28 @@ async function initHeatmap(){
       if (savedFile && filesMeta.some((file) => file.name === savedFile)) fileSel.value = savedFile;
       const savedMode = localStorage.getItem('heatmap:mode');
       if (savedMode) modeSel.value = savedMode;
-      setControlsDisabled(!filesMeta.length, [fileSel, modeSel, saveBtn]);
+      const polygonsResp = await apiClient.get('/api/heatmap/polygons');
+      const polygons = polygonsResp.polygons || [];
+      if (polygonSel) {
+        polygonSel.replaceChildren();
+        const allOption = document.createElement('option');
+        allOption.value = '';
+        allOption.textContent = 'Все полигоны';
+        polygonSel.appendChild(allOption);
+        polygons.forEach((name) => { const option = document.createElement('option'); option.value = name; option.textContent = name; polygonSel.appendChild(option); });
+        const savedPolygon = localStorage.getItem('heatmap:polygon');
+        if (savedPolygon && polygons.includes(savedPolygon)) polygonSel.value = savedPolygon;
+      }
+      setControlsDisabled(!filesMeta.length, [fileSel, modeSel, polygonSel, saveBtn, geoJsonBtn]);
       if (!filesMeta.length) {
         setStatus(meta, 'Файлы операций не найдены', 'error');
         return;
       }
       await render();
     } catch (error) {
-      setControlsDisabled(false, [fileSel, modeSel]);
+      setControlsDisabled(false, [fileSel, modeSel, polygonSel]);
       if (saveBtn) saveBtn.disabled = true;
+      if (geoJsonBtn) geoJsonBtn.disabled = true;
       setHidden(retryBtn, false);
       setStatus(meta, error.message || 'Ошибка загрузки списка файлов', 'error');
     }
@@ -71,25 +120,36 @@ async function initHeatmap(){
 
   async function render(){
     setHidden(retryBtn, true);
-    setControlsDisabled(true, [fileSel, modeSel, saveBtn]);
+    setControlsDisabled(true, [fileSel, modeSel, polygonSel, saveBtn, geoJsonBtn]);
     setStatus(meta, 'Загрузка данных...', 'loading');
     try {
-      const q=fileSel.value?`?file=${encodeURIComponent(fileSel.value)}`:'';
+      const params = new URLSearchParams();
+      if (fileSel.value) params.set('file', fileSel.value);
+      if (polygonSel?.value) params.set('polygon', polygonSel.value);
+      const q = params.toString() ? `?${params.toString()}` : '';
       const data=await apiClient.get(`/api/heatmap/operations${q}`);
+      localStorage.setItem('heatmap:lastData', JSON.stringify(data));
       localStorage.setItem('heatmap:file', fileSel.value || '');
       localStorage.setItem('heatmap:mode', modeSel.value || 'points');
-      setStatus(meta, `Файл: ${data.operationsFile}. Точек: ${data.matchedPoints}. Операций: ${data.totalOperations}. Пик по точке: ${data.maxCount || 0}`, 'success');
+      localStorage.setItem('heatmap:polygon', polygonSel?.value || '');
+      const polygonText = data.selectedPolygon ? ` Полигон: ${data.selectedPolygon}.` : '';
+      const coverageText = ` Точек в полигоне: ${data.matchedPoints}/${data.totalAvailablePoints || data.matchedPoints}.`;
+      const emptyPolygon = Boolean(data.selectedPolygon && data.matchedPoints === 0);
+      const statusText = emptyPolygon ? `Файл: ${data.operationsFile}.${polygonText}${coverageText} По выбранному полигону аппараты не найдены.` : `Файл: ${data.operationsFile}.${polygonText}${coverageText} Операций: ${data.totalOperations}. Пик по точке: ${data.maxCount || 0}`;
+      setStatus(meta, statusText, emptyPolygon ? 'error' : 'success');
       const counts=data.points.map(p=>p.count).sort((a,b)=>a-b);
       const mid=counts.length?counts[Math.floor(counts.length/2)]:0;
       if(legend) legend.textContent=`min ${counts[0]||0} · median ${mid} · max ${counts[counts.length-1]||0}`;
       ymaps.ready(()=>{
         if(!map) map=new ymaps.Map('heatmapMap',{center:data.points.length?[data.points[0].lat,data.points[0].lon]:[55.75,37.61],zoom:10});
         map.geoObjects.removeAll();
+        const polygonGeometry = data.selectedPolygonGeometry || selectedPolygonFeature?.geometry || null;
+        buildPolygonObjects(polygonGeometry).forEach((polygonObject) => map.geoObjects.add(polygonObject));
         if(modeSel.value==='heat'){
           data.points.forEach(p=>map.geoObjects.add(new ymaps.Circle([[p.lat,p.lon],150+Math.min(500,p.count*35)],{}, {fillColor:'rgba(239,68,68,0.2)',strokeWidth:0})));
         }else{
           const clusterer = new ymaps.Clusterer({ preset: 'islands#invertedBlueClusterIcons', groupByCoordinates: false, clusterDisableClickZoom: false });
-          const marks = data.points.map((p)=>new ymaps.Placemark([p.lat,p.lon],{hintContent:`${p.displayNumber}: ${p.count}`},{iconLayout:'default#imageWithContent',iconImageHref:'data:image/svg+xml;utf8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><circle cx="10" cy="10" r="7" fill="${markerColor(p.count)}" stroke="white" stroke-width="2"/></svg>`),iconImageSize:[20,20],iconImageOffset:[-10,-10]}));
+          const marks = data.points.map((p)=>new ymaps.Placemark([p.lat,p.lon],{hintContent:`Аппарат ${p.displayNumber}`,iconContent:String(p.displayNumber),balloonContent:buildBalloonContent(p)},{preset:'islands#redStretchyIcon'}));
           clusterer.add(marks);
           map.geoObjects.add(clusterer);
         }
@@ -98,8 +158,9 @@ async function initHeatmap(){
       setHidden(retryBtn, false);
       setStatus(meta, error.message || 'Ошибка загрузки карты', 'error');
     } finally {
-      setControlsDisabled(false, [fileSel, modeSel]);
+      setControlsDisabled(false, [fileSel, modeSel, polygonSel]);
       if (saveBtn) saveBtn.disabled = !fileSel.value;
+      if (geoJsonBtn) geoJsonBtn.disabled = !fileSel.value;
     }
   }
 
@@ -121,9 +182,57 @@ async function initHeatmap(){
     }
   }
 
+
+
+  function downloadGeoJson(){
+    if (!fileSel.value) return;
+    const mapData = JSON.parse(localStorage.getItem('heatmap:lastData') || 'null');
+    if (!mapData || !Array.isArray(mapData.points)) {
+      setStatus(meta, 'Нет данных для экспорта GeoJSON', 'error');
+      return;
+    }
+    const geojson = {
+      type: 'FeatureCollection',
+      metadata: {
+        name: 'Без названия',
+        creator: 'Yandex Map Constructor'
+      },
+      features: mapData.points.map((point, index) => ({
+        type: 'Feature',
+        id: index,
+        geometry: { coordinates: [point.lon, point.lat], type: 'Point' },
+        properties: {
+          description: buildGeoJsonDescription(point),
+          iconCaption: String(point.displayNumber),
+          'marker-color': '#1e98ff'
+        }
+      }))
+    };
+    if (!isValidGeoJsonFeatureCollection(geojson)) {
+      setStatus(meta, 'Ошибка валидации GeoJSON: неверная структура экспорта', 'error');
+      return;
+    }
+    const blob = new Blob([JSON.stringify(geojson, null, 2)], { type: 'application/geo+json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `heatmap-${mapData.operationsFile.replace(/\.csv$/i, '')}.geojson`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   fileSel.addEventListener('change', render);
   modeSel.addEventListener('change', render);
+  polygonSel?.addEventListener('change', async () => {
+    if (!polygonSel?.value) { selectedPolygonFeature = null; await render(); return; }
+    try {
+      const resp = await apiClient.get(`/api/heatmap/polygon?name=${encodeURIComponent(polygonSel.value)}`);
+      selectedPolygonFeature = resp.polygon || null;
+    } catch (_) { selectedPolygonFeature = null; }
+    await render();
+  });
   if (saveBtn) saveBtn.addEventListener('click', saveMapSnapshot);
+  if (geoJsonBtn) geoJsonBtn.addEventListener('click', downloadGeoJson);
   if (resetBtn) resetBtn.addEventListener('click', () => location.reload());
   if (retryBtn) retryBtn.addEventListener('click', loadFiles);
   await loadFiles();
