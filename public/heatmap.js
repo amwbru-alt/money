@@ -92,7 +92,7 @@ async function initHeatmap(){
           data.points.forEach(p=>map.geoObjects.add(new ymaps.Circle([[p.lat,p.lon],150+Math.min(500,p.count*35)],{}, {fillColor:'rgba(239,68,68,0.2)',strokeWidth:0})));
         }else{
           const clusterer = new ymaps.Clusterer({ preset: 'islands#invertedBlueClusterIcons', groupByCoordinates: false, clusterDisableClickZoom: false });
-          const marks = data.points.map((p)=>new ymaps.Placemark([p.lat,p.lon],{hintContent:`${p.displayNumber}: ${p.count}`},{iconLayout:'default#imageWithContent',iconImageHref:'data:image/svg+xml;utf8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><circle cx="10" cy="10" r="7" fill="${markerColor(p.count)}" stroke="white" stroke-width="2"/></svg>`),iconImageSize:[20,20],iconImageOffset:[-10,-10]}));
+          const marks = data.points.map((p)=>{ const detailsHtml=(p.details||[]).map((d)=>`<li>${d.date}: ${d.fio} — ${d.count}</li>`).join(''); return new ymaps.Placemark([p.lat,p.lon],{hintContent:`Аппарат ${p.displayNumber}`,iconContent:String(p.displayNumber),balloonContent:`<strong>Аппарат ${p.displayNumber}</strong><br/>Перезарядок: ${p.count}<br/><ul>${detailsHtml || '<li>Нет деталей</li>'}</ul>`},{preset:'islands#redStretchyIcon'}); });
           clusterer.add(marks);
           map.geoObjects.add(clusterer);
         }
@@ -141,7 +141,8 @@ async function initHeatmap(){
         geometry: { type: 'Point', coordinates: [point.lon, point.lat] },
         properties: {
           machineNumber: point.displayNumber,
-          visits: point.count
+          visits: point.count,
+          details: point.details || []
         }
       }))
     };
