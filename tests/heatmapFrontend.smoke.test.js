@@ -10,6 +10,7 @@ assert.ok(html.includes('class="heatmap-toolbar"'));
 assert.ok(html.includes('id="retryHeatmapBtn"'));
 assert.ok(html.includes('id="downloadGeoJsonBtn"'));
 assert.ok(html.includes('id="polygonSelect"'));
+assert.ok(html.includes('class="heatmap-control"'));
 assert.ok(html.includes('role="status" aria-live="polite"'));
 assert.ok(html.includes('class="heatmap-legend"'));
 assert.ok(!html.includes('style='));
@@ -46,6 +47,8 @@ assert.ok(js.includes('setControlsDisabled'));
 assert.ok(!js.includes('.onclick'));
 assert.ok(!js.includes('.onchange'));
 assert.ok(css.includes('.heatmap-toolbar'));
+assert.ok(css.includes('.heatmap-control'));
+assert.ok(css.includes('.heatmap-btn'));
 assert.ok(css.includes('.heatmap-status.is-error'));
 
 console.log('heatmapFrontend.smoke.test.js passed');
