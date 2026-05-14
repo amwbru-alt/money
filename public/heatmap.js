@@ -55,6 +55,7 @@ function buildGeoJsonDescription(point) {
 async function initHeatmap(){
   const fileSel=document.getElementById('fileSelect');
   const modeSel=document.getElementById('modeSelect');
+  const polygonSel=document.getElementById('polygonSelect');
   const meta=document.getElementById('meta');
   const saveBtn=document.getElementById('saveMapBtn');
   const geoJsonBtn=document.getElementById('downloadGeoJsonBtn');
@@ -65,7 +66,7 @@ async function initHeatmap(){
 
   async function loadFiles() {
     setHidden(retryBtn, true);
-    setControlsDisabled(true, [fileSel, modeSel, saveBtn, geoJsonBtn]);
+    setControlsDisabled(true, [fileSel, modeSel, polygonSel, saveBtn, geoJsonBtn]);
     setStatus(meta, 'Загрузка списка файлов...', 'loading');
     try {
       const filesResp=await apiClient.get('/api/heatmap/files');
@@ -75,14 +76,26 @@ async function initHeatmap(){
       if (savedFile && filesMeta.some((file) => file.name === savedFile)) fileSel.value = savedFile;
       const savedMode = localStorage.getItem('heatmap:mode');
       if (savedMode) modeSel.value = savedMode;
-      setControlsDisabled(!filesMeta.length, [fileSel, modeSel, saveBtn, geoJsonBtn]);
+      const polygonsResp = await apiClient.get('/api/heatmap/polygons');
+      const polygons = polygonsResp.polygons || [];
+      if (polygonSel) {
+        polygonSel.replaceChildren();
+        const allOption = document.createElement('option');
+        allOption.value = '';
+        allOption.textContent = 'Все полигоны';
+        polygonSel.appendChild(allOption);
+        polygons.forEach((name) => { const option = document.createElement('option'); option.value = name; option.textContent = name; polygonSel.appendChild(option); });
+        const savedPolygon = localStorage.getItem('heatmap:polygon');
+        if (savedPolygon && polygons.includes(savedPolygon)) polygonSel.value = savedPolygon;
+      }
+      setControlsDisabled(!filesMeta.length, [fileSel, modeSel, polygonSel, saveBtn, geoJsonBtn]);
       if (!filesMeta.length) {
         setStatus(meta, 'Файлы операций не найдены', 'error');
         return;
       }
       await render();
     } catch (error) {
-      setControlsDisabled(false, [fileSel, modeSel]);
+      setControlsDisabled(false, [fileSel, modeSel, polygonSel]);
       if (saveBtn) saveBtn.disabled = true;
       if (geoJsonBtn) geoJsonBtn.disabled = true;
       setHidden(retryBtn, false);
@@ -92,15 +105,20 @@ async function initHeatmap(){
 
   async function render(){
     setHidden(retryBtn, true);
-    setControlsDisabled(true, [fileSel, modeSel, saveBtn, geoJsonBtn]);
+    setControlsDisabled(true, [fileSel, modeSel, polygonSel, saveBtn, geoJsonBtn]);
     setStatus(meta, 'Загрузка данных...', 'loading');
     try {
-      const q=fileSel.value?`?file=${encodeURIComponent(fileSel.value)}`:'';
+      const params = new URLSearchParams();
+      if (fileSel.value) params.set('file', fileSel.value);
+      if (polygonSel?.value) params.set('polygon', polygonSel.value);
+      const q = params.toString() ? `?${params.toString()}` : '';
       const data=await apiClient.get(`/api/heatmap/operations${q}`);
       localStorage.setItem('heatmap:lastData', JSON.stringify(data));
       localStorage.setItem('heatmap:file', fileSel.value || '');
       localStorage.setItem('heatmap:mode', modeSel.value || 'points');
-      setStatus(meta, `Файл: ${data.operationsFile}. Точек: ${data.matchedPoints}. Операций: ${data.totalOperations}. Пик по точке: ${data.maxCount || 0}`, 'success');
+      localStorage.setItem('heatmap:polygon', polygonSel?.value || '');
+      const polygonText = data.selectedPolygon ? ` Полигон: ${data.selectedPolygon}.` : '';
+      setStatus(meta, `Файл: ${data.operationsFile}.${polygonText} Точек: ${data.matchedPoints}. Операций: ${data.totalOperations}. Пик по точке: ${data.maxCount || 0}`, 'success');
       const counts=data.points.map(p=>p.count).sort((a,b)=>a-b);
       const mid=counts.length?counts[Math.floor(counts.length/2)]:0;
       if(legend) legend.textContent=`min ${counts[0]||0} · median ${mid} · max ${counts[counts.length-1]||0}`;
@@ -120,7 +138,7 @@ async function initHeatmap(){
       setHidden(retryBtn, false);
       setStatus(meta, error.message || 'Ошибка загрузки карты', 'error');
     } finally {
-      setControlsDisabled(false, [fileSel, modeSel]);
+      setControlsDisabled(false, [fileSel, modeSel, polygonSel]);
       if (saveBtn) saveBtn.disabled = !fileSel.value;
       if (geoJsonBtn) geoJsonBtn.disabled = !fileSel.value;
     }
@@ -181,6 +199,7 @@ async function initHeatmap(){
 
   fileSel.addEventListener('change', render);
   modeSel.addEventListener('change', render);
+  polygonSel?.addEventListener('change', render);
   if (saveBtn) saveBtn.addEventListener('click', saveMapSnapshot);
   if (geoJsonBtn) geoJsonBtn.addEventListener('click', downloadGeoJson);
   if (resetBtn) resetBtn.addEventListener('click', () => location.reload());

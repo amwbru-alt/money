@@ -823,7 +823,18 @@
     }
 
     function downloadReport() {
-        if (currentReportData && currentReportData.filename) {
+        if (!currentReportData) return;
+        if (currentReportData.csvData) {
+            const blob = new Blob([currentReportData.csvData], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `salary_report_${Date.now()}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            return;
+        }
+        if (currentReportData.filename) {
             window.location.href = `/api/salary/download/${currentReportData.filename}`;
         }
     }
