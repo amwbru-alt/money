@@ -190,7 +190,9 @@ async function initHeatmap(){
           const savedView = window.AppStorage?.get('heatmap:view', null) || safeParseJson(localStorage.getItem('heatmap:view') || 'null', null);
           const center = Array.isArray(savedView?.center) && savedView.center.length === 2 ? savedView.center : (data.points.length ? [data.points[0].lat, data.points[0].lon] : [55.75, 37.61]);
           const zoom = Number.isFinite(savedView?.zoom) ? Math.max(3, Math.min(18, savedView.zoom)) : 10;
-          map=new ymaps.Map('heatmapMap',{center,zoom});
+          map=new ymaps.Map('heatmapMap',{center,zoom}, { suppressMapOpenBlock: true });
+          map.controls.add('zoomControl', { size: 'small', position: { right: 12, top: 12 } });
+          map.behaviors.enable(['scrollZoom', 'dblClickZoom', 'multiTouch', 'drag']);
           map.events.add('boundschange', () => {
             const state = map.getState();
             if (window.AppStorage) window.AppStorage.set('heatmap:view', { center: state.center, zoom: state.zoom }); else localStorage.setItem('heatmap:view', JSON.stringify({ center: state.center, zoom: state.zoom }));
