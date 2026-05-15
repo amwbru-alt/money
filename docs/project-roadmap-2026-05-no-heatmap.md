@@ -155,16 +155,18 @@
 
 ### Итерация 4.1 — Salary
 
-1. Разделить `salary.js` на `salary-api.js`, `salary-render.js`, `salary-events.js`.
-2. Убрать глобальные mutable-переменные, где их можно заменить state object.
-3. Добавить smoke-test salary frontend.
-4. Добавить тест на CSV download fallback.
-5. Добавить явную валидацию типа файла и размера до upload.
-6. Добавить drag/drop keyboard alternative.
-7. Показать источник ставок зарплаты и дату обновления.
-8. Добавить frontend empty/error state для результатов расчёта.
-9. Добавить backend contract test для `/api/salary/upload`.
-10. Документировать формат CSV зарплаты.
+Статус на 2026-05-15: выполнено в текущей итерации.
+
+1. [x] Разделить `salary.js` на `salary-api.js`, `salary-render.js`, `salary-events.js`.
+2. [x] Убрать глобальные mutable-переменные, где их можно заменить state object.
+3. [x] Добавить smoke-test salary frontend.
+4. [x] Добавить тест на CSV download fallback.
+5. [x] Добавить явную валидацию типа файла и размера до upload.
+6. [x] Добавить drag/drop keyboard alternative.
+7. [x] Показать источник ставок зарплаты и дату обновления.
+8. [x] Добавить frontend empty/error state для результатов расчёта.
+9. [x] Добавить backend contract test для `/api/salary/upload`.
+10. [x] Документировать формат CSV зарплаты.
 
 ### Итерация 4.2 — Compensations/consumables/red-list
 
@@ -237,15 +239,15 @@
 
 ## Ближайшие 10 задач
 
-Статус на 2026-05-15: Iteration 3.2 выполнена. Следующая пачка — `Этап 4 / Итерация 4.1 — Salary hardening`.
+Статус на 2026-05-15: Iteration 4.1 выполнена. Следующая пачка — `Этап 4 / Итерация 4.2 — Compensations/consumables/red-list`.
 
-1. Разделить `salary.js` на `salary-api.js`, `salary-render.js`, `salary-events.js`.
-2. Убрать глобальные mutable-переменные salary, где их можно заменить state object.
-3. Добавить тест на CSV download fallback.
-4. Добавить явную валидацию типа файла и размера до upload.
-5. Добавить drag/drop keyboard alternative.
-6. Показать источник ставок зарплаты и дату обновления.
-7. Добавить frontend empty/error state для результатов расчёта.
-8. Добавить backend contract test для `/api/salary/upload`.
-9. Документировать формат CSV зарплаты.
-10. Обновить smoke-test salary frontend под новые состояния.
+1. Унифицировать таблицы и cards на мобильных экранах.
+2. Добавить loading state для всех mutating buttons.
+3. Добавить optimistic UI только там, где есть rollback.
+4. Добавить contract tests для CRUD routes.
+5. Добавить audit для всех финансовых/кадровых изменений.
+6. Добавить CSV export tests.
+7. Привести ошибки к единому frontend формату.
+8. Добавить URL-state для red-list фильтров.
+9. Обновить user-facing тексты ошибок.
+10. Расширить smoke-tests для consumables и red-list mobile states.

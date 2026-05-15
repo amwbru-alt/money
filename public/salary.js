@@ -1,6 +1,4 @@
-    let currentFile = null;
-    let currentReportData = null;
-    let expandedRows = new Set();
+    const salaryState = { currentFile: null, currentReportData: null, expandedRows: new Set() };
     // Общие функции
     function openTelegram() {
         window.open('https://t.me/llifegoldll', '_blank');
@@ -23,21 +21,27 @@
         window.location.href = '/nrp';
     }
     function handleFile(file, calculateBtn, uploadArea) {
-        currentFile = file;
+        const validation = window.SalaryEvents.validateSalaryFile(file);
+        if (!validation.valid) {
+            calculateBtn.disabled = true;
+            AppUI.notify(validation.message, 'warning');
+            return;
+        }
+        salaryState.currentFile = file;
         calculateBtn.disabled = false;
         uploadArea.classList.add('is-file-ready');
         setTimeout(() => uploadArea.classList.remove('is-file-ready'), 1000);
     }
 
     function toggleDetails(fio) {
-        if (expandedRows.has(fio)) {
-            expandedRows.delete(fio);
+        if (salaryState.expandedRows.has(fio)) {
+            salaryState.expandedRows.delete(fio);
         } else {
-            expandedRows.add(fio);
+            salaryState.expandedRows.add(fio);
         }
         // Перерисовываем таблицу
-        if (currentReportData) {
-            displayResults(currentReportData, document.getElementById('resultsContainerDesktop'), false);
+        if (salaryState.currentReportData) {
+            displayResults(salaryState.currentReportData, document.getElementById('resultsContainerDesktop'), false);
         }
     }
 
@@ -96,35 +100,32 @@
     }
 
     async function calculateSalary(interval, fileType, calculateBtn, statsContainer, resultsContainer, isMobile = false) {
-        if (!currentFile) return;
+        if (!salaryState.currentFile) return;
         
-        const formData = new FormData();
-        formData.append('file', currentFile);
-        formData.append('interval', interval);
-        formData.append('fileType', fileType);
+        const validation = window.SalaryEvents.validateSalaryFile(salaryState.currentFile);
+        if (!validation.valid) {
+            AppUI.notify(validation.message, 'warning');
+            window.SalaryRender.renderSalaryEmptyState(resultsContainer, validation.message);
+            return;
+        }
         
         calculateBtn.disabled = true;
         calculateBtn.textContent = 'Загрузка...';
         resultsContainer.innerHTML = '<div class="loading-state">⏳ Рассчитываем зарплату...</div>';
         
         try {
-            const response = await fetch('/api/salary/upload', {
-                method: 'POST',
-                body: formData
-            });
-            
-            const data = await response.json();
+            const data = await window.SalaryApi.uploadSalaryFile({ file: salaryState.currentFile, interval, fileType });
             
             if (data.success) {
-                currentReportData = data;
-                expandedRows.clear();
+                salaryState.currentReportData = data;
+                salaryState.expandedRows.clear();
                 displayStats(data.stats, statsContainer);
                 displayResults(data, resultsContainer, isMobile);
             } else {
                 throw new Error(data.error);
             }
         } catch (error) {
-            resultsContainer.innerHTML = `<div class="error-state">❌ Ошибка: ${error.message}</div>`;
+            window.SalaryRender.renderSalaryErrorState(resultsContainer, error);
         } finally {
             calculateBtn.disabled = false;
             calculateBtn.textContent = 'Рассчитать';
@@ -137,6 +138,7 @@
         const timeStr = hours > 0 ? `${hours}ч ${minutes}м` : `${minutes}м`;
         
         container.innerHTML = `
+            <div class="salary-source-info">${window.SalaryRender.renderSalarySourceInfo(salaryState.currentReportData?.salarySettings, salaryState.currentReportData?.salarySettingsSource)}</div>
             <div class="stats-salary">
                 <div class="stat-salary-card">
                     <div class="stat-salary-value">${stats.totalEmployees}</div>
@@ -201,7 +203,7 @@
             const hoursEmp = Math.floor(emp.totalExecutionTime / 60);
             const minutesEmp = emp.totalExecutionTime % 60;
             const timeStr = hoursEmp > 0 ? `${hoursEmp}ч ${minutesEmp}м` : `${minutesEmp}м`;
-            const isExpanded = expandedRows.has(emp.fio);
+            const isExpanded = salaryState.expandedRows.has(emp.fio);
             
             let specShort = '';
             if (emp.specialization === 'engineering') specShort = 'ИНЖ';
@@ -252,20 +254,7 @@
     }
 
     function downloadReport() {
-        if (!currentReportData) return;
-        if (currentReportData.csvData) {
-            const blob = new Blob([currentReportData.csvData], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `salary_report_${Date.now()}.csv`;
-            a.click();
-            URL.revokeObjectURL(url);
-            return;
-        }
-        if (currentReportData.filename) {
-            window.location.href = `/api/salary/download/${currentReportData.filename}`;
-        }
+        window.SalaryApi.downloadSalaryReport(salaryState.currentReportData);
     }
 
     function escapeHtml(str) {
@@ -287,34 +276,7 @@
     const intervalDesktop = document.getElementById('intervalDesktop');
     const fileTypeDesktop = document.getElementById('fileTypeDesktop');
 
-    if (uploadAreaDesktop) {
-        uploadAreaDesktop.addEventListener('click', () => fileInputDesktop.click());
-        
-        uploadAreaDesktop.addEventListener('dragover', (e) => {
-            e.preventDefault();
-            uploadAreaDesktop.classList.add('is-drag-over');
-        });
-        
-        uploadAreaDesktop.addEventListener('dragleave', () => {
-            uploadAreaDesktop.classList.remove('is-drag-over');
-        });
-        
-        uploadAreaDesktop.addEventListener('drop', (e) => {
-            e.preventDefault();
-            const file = e.dataTransfer.files[0];
-            if (file && file.name.endsWith('.csv')) {
-                handleFile(file, calculateBtnDesktop, uploadAreaDesktop);
-            } else {
-                AppUI.notify('Пожалуйста, загрузите CSV файл','warning');
-            }
-        });
-    }
-
-    if (fileInputDesktop) {
-        fileInputDesktop.addEventListener('change', (e) => {
-            if (e.target.files[0]) handleFile(e.target.files[0], calculateBtnDesktop, uploadAreaDesktop);
-        });
-    }
+    window.SalaryEvents.bindSalaryUploadArea(uploadAreaDesktop, fileInputDesktop, (file) => handleFile(file, calculateBtnDesktop, uploadAreaDesktop));
 
     if (calculateBtnDesktop) {
         calculateBtnDesktop.addEventListener('click', () => {
@@ -332,34 +294,7 @@
     const intervalMobile = document.getElementById('intervalMobile');
     const fileTypeMobile = document.getElementById('fileTypeMobile');
 
-    if (uploadAreaMobile) {
-        uploadAreaMobile.addEventListener('click', () => fileInputMobile.click());
-        
-        uploadAreaMobile.addEventListener('dragover', (e) => {
-            e.preventDefault();
-            uploadAreaMobile.classList.add('is-drag-over');
-        });
-        
-        uploadAreaMobile.addEventListener('dragleave', () => {
-            uploadAreaMobile.classList.remove('is-drag-over');
-        });
-        
-        uploadAreaMobile.addEventListener('drop', (e) => {
-            e.preventDefault();
-            const file = e.dataTransfer.files[0];
-            if (file && file.name.endsWith('.csv')) {
-                handleFile(file, calculateBtnMobile, uploadAreaMobile);
-            } else {
-                AppUI.notify('Пожалуйста, загрузите CSV файл','warning');
-            }
-        });
-    }
-
-    if (fileInputMobile) {
-        fileInputMobile.addEventListener('change', (e) => {
-            if (e.target.files[0]) handleFile(e.target.files[0], calculateBtnMobile, uploadAreaMobile);
-        });
-    }
+    window.SalaryEvents.bindSalaryUploadArea(uploadAreaMobile, fileInputMobile, (file) => handleFile(file, calculateBtnMobile, uploadAreaMobile));
 
     if (calculateBtnMobile) {
         calculateBtnMobile.addEventListener('click', () => {

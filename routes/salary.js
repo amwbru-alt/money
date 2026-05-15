@@ -10,8 +10,11 @@ const { csvTemplate } = require('../services/csvService');
 
 const router = express.Router();
 
+const MAX_SALARY_UPLOAD_SIZE = 20 * 1024 * 1024;
+
 const upload = multer({ 
     dest: 'uploads/',
+    limits: { fileSize: MAX_SALARY_UPLOAD_SIZE },
     fileFilter: (req, file, cb) => {
         const ext = path.extname(file.originalname).toLowerCase();
         if (ext !== '.csv') {
@@ -168,6 +171,7 @@ router.post('/upload', upload.single('file'), async (req, res) => {
             csvData: csv,
             filename: path.basename(outputPath),
             salarySettings: salarySettings,
+            salarySettingsSource: { source: 'settings', updatedAt: new Date().toISOString() },
             stats: {
                 totalEmployees: employees.size,
                 totalShifts: totalShifts,
@@ -182,7 +186,7 @@ router.post('/upload', upload.single('file'), async (req, res) => {
         });
         
     } catch (error) {
-        console.error('Ошибка:', error);
+        if (error.message !== 'Файл не загружен') console.error('Ошибка:', error);
         res.status(500).json({ success: false, error: error.message, errors: [{ row: 0, column: 'file', value: req.file?.originalname || '', reason: error.message }] });
     }
 });
@@ -197,3 +201,4 @@ router.get('/download/:filename', (req, res) => {
 });
 
 module.exports = router;
+module.exports.MAX_SALARY_UPLOAD_SIZE = MAX_SALARY_UPLOAD_SIZE;

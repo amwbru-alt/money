@@ -331,6 +331,22 @@
     margin-bottom: 20px;
 }
 
+.empty-state {
+    background: var(--bg-input);
+    color: var(--text-secondary);
+    padding: 18px;
+    border-radius: var(--radius-lg);
+    margin-bottom: 20px;
+    text-align: center;
+}
+
+.salary-source-info {
+    margin-bottom: 12px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 700;
+}
+
 .rate-info {
     background: var(--bg-input);
     border-radius: var(--radius-md);
