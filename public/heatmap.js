@@ -105,6 +105,16 @@ async function initHeatmap(){
   let lastSuccessData = null;
   let renderToken = 0;
 
+  function saveMapView() {
+    if (!map) return;
+    const view = { center: map.getCenter(), zoom: map.getZoom() };
+    if (window.AppStorage) window.AppStorage.set('heatmap:view', view); else localStorage.setItem('heatmap:view', JSON.stringify(view));
+  }
+
+  function restoreMapView() {
+    return window.AppStorage?.get('heatmap:view', null) || safeParseJson(localStorage.getItem('heatmap:view') || 'null', null);
+  }
+
   async function loadFiles() {
     setHidden(retryBtn, true);
     setControlsDisabled(true, [fileSel, modeSel, polygonSel, minCountSel, saveBtn, geoJsonBtn]);
@@ -166,6 +176,12 @@ async function initHeatmap(){
       const minCount = Number(minCountSel?.value || 0);
       const rawPoints = data.points || [];
       let visiblePoints = rawPoints.filter((point) => point.count >= minCount);
+      if (rawPoints.length && !visiblePoints.length && minCount > 0) {
+        if (minCountSel) minCountSel.value = '0';
+        if (window.AppStorage) window.AppStorage.set('heatmap:minCount', '0'); else localStorage.setItem('heatmap:minCount', '0');
+        visiblePoints = rawPoints;
+        AppUI.notifyByType('⚠️ Фильтр скрыл все точки, фильтр сброшен', 'warning');
+      }
       const hiddenByMinCount = rawPoints.length - visiblePoints.length;
       data.points = visiblePoints;
       lastSuccessData = data;
@@ -180,7 +196,11 @@ async function initHeatmap(){
       if(legend) legend.textContent=`min ${counts[0]||0} · median ${mid} · max ${counts[counts.length-1]||0}`;
       ymaps.ready(()=>{
         if(!map) {
-          map=new ymaps.Map('heatmapMap',{center:data.points.length?[data.points[0].lat,data.points[0].lon]:[55.75,37.61],zoom:10});
+          const savedView = restoreMapView();
+          const center = savedView?.center || (data.points.length ? [data.points[0].lat,data.points[0].lon] : [55.75,37.61]);
+          const zoom = Number(savedView?.zoom || 10);
+          map=new ymaps.Map('heatmapMap',{center,zoom});
+          map.events.add('boundschange', saveMapView);
         }
         map.geoObjects.removeAll();
         const polygonGeometry = data.selectedPolygonGeometry || null;

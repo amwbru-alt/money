@@ -8,23 +8,7 @@ async function apiJson(url, options = {}) {
   return apiClient.json(url, { method, body, headers });
 }
 
-function todayIso(){ const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
-function addDaysIso(iso, days){ const [y,m,d]=iso.split('-').map(Number); const date=new Date(Date.UTC(y,m-1,d)); date.setUTCDate(date.getUTCDate()+days); return date.toISOString().slice(0,10); }
-function mondayOf(iso){ const [y,m,d]=iso.split('-').map(Number); const date=new Date(Date.UTC(y,m-1,d)); const day=date.getUTCDay() || 7; date.setUTCDate(date.getUTCDate()-day+1); return date.toISOString().slice(0,10); }
-function daysUntilWeekEnd(iso){ const [y,m,d]=iso.split('-').map(Number); const date=new Date(Date.UTC(y,m-1,d)); const day=date.getUTCDay() || 7; return 8 - day; }
-function formatDay(iso){ const [y,m,d]=iso.split('-').map(Number); return new Date(Date.UTC(y,m-1,d)).toLocaleDateString('ru-RU',{day:'2-digit',month:'short'}).replace('.',''); }
-function dayName(iso){ const [y,m,d]=iso.split('-').map(Number); return new Date(Date.UTC(y,m-1,d)).toLocaleDateString('ru-RU',{weekday:'short'}).replace('.',''); }
-function escapeHtml(value){return String(value ?? '').replace(/[&<>"']/g,(char)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[char]));}
-function roleLabel(role){ return role === 'engineer' ? 'Муверы/инженеры' : 'Курьеры'; }
-function getSlotVisualState(rawStatus){
-  const normalized = String(rawStatus || '').trim().toLowerCase();
-  if(!normalized) return { cardClass: 'slot-planned', badgeClass: 'slot-status-planned', label: 'Запланирован' };
-  if(normalized.includes('отмен')) return { cardClass: 'slot-cancelled', badgeClass: 'slot-status-cancelled', label: 'Отменен' };
-  if(normalized.includes('провал')) return { cardClass: 'slot-failed', badgeClass: 'slot-status-failed', label: 'Провален' };
-  if(normalized.includes('процес')) return { cardClass: 'slot-in-progress', badgeClass: 'slot-status-in-progress', label: 'В процессе' };
-  if(normalized.includes('заплан')) return { cardClass: 'slot-planned', badgeClass: 'slot-status-planned', label: 'Запланирован' };
-  return { cardClass: 'slot-in-progress', badgeClass: 'slot-status-in-progress', label: rawStatus };
-}
+const { todayIso, addDaysIso, mondayOf, daysUntilWeekEnd, formatDay, dayName, escapeHtml, roleLabel, getSlotVisualState } = window.ScheduleUtils;
 
 function renderShell(){
   const start = mondayOf(todayIso());
@@ -52,7 +36,7 @@ function renderShell(){
       <div class="schedule-stat"><div class="schedule-stat-label">Без слота в первый день</div><div class="schedule-stat-value" data-stat="off">—</div><div class="schedule-stat-note">выходной / нет графика</div></div>
     </section>
     <div class="schedule-mobile-summary" id="scheduleMobileSummary">Загрузка...</div>
-    <div class="skeleton-wrap" id="scheduleSkeleton"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+    <div class="skeleton-wrap" id="scheduleSkeleton" hidden><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
     <div class="schedule-mobile-list" id="scheduleMobileList"></div>
     <section class="schedule-main">
       <div class="schedule-card">
@@ -102,13 +86,18 @@ function renderShell(){
   document.getElementById('saveStatus').addEventListener('click', saveWorkingStatus);
 }
 
+function setScheduleSkeletonVisible(visible){
+  const skeleton = document.getElementById('scheduleSkeleton');
+  if (skeleton) skeleton.hidden = !visible;
+}
+
 async function loadSchedule(){
   const role = document.getElementById('scheduleRole').value;
   const start = document.getElementById('scheduleStart').value || mondayOf(todayIso());
   const error = document.getElementById('scheduleError');
   error.classList.remove('show'); error.textContent = '';
   document.getElementById('scheduleTable').innerHTML = '<tr><td class="schedule-empty">Загрузка расписания...</td></tr>';
-  const sk = document.getElementById('scheduleSkeleton'); if (sk) sk.style.display = 'block';
+  setScheduleSkeletonVisible(true);
   try{
     const zoneStart = todayIso();
     const zoneDays = daysUntilWeekEnd(zoneStart);
@@ -120,7 +109,7 @@ async function loadSchedule(){
     error.classList.add('show');
     document.getElementById('scheduleTable').innerHTML = '<tr><td class="schedule-empty">Не удалось загрузить данные</td></tr>';
     document.getElementById('zonesPanel').innerHTML = '<div class="schedule-empty">Нет данных по зонам</div>';
-    const sk = document.getElementById('scheduleSkeleton'); if (sk) sk.style.display = 'none';
+    setScheduleSkeletonVisible(false);
   }
 }
 
@@ -169,10 +158,9 @@ function renderData(){
 function renderMobileCards(data, performers){
   const list = document.getElementById('scheduleMobileList');
   const summary = document.getElementById('scheduleMobileSummary');
-  const skeleton = document.getElementById('scheduleSkeleton');
   if (!list || !summary) return;
   summary.textContent = `${formatDay(data.dates[0])} — ${formatDay(data.dates[data.dates.length-1])} · ${roleLabel(data.roleType)} · ${performers.length} чел.`;
-  if (skeleton) skeleton.style.display = 'none';
+  setScheduleSkeletonVisible(false);
   list.innerHTML = performers.map((person)=>`<div class="schedule-mobile-card"><div class="schedule-mobile-name">${escapeHtml(person.fullname)}</div>${data.dates.map((date)=>{const slots=person.days[date]||[];const label=slots.length?slots.map((slot)=>`${slot.zone} ${slot.timeRange||''}`.trim()).join(', '):'Выходной';return `<div class="schedule-mobile-day"><span>${escapeHtml(dayName(date))} ${escapeHtml(formatDay(date))}</span><span>${escapeHtml(label)}</span></div>`;}).join('')}</div>`).join('') || '<div class="schedule-empty">По фильтру никого не найдено</div>';
 }
 
@@ -293,7 +281,10 @@ async function saveDayStatus(source){
     await loadSchedule();
   }catch(error){
     if(isButton){
-      alert(error.message || 'Не удалось сохранить статус дня');
+      const text = error.message || 'Не удалось сохранить статус дня';
+      window.AppUI?.notifyByType?.(`❌ ${text}`, 'error');
+      const errorBox = document.getElementById('scheduleError');
+      if (errorBox) { errorBox.textContent = text; errorBox.classList.add('show'); }
       source.disabled = false;
       return;
     }

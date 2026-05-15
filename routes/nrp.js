@@ -4,10 +4,10 @@ const { getPool } = require('../services/db');
 const { logAudit, listAuditLogs } = require('../services/auditService');
 const { validateCreateOrUpdateNrp, mapValidationErrors } = require('../services/nrpValidation');
 const { listUsers } = require('../services/authService');
+const nrpRepository = require('../services/nrpRepository');
 const { 
     readNrpRecords, 
     saveNrpRecords, 
-    getNrpStorageStatus,
     parseFlexibleBuffer, 
     validateNrpCsvHeaders,
     findRecordsMissingRequiredFields,
@@ -17,7 +17,6 @@ const {
     readBaseRecords, 
     saveBaseRecords, 
     appendNewByDisplayNumber,
-    sortNrpRecords, 
     syncNrpFromMasterJson,
     analyzeImportBuffer 
 } = require('../services/nrpService');
@@ -115,8 +114,8 @@ function filterNrpRecords(records, { tab = 'tracker', query = '' } = {}) {
 
 router.get('/', async (req, res) => {
     try {
-        const storage = await getNrpStorageStatus();
-        const records = sortNrpRecords(await readNrpRecords());
+        const storage = await nrpRepository.getStorageStatus();
+        const records = await nrpRepository.listActiveRecords();
         const page = Math.max(1, Number(req.query.page || 1));
         const size = Math.max(1, Math.min(500, Number(req.query.size || records.length || 1)));
         const offset = (page - 1) * size;
@@ -136,7 +135,7 @@ router.get('/', async (req, res) => {
 
 router.get('/source', async (req, res) => {
     try {
-        res.json(await getNrpStorageStatus());
+        res.json(await nrpRepository.getStorageStatus());
     } catch (error) {
         res.status(500).json({ error: error.message });
     }
@@ -331,7 +330,7 @@ router.get('/template.csv', (req, res) => {
 router.get('/download', async (req, res) => {
 
     try {
-        const records = sortNrpRecords(await readNrpRecords());
+        const records = await nrpRepository.listActiveRecords();
         const requestTab = String(req.query.tab || '').trim();
         const shouldExportAll = !requestTab || requestTab === 'all';
         const filtered = shouldExportAll
@@ -368,7 +367,7 @@ router.get('/check-db', async (req, res) => {
     try {
         const pool = await getPool();
         if (!pool) {
-            const storage = await getNrpStorageStatus();
+            const storage = await nrpRepository.getStorageStatus();
             return res.json({ connected: false, error: 'DB not connected', storage });
         }
         const [rows] = await pool.query('SELECT COUNT(*) as count FROM nrp_records');
@@ -377,7 +376,7 @@ router.get('/check-db', async (req, res) => {
             connected: true, 
             count: rows[0].count,
             sample: sample,
-            storage: await getNrpStorageStatus()
+            storage: await nrpRepository.getStorageStatus()
         });
     } catch (error) {
         console.error('❌ Error in GET /check-db:', error.message);

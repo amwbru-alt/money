@@ -1,70 +1,3 @@
-function go(path){ window.location.href = path; }
-document.getElementById('mobileSlotsNrp')?.addEventListener('click',()=>go('/'));
-document.getElementById('mobileScheduleNrp')?.addEventListener('click',()=>go('/schedule'));
-document.getElementById('mobileSalaryNrp')?.addEventListener('click',()=>go('/salary'));
-document.getElementById('mobileTasksNrp')?.addEventListener('click',()=>go('/tasks'));
-
-document.getElementById('mobileMenuBtnNrp')?.addEventListener('click',()=>{
-    document.getElementById('mobileSidebarNrp').classList.add('open');
-    document.getElementById('mobileSidebarOverlayNrp').classList.add('open');
-});
-document.getElementById('closeSidebarNrp')?.addEventListener('click',()=>{
-    document.getElementById('mobileSidebarNrp').classList.remove('open');
-    document.getElementById('mobileSidebarOverlayNrp').classList.remove('open');
-});
-
-
-function setHidden(el, hidden){
-    if (!el) return;
-    const shouldHide = Boolean(hidden);
-    el.classList.toggle('is-hidden', shouldHide);
-    if (el.classList.contains('nrp-drawer') || el.classList.contains('nrp-modal-overlay')) {
-        el.classList.toggle('open', !shouldHide);
-    }
-}
-
-let lastNrpModalTrigger = null;
-function rememberNrpTrigger(event){
-    const target = event?.currentTarget;
-    if (target && typeof target.focus === 'function') lastNrpModalTrigger = target;
-}
-function restoreNrpTriggerFocus(){
-    if (lastNrpModalTrigger && typeof lastNrpModalTrigger.focus === 'function') {
-        lastNrpModalTrigger.focus();
-    }
-}
-
-function setUploadTab(tab) {
-    const isSingle = tab === 'single';
-    document.getElementById('uploadMassPanel')?.classList.toggle('active', !isSingle);
-    document.getElementById('uploadSinglePanel')?.classList.toggle('active', isSingle);
-    document.getElementById('uploadTabMass')?.classList.toggle('active', !isSingle);
-    document.getElementById('uploadTabSingle')?.classList.toggle('active', isSingle);
-    const massBtn = document.getElementById('uploadCreateBtn');
-    const singleBtn = document.getElementById('addBtnDesktop');
-    setHidden(massBtn, isSingle);
-    setHidden(singleBtn, !isSingle);
-}
-function openUploadModal(){
-    setUploadTab('mass');
-    setHidden(document.getElementById('uploadModalCard'), false);
-    setHidden(document.getElementById('uploadOverlay'), false);
-}
-function closeUploadModal(){
-    setHidden(document.getElementById('uploadModalCard'), true);
-    setHidden(document.getElementById('uploadOverlay'), true);
-    restoreNrpTriggerFocus();
-}
-document.getElementById('openUploadModalBtn')?.addEventListener('click', (event) => {
-    rememberNrpTrigger(event);
-    openUploadModal();
-});
-document.getElementById('openUploadModalBtnMobile')?.addEventListener('click', (event) => {
-    rememberNrpTrigger(event);
-    openUploadModal();
-});
-document.getElementById('closeUploadModalBtn')?.addEventListener('click', closeUploadModal);
-document.getElementById('uploadOverlay')?.addEventListener('click', closeUploadModal);
 let activeTab = 'tracker';
 let nrpPage = 1;
 
@@ -264,25 +197,24 @@ function getTrackerDisplay(record) {
 }
 
 
-function userColor(login) {
-    const palette = ['#FFE08A', '#B8F7D4', '#BFD7FF', '#FFC6E0', '#D8C2FF', '#BDF4FF'];
+function userColorIndex(login) {
     const text = String(login || 'unknown');
     let hash = 0;
     for (let i = 0; i < text.length; i++) hash = (hash * 31 + text.charCodeAt(i)) >>> 0;
-    return palette[hash % palette.length];
+    return hash % 6;
 }
 
 
 function applyUserBadgeColors(root){
-  (root || document).querySelectorAll('[data-user-color]').forEach((el)=>{
-    el.style.background = el.dataset.userColor || '';
+  (root || document).querySelectorAll('[data-user-color-index]').forEach((el)=>{
+    el.classList.add(`user-color-${el.dataset.userColorIndex || 0}`);
   });
 }
 
 function getUserBadge(record) {
     const login = record.createdBy || '—';
-    const color = userColor(login);
-    return `<span class="user-badge"><span class="user-badge-dot" data-user-color="${color}"></span>${escapeHtml(login)}</span>`;
+    const colorIndex = userColorIndex(login);
+    return `<span class="user-badge"><span class="user-badge-dot user-color-${colorIndex}" data-user-color-index="${colorIndex}"></span>${escapeHtml(login)}</span>`;
 }
 
 async function renderTables() {

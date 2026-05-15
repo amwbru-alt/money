@@ -42,7 +42,8 @@ function showToast(text, isError=false){
   const el = document.getElementById('admToast');
   if(!el) return;
   el.textContent = text;
-  el.style.background = isError ? '#c62828' : '#1f9d55';
+  el.classList.toggle('is-error', Boolean(isError));
+  el.classList.toggle('is-success', !isError);
   el.classList.add('show');
   clearTimeout(showToast._t);
   showToast._t = setTimeout(()=>el.classList.remove('show'), 2400);
@@ -58,10 +59,18 @@ function confirmAction(text){
     txt.textContent = text;
     wrap.classList.add('open');
     const onKey = (e)=>{ if (e.key === 'Escape') done(false); };
-    const done = (result)=>{ wrap.classList.remove('open'); yes.onclick=null; no.onclick=null; document.removeEventListener('keydown', onKey); resolve(result); };
+    const onYes = ()=>done(true);
+    const onNo = ()=>done(false);
+    const done = (result)=>{
+      wrap.classList.remove('open');
+      yes.removeEventListener('click', onYes);
+      no.removeEventListener('click', onNo);
+      document.removeEventListener('keydown', onKey);
+      resolve(result);
+    };
     document.addEventListener('keydown', onKey);
-    yes.onclick = ()=>done(true);
-    no.onclick = ()=>done(false);
+    yes.addEventListener('click', onYes);
+    no.addEventListener('click', onNo);
   });
 }
 
@@ -122,7 +131,7 @@ async function loadRows(){
   t.innerHTML = "<tr><td colspan=\"9\"><div class=\"adm-loading\">Загрузка заявок...</div></td></tr>";
   if (stats) stats.innerHTML = "<div class=\"adm-loading\">Считаем статистику...</div>";
   const retryBtn = document.getElementById('retryLoad');
-  if (retryBtn) retryBtn.style.display = 'none';
+  if (retryBtn) retryBtn.hidden = true;
 
   writeStateToUrl();
   const pageSize = Number(document.getElementById('pageSize')?.value || 20);
@@ -147,14 +156,14 @@ async function loadRows(){
   t.innerHTML='<tr><th>Дата</th><th>Город</th><th>ФИО</th><th>Аппарат</th><th>Категория</th><th>В сети</th><th>Описание</th><th>Фото</th><th></th></tr>'+(items.map(r=>`<tr><td>${esc(new Date(r.createdAt).toLocaleString('ru-RU'))}</td><td>${esc(r.city)}</td><td>${esc(r.fio)}</td><td>${esc(r.machineNumber)}</td><td>${esc(r.category)}</td><td>${esc(r.online)}</td><td>${esc(r.description)}</td><td class="adm-photos">${(r.photos||[]).map(p=>`<a href="#" class="photo-link" data-photo="${encodeURIComponent(p)}">Фото</a>`).join('')}</td><td><button class="adm-btn adm-btn-danger" data-del="${r.id}" type="button">Удалить</button></td></tr>`).join(''));
   if (!items.length) t.innerHTML += '<tr><td colspan="9"><div class="adm-empty">Нет данных по текущим фильтрам</div></td></tr>'; 
   renderCategoryStats(items);
-  t.querySelectorAll('[data-del]').forEach(btn=>btn.onclick=()=>deleteSubmission(btn.dataset.del));
+  t.querySelectorAll('[data-del]').forEach(btn=>btn.addEventListener('click', ()=>deleteSubmission(btn.dataset.del)));
   const pageSizeSafe2 = Number(document.getElementById('pageSize')?.value || 20);
   setRowsLoadingState._isLastPage = items.length < pageSizeSafe2;
   setRowsLoadingState(false);
   } catch (error) {
     setRowsLoadingState(false);
     const retryBtn = document.getElementById('retryLoad');
-    if (retryBtn) retryBtn.style.display = 'inline-flex';
+    if (retryBtn) retryBtn.hidden = false;
     showToast(error?.message || 'Ошибка загрузки', true);
   }
 }
@@ -201,25 +210,28 @@ function renderCategoryStats(items){
   container.innerHTML = rows.map(([name,count])=>{
     const percent = totalCount ? (count/totalCount*100) : 0;
     const percentText = `${percent.toFixed(1)}%`;
-    return `<div class="adm-stat-row" data-stat-cat="${encodeURIComponent(name)}"><div><div class="adm-stat-name">${esc(name)}</div><div class="adm-bar"><div class="adm-bar-fill" style="width:${percent.toFixed(2)}%"></div></div></div><div class="adm-stat-meta">${count} · ${percentText}</div></div>`;
+    return `<div class="adm-stat-row" data-stat-cat="${encodeURIComponent(name)}"><div><div class="adm-stat-name">${esc(name)}</div><div class="adm-bar"><div class="adm-bar-fill" data-width="${percent.toFixed(2)}"></div></div></div><div class="adm-stat-meta">${count} · ${percentText}</div></div>`;
   }).join('');
 
+  container.querySelectorAll('.adm-bar-fill[data-width]').forEach((fill)=>{
+    fill.style.width = `${Number(fill.dataset.width || 0).toFixed(2)}%`;
+  });
   container.querySelectorAll('[data-stat-cat]').forEach((row)=>{
-    row.style.cursor = 'pointer';
-    row.onclick = ()=>{
+    row.classList.add('is-clickable');
+    row.addEventListener('click', ()=>{
       const category = decodeURIComponent(row.dataset.statCat || '');
       const catFilter = document.getElementById('cat');
       if (catFilter) catFilter.value = category;
       loadRows();
-    };
+    });
   });
 }
 
 
-loadBtn.onclick=()=>{ currentPage = 1; loadRows(); };
+loadBtn.addEventListener('click', ()=>{ currentPage = 1; loadRows(); });
 document.getElementById('statsPeriod')?.addEventListener('change', loadRows);
 document.getElementById('statsSort')?.addEventListener('change', loadRows);
-saveCfg.onclick=async()=>{
+saveCfg.addEventListener('click', async()=>{
   if (isSavingConfig) return;
   isSavingConfig = true;
   saveCfg.disabled = true;
@@ -238,7 +250,7 @@ saveCfg.onclick=async()=>{
   showToast('Сохранено в БД');
   isSavingConfig = false;
   saveCfg.disabled = false;
-};
+});
 
 let lastPhotoTrigger = null;
 document.addEventListener('click', (e)=>{
@@ -251,8 +263,8 @@ document.addEventListener('click', (e)=>{
   }
 });
 function closePhotoModal(){ photoModal.classList.remove('open'); if (lastPhotoTrigger && typeof lastPhotoTrigger.focus === "function") lastPhotoTrigger.focus(); }
-photoClose.onclick = ()=> closePhotoModal();
-photoModal.onclick = (e)=> { if (e.target === photoModal) closePhotoModal(); };
+photoClose.addEventListener('click', closePhotoModal);
+photoModal.addEventListener('click', (e)=> { if (e.target === photoModal) closePhotoModal(); });
 bindEscClose(()=>photoModal.classList.contains('open'), closePhotoModal);
 bindEscClose(()=>document.getElementById('admConfirm')?.classList.contains('open'), ()=>document.getElementById('admConfirm')?.classList.remove('open'));
 
@@ -290,6 +302,6 @@ loadCfg().then(loadRows).catch((e)=>{
   toggleConfigError(message);
   showToast(message, true);
   const retryBtn = document.getElementById('retryLoad');
-  if (retryBtn) retryBtn.style.display = 'inline-flex';
+  if (retryBtn) retryBtn.hidden = false;
 });
 
