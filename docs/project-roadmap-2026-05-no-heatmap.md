@@ -244,10 +244,10 @@
 1. [x] Добавить rate limit на public submit.
 2. [x] Проверить ограничения upload types/size на backend.
 3. [x] Добавить user-friendly ошибки upload validation.
-4. [ ] Добавить статусы заявки: new/in_progress/done/rejected.
-5. [ ] Добавить audit для изменения статуса заявки.
-6. [ ] Добавить фильтр по статусу в админке.
-7. [ ] Добавить bulk export с учетом фильтров.
+4. [x] Добавить статусы заявки: new/in_progress/done/rejected.
+5. [x] Добавить audit для изменения статуса заявки.
+6. [x] Добавить фильтр по статусу в админке.
+7. [x] Добавить bulk export с учетом фильтров.
 8. [ ] Добавить smoke-test public form upload states.
 9. [x] Добавить contract tests для submit/config/export.
 10. [ ] Документировать lifecycle заявки.

@@ -291,6 +291,16 @@ async function initDb() {
       await safeSchemaQuery(pool, "ALTER TABLE report_form_submissions ADD COLUMN deleted_at TIMESTAMP NULL DEFAULT NULL");
     }
 
+    const [rfStatusColumns] = await pool.query("SHOW COLUMNS FROM report_form_submissions LIKE 'status'");
+    if (!rfStatusColumns.length) {
+      await safeSchemaQuery(pool, "ALTER TABLE report_form_submissions ADD COLUMN status VARCHAR(32) NOT NULL DEFAULT 'new' AFTER form_lists_snapshot_json");
+    }
+
+    const [rfIdxStatus] = await pool.query("SHOW INDEX FROM report_form_submissions WHERE Key_name = 'idx_rf_status_created'");
+    if (!rfIdxStatus.length) {
+      await safeSchemaQuery(pool, "CREATE INDEX idx_rf_status_created ON report_form_submissions (status, created_at)");
+    }
+
     const [rfIdxCategory] = await pool.query("SHOW INDEX FROM report_form_submissions WHERE Key_name = 'idx_rf_active_created_category'");
     if (!rfIdxCategory.length) {
       await safeSchemaQuery(pool, "CREATE INDEX idx_rf_active_created_category ON report_form_submissions (deleted_at, created_at, category)");

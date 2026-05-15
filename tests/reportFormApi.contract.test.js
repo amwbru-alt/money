@@ -3,8 +3,12 @@ const path = require('path');
 const express = require('express');
 
 const reportFormDbPath = path.resolve(__dirname, '../services/reportFormDb.js');
+const auditServicePath = path.resolve(__dirname, '../services/auditService.js');
+const auditLogs = [];
 const submissions = [{
+  id: 1,
   createdAt: '2026-05-15T10:00:00.000Z',
+  status: 'new',
   city: '',
   fio: 'Иван Иванов',
   machineNumber: 'A-001',
@@ -24,10 +28,20 @@ require.cache[reportFormDbPath] = {
     isReady: async () => true,
     getConfig: async () => config,
     saveConfig: async () => true,
-    insertSubmission: async (payload) => { submissions.push(payload); return submissions.length; },
-    listSubmissions: async () => submissions,
+    insertSubmission: async (payload) => { submissions.push({ id: submissions.length + 1, status: 'new', ...payload }); return submissions.length; },
+    listSubmissions: async (filters = {}) => filters.status ? submissions.filter((item) => item.status === filters.status) : submissions,
+    getSubmissionById: async (id) => submissions.find((item) => Number(item.id) === Number(id)) || null,
+    updateSubmissionStatus: async (id, status) => { const item = submissions.find((row) => Number(row.id) === Number(id)); if (!item) return null; item.status = status; return item; },
     deleteSubmission: async () => true,
+    SUBMISSION_STATUSES: ['new', 'in_progress', 'done', 'rejected'],
   }
+};
+
+require.cache[auditServicePath] = {
+  id: auditServicePath,
+  filename: auditServicePath,
+  loaded: true,
+  exports: { logAudit: async (record) => { auditLogs.push(record); return true; } }
 };
 
 const reportFormRouter = require('../routes/reportForm');
@@ -67,8 +81,24 @@ async function requestText(baseUrl, route, options = {}) {
 
     let csv = await requestText(baseUrl, '/api/report-form/export.csv');
     assert.strictEqual(csv.status, 200);
-    assert.match(csv.text, /date;city;fio;machine_number;category/);
+    assert.match(csv.text, /date;status;city;fio;machine_number;category/);
     assert.match(csv.text, /Иван Иванов/);
+
+    res = await request(baseUrl, '/api/report-form/statuses');
+    assert.strictEqual(res.status, 200);
+    assert.deepStrictEqual(res.data.statuses.map((item) => item.value), ['new', 'in_progress', 'done', 'rejected']);
+
+    res = await request(baseUrl, '/api/report-form/submissions/1/status', { method: 'PATCH', body: { status: 'in_progress' } });
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.data.record.status, 'in_progress');
+    assert.ok(auditLogs.some((log) => log.entityType === 'report_form_submission' && log.action === 'status_change'));
+
+    res = await request(baseUrl, '/api/report-form/submissions?status=in_progress');
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.data.items.length, 1);
+
+    res = await request(baseUrl, '/api/report-form/submissions/1/status', { method: 'PATCH', body: { status: 'bad' } });
+    assert.strictEqual(res.status, 400);
 
     const invalidFileForm = new FormData();
     invalidFileForm.append('fio', 'Иван Иванов');

@@ -1,6 +1,6 @@
 
 function readStateFromUrl(){
-  const mapping = window.AdminUrlState?.DEFAULT_KEYS || ['q','cat','from','to','sortBy','sortOrder','pageSize','statsPeriod','statsSort','deletedMode'];
+  const mapping = window.AdminUrlState?.DEFAULT_KEYS || ['q','cat','status','from','to','sortBy','sortOrder','pageSize','statsPeriod','statsSort','deletedMode'];
   const state = window.AdminUrlState?.read(['page']) || {};
   mapping.forEach((id)=>{
     const el = document.getElementById(id);
@@ -13,7 +13,7 @@ function readStateFromUrl(){
 
 
 function resetFilters(){
-  ['q','cat','from','to'].forEach((id)=>{ const el=document.getElementById(id); if(el) el.value=''; });
+  ['q','cat','status','from','to'].forEach((id)=>{ const el=document.getElementById(id); if(el) el.value=''; });
   const sortBy = document.getElementById('sortBy'); if (sortBy) sortBy.value = 'createdAt';
   const sortOrder = document.getElementById('sortOrder'); if (sortOrder) sortOrder.value = 'desc';
   const pageSize = document.getElementById('pageSize'); if (pageSize) pageSize.value = '20';
@@ -27,7 +27,7 @@ function resetFilters(){
 
 function writeStateToUrl(){
   const values = {};
-  const keys = window.AdminUrlState?.DEFAULT_KEYS || ['q','cat','from','to','sortBy','sortOrder','pageSize','statsPeriod','statsSort','deletedMode'];
+  const keys = window.AdminUrlState?.DEFAULT_KEYS || ['q','cat','status','from','to','sortBy','sortOrder','pageSize','statsPeriod','statsSort','deletedMode'];
   keys.forEach((id)=>{
     const el = document.getElementById(id);
     values[id] = el ? el.value : '';
@@ -96,6 +96,20 @@ function toggleConfigError(text){
 let currentPage = 1;
 let isLoadingRows = false;
 let isSavingConfig = false;
+const SUBMISSION_STATUSES = [
+  { value: 'new', label: 'Новая' },
+  { value: 'in_progress', label: 'В работе' },
+  { value: 'done', label: 'Готово' },
+  { value: 'rejected', label: 'Отклонена' },
+];
+
+function statusLabel(value){
+  return (SUBMISSION_STATUSES.find((item)=>item.value===value) || SUBMISSION_STATUSES[0]).label;
+}
+
+function statusOptions(selected){
+  return SUBMISSION_STATUSES.map((item)=>`<option value="${item.value}" ${item.value===selected?'selected':''}>${esc(item.label)}</option>`).join('');
+}
 
 
 function setRowsLoadingState(loading){
@@ -107,7 +121,7 @@ function setRowsLoadingState(loading){
   if (prevBtn) prevBtn.disabled = loading || currentPage <= 1;
   if (nextBtn) nextBtn.disabled = loading || Boolean(setRowsLoadingState._isLastPage);
   if (loadBtnEl) loadBtnEl.textContent = loading ? 'Загрузка...' : 'Применить';
-  const keys = window.AdminUrlState?.DEFAULT_KEYS || ['q','cat','from','to','sortBy','sortOrder','pageSize','statsPeriod','statsSort','deletedMode'];
+  const keys = window.AdminUrlState?.DEFAULT_KEYS || ['q','cat','status','from','to','sortBy','sortOrder','pageSize','statsPeriod','statsSort','deletedMode'];
   keys.forEach((id)=>{
     const el = document.getElementById(id);
     if (el) el.disabled = loading;
@@ -128,7 +142,7 @@ async function loadRows(){
   setRowsLoadingState(true);
   try {
   const stats = document.getElementById('catStats');
-  t.innerHTML = "<tr><td colspan=\"9\"><div class=\"adm-loading\">Загрузка заявок...</div></td></tr>";
+  t.innerHTML = "<tr><td colspan=\"10\"><div class=\"adm-loading\">Загрузка заявок...</div></td></tr>";
   if (stats) stats.innerHTML = "<div class=\"adm-loading\">Считаем статистику...</div>";
   const retryBtn = document.getElementById('retryLoad');
   if (retryBtn) retryBtn.hidden = true;
@@ -139,7 +153,8 @@ async function loadRows(){
   const sortBy = document.getElementById('sortBy')?.value || 'createdAt';
   const sortOrder = document.getElementById('sortOrder')?.value || 'desc';
   const includeDeleted = document.getElementById('deletedMode')?.value || 'active';
-  const p=new URLSearchParams({q:q.value,category:cat.value,from:from.value,to:to.value,limit:String(pageSize),offset:String(offset),sortBy,sortOrder,includeDeleted});
+  const statusFilter = document.getElementById('status')?.value || '';
+  const p=new URLSearchParams({q:q.value,category:cat.value,status:statusFilter,from:from.value,to:to.value,limit:String(pageSize),offset:String(offset),sortBy,sortOrder,includeDeleted});
   const { ok, status, data: d } = await ReportFormApi.requestJson('/api/report-form/submissions?'+p);
   if (!ok) { setRowsLoadingState(false); throw new Error(d.error || `Ошибка загрузки заявок (${status})`); }
   const items = d.items || [];
@@ -153,10 +168,11 @@ async function loadRows(){
     setRowsLoadingState(false);
     return loadRows();
   }
-  t.innerHTML='<tr><th>Дата</th><th>Город</th><th>ФИО</th><th>Аппарат</th><th>Категория</th><th>В сети</th><th>Описание</th><th>Фото</th><th></th></tr>'+(items.map(r=>`<tr><td>${esc(new Date(r.createdAt).toLocaleString('ru-RU'))}</td><td>${esc(r.city)}</td><td>${esc(r.fio)}</td><td>${esc(r.machineNumber)}</td><td>${esc(r.category)}</td><td>${esc(r.online)}</td><td>${esc(r.description)}</td><td class="adm-photos">${(r.photos||[]).map(p=>`<a href="#" class="photo-link" data-photo="${encodeURIComponent(p)}">Фото</a>`).join('')}</td><td><button class="adm-btn adm-btn-danger" data-del="${r.id}" type="button">Удалить</button></td></tr>`).join(''));
-  if (!items.length) t.innerHTML += '<tr><td colspan="9"><div class="adm-empty">Нет данных по текущим фильтрам</div></td></tr>'; 
+  t.innerHTML='<tr><th>Дата</th><th>Статус</th><th>Город</th><th>ФИО</th><th>Аппарат</th><th>Категория</th><th>В сети</th><th>Описание</th><th>Фото</th><th></th></tr>'+(items.map(r=>`<tr><td>${esc(new Date(r.createdAt).toLocaleString('ru-RU'))}</td><td><select class="adm-select" data-status-id="${r.id}" data-previous-status="${r.status || 'new'}" aria-label="Статус заявки">${statusOptions(r.status || 'new')}</select></td><td>${esc(r.city)}</td><td>${esc(r.fio)}</td><td>${esc(r.machineNumber)}</td><td>${esc(r.category)}</td><td>${esc(r.online)}</td><td>${esc(r.description)}</td><td class="adm-photos">${(r.photos||[]).map(p=>`<a href="#" class="photo-link" data-photo="${encodeURIComponent(p)}">Фото</a>`).join('')}</td><td><button class="adm-btn adm-btn-danger" data-del="${r.id}" type="button">Удалить</button></td></tr>`).join(''));
+  if (!items.length) t.innerHTML += '<tr><td colspan="10"><div class="adm-empty">Нет данных по текущим фильтрам</div></td></tr>';
   renderCategoryStats(items);
   t.querySelectorAll('[data-del]').forEach(btn=>btn.addEventListener('click', ()=>deleteSubmission(btn.dataset.del)));
+  t.querySelectorAll('[data-status-id]').forEach(select=>select.addEventListener('change', ()=>updateSubmissionStatus(select.dataset.statusId, select.value, select)));
   const pageSizeSafe2 = Number(document.getElementById('pageSize')?.value || 20);
   setRowsLoadingState._isLastPage = items.length < pageSizeSafe2;
   setRowsLoadingState(false);
@@ -169,6 +185,20 @@ async function loadRows(){
 }
 
 
+
+async function updateSubmissionStatus(id, status, select){
+  const previous = select?.dataset.previousStatus || '';
+  if (select) select.disabled = true;
+  const { ok, data } = await ReportFormApi.requestJson(`/api/report-form/submissions/${id}/status`, { method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ status }) });
+  if(!ok){
+    if (select && previous) select.value = previous;
+    showToast('Не удалось обновить статус: ' + (data.error || 'Ошибка запроса'), true);
+  } else {
+    if (select) select.dataset.previousStatus = status;
+    showToast(`Статус заявки: ${statusLabel(status)}`);
+  }
+  if (select) select.disabled = false;
+}
 
 async function deleteSubmission(id){
   if (isLoadingRows) return;
@@ -285,7 +315,8 @@ document.getElementById('retryCfg')?.addEventListener('click', async ()=>{
 
 document.getElementById('csvBtn')?.addEventListener('click', ()=>{
   const includeDeleted = document.getElementById('deletedMode')?.value || 'active';
-  const url = `/api/report-form/export.csv?includeDeleted=${encodeURIComponent(includeDeleted)}`;
+  const statusFilter = document.getElementById('status')?.value || '';
+  const url = `/api/report-form/export.csv?includeDeleted=${encodeURIComponent(includeDeleted)}&status=${encodeURIComponent(statusFilter)}`;
   window.open(url, '_blank');
 });
 

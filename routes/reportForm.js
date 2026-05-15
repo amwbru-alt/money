@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
 const { buildCsv } = require('../services/csvService');
+const { logAudit } = require('../services/auditService');
 const reportFormDb = require('../services/reportFormDb');
 
 const router = express.Router();
@@ -15,8 +16,29 @@ const REPORT_FORM_RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
 const REPORT_FORM_RATE_LIMIT_MAX = 10;
 const ALLOWED_PHOTO_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.heic', '.heif']);
 const submitRateBuckets = new Map();
+const SUBMISSION_STATUSES = reportFormDb.SUBMISSION_STATUSES || ['new', 'in_progress', 'done', 'rejected'];
 
 const legacyConfigPath = path.join(dataDir, 'report_form_config.json');
+
+
+function normalizeSubmissionStatus(value) {
+  return SUBMISSION_STATUSES.includes(String(value || '')) ? String(value) : 'new';
+}
+
+function statusLabel(status) {
+  return ({ new: 'Новая', in_progress: 'В работе', done: 'Готово', rejected: 'Отклонена' })[normalizeSubmissionStatus(status)] || 'Новая';
+}
+
+function readStatusFilter(query = {}) {
+  const raw = String(query.status || '').trim();
+  if (!raw) return { status: '' };
+  if (!SUBMISSION_STATUSES.includes(raw)) return { error: 'Некорректный статус заявки' };
+  return { status: raw };
+}
+
+function auditUser(req) {
+  return req.authUser?.login || req.authUser?.username || '';
+}
 
 function normalizeConfig(config){
   const fioOptions = Array.isArray(config?.fioOptions) ? config.fioOptions.map((v)=>String(v||'').trim()).filter(Boolean) : [];
@@ -120,14 +142,18 @@ router.post('/public/report-form/submit', publicSubmitRateLimit, (req,res,next)=
   const createdAt = new Date().toISOString();
 
   if (await reportFormDb.isReady()) {
-    await reportFormDb.insertSubmission({ city, fio, machineNumber, category, description, online, photos, formListsSnapshot, createdAt });
+    await reportFormDb.insertSubmission({ city, fio, machineNumber, category, description, online, photos, formListsSnapshot, createdAt, status: 'new' });
   } else {
     const rows = getSubmissions();
-    rows.unshift({ id: Date.now(), city, fio, machineNumber, category, description, online, photos, formListsSnapshot, createdAt });
+    rows.unshift({ id: Date.now(), city, fio, machineNumber, category, description, online, photos, formListsSnapshot, status: 'new', createdAt });
     writeJson(submissionsPath, rows);
   }
 
   res.json({ success:true });
+});
+
+router.get('/report-form/statuses', (_req, res) => {
+  res.json({ statuses: SUBMISSION_STATUSES.map((value) => ({ value, label: statusLabel(value) })) });
 });
 
 router.get('/report-form/submissions', async (req,res)=>{
@@ -140,15 +166,19 @@ router.get('/report-form/submissions', async (req,res)=>{
   const sortBy = String(req.query.sortBy || '').trim();
   const sortOrder = String(req.query.sortOrder || '').trim();
   const includeDeleted = String(req.query.includeDeleted || 'active').trim();
+  const statusFilter = readStatusFilter(req.query);
+  if (statusFilter.error) return res.status(400).json({ error: statusFilter.error });
+  const { status } = statusFilter;
 
   let rows;
   if (await reportFormDb.isReady()) {
-    rows = await reportFormDb.listSubmissions({ q, category, from, to, limit, offset, sortBy, sortOrder, includeDeleted });
+    rows = await reportFormDb.listSubmissions({ q, category, from, to, limit, offset, sortBy, sortOrder, includeDeleted, status });
   } else {
     rows = getSubmissions();
     if (category) rows = rows.filter(r => r.category === category);
     if (from) rows = rows.filter(r => String(r.createdAt).slice(0,10) >= from);
     if (to) rows = rows.filter(r => String(r.createdAt).slice(0,10) <= to);
+    if (status) rows = rows.filter(r => normalizeSubmissionStatus(r.status) === status);
     if (includeDeleted === 'deleted') rows = rows.filter(r => Boolean(r.deletedAt));
     if (includeDeleted !== 'all' && includeDeleted !== 'deleted') rows = rows.filter(r => !r.deletedAt);
     if (q) rows = rows.filter(r => `${r.city} ${r.fio} ${r.machineNumber} ${r.category} ${r.description} ${r.online}`.toLowerCase().includes(q));
@@ -166,7 +196,33 @@ router.get('/report-form/submissions', async (req,res)=>{
     }
   }
 
-  res.json({ items: rows, total: rows.length });
+  res.json({ items: rows.map((row) => ({ ...row, status: normalizeSubmissionStatus(row.status) })), total: rows.length });
+});
+
+
+router.patch('/report-form/submissions/:id/status', async (req,res)=>{
+  const submissionId = Number(req.params.id);
+  if (!Number.isFinite(submissionId) || submissionId <= 0) return res.status(400).json({ error: 'Некорректный id' });
+  const nextStatus = String(req.body?.status || '').trim();
+  if (!SUBMISSION_STATUSES.includes(nextStatus)) return res.status(400).json({ error: 'Некорректный статус заявки' });
+
+  if (await reportFormDb.isReady()) {
+    const before = await reportFormDb.getSubmissionById(submissionId);
+    if (!before) return res.status(404).json({ error: 'Заявка не найдена' });
+    const after = await reportFormDb.updateSubmissionStatus(submissionId, nextStatus);
+    if (!after) return res.status(404).json({ error: 'Заявка не найдена' });
+    await logAudit({ entityType: 'report_form_submission', entityId: submissionId, action: 'status_change', createdBy: auditUser(req), before, after });
+    return res.json({ success: true, record: after });
+  }
+
+  const rows = getSubmissions();
+  const index = rows.findIndex((r) => Number(r.id) === submissionId && !r.deletedAt);
+  if (index < 0) return res.status(404).json({ error: 'Заявка не найдена' });
+  const before = { ...rows[index], status: normalizeSubmissionStatus(rows[index].status) };
+  rows[index] = { ...rows[index], status: nextStatus, updatedAt: new Date().toISOString() };
+  writeJson(submissionsPath, rows);
+  await logAudit({ entityType: 'report_form_submission', entityId: submissionId, action: 'status_change', createdBy: auditUser(req), before, after: rows[index] });
+  return res.json({ success: true, record: rows[index] });
 });
 
 router.delete('/report-form/submissions/:id', async (req,res)=>{
@@ -213,11 +269,16 @@ router.put('/report-form/config', async (req,res)=>{
 });
 router.get('/report-form/export.csv', async (req,res)=>{
   const includeDeleted = String(req.query.includeDeleted || 'active').trim();
-  const rows = (await reportFormDb.isReady()) ? await reportFormDb.listSubmissions({ includeDeleted }) : getSubmissions();
+  const statusFilter = readStatusFilter(req.query);
+  if (statusFilter.error) return res.status(400).json({ error: statusFilter.error });
+  const { status } = statusFilter;
+  let rows = (await reportFormDb.isReady()) ? await reportFormDb.listSubmissions({ includeDeleted, status }) : getSubmissions();
+  if (status) rows = rows.filter((row) => normalizeSubmissionStatus(row.status) === status);
   const csv = buildCsv(
-    ['date','city','fio','machine_number','category','online','description','photos','fio_options_snapshot','category_options_snapshot'],
+    ['date','status','city','fio','machine_number','category','online','description','photos','fio_options_snapshot','category_options_snapshot'],
     rows.map(r=>[
       r.createdAt,
+      statusLabel(r.status),
       r.city,
       r.fio,
       r.machineNumber,

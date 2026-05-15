@@ -17,6 +17,12 @@ async function isReady() {
   return Boolean(pool);
 }
 
+const SUBMISSION_STATUSES = ['new', 'in_progress', 'done', 'rejected'];
+
+function normalizeSubmissionStatus(value) {
+  return SUBMISSION_STATUSES.includes(String(value || '')) ? String(value) : 'new';
+}
+
 async function insertSubmission(payload) {
   const pool = await getPool();
   if (!pool) return null;
@@ -31,12 +37,13 @@ async function insertSubmission(payload) {
     photos = [],
     formListsSnapshot = {},
     createdAt,
+    status = 'new',
   } = payload;
 
   const [result] = await pool.query(
     `INSERT INTO report_form_submissions
-      (city, fio, machine_number, category, description, online, photos_json, form_lists_snapshot_json, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      (city, fio, machine_number, category, description, online, photos_json, form_lists_snapshot_json, status, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       city,
       fio,
@@ -46,6 +53,7 @@ async function insertSubmission(payload) {
       online,
       JSON.stringify(photos),
       JSON.stringify(formListsSnapshot),
+      normalizeSubmissionStatus(status),
       createdAt || new Date(),
     ],
   );
@@ -72,6 +80,10 @@ async function listSubmissions(filters = {}) {
     where.push('DATE(created_at) <= ?');
     params.push(filters.to);
   }
+  if (filters.status) {
+    where.push('status = ?');
+    params.push(normalizeSubmissionStatus(filters.status));
+  }
   if (filters.q) {
     where.push('(LOWER(CONCAT_WS(" ", city, fio, machine_number, category, description, online)) LIKE ?)');
     params.push(`%${String(filters.q).toLowerCase()}%`);
@@ -87,7 +99,7 @@ async function listSubmissions(filters = {}) {
   const sortBy = sortColumns[String(filters.sortBy || '')] || 'created_at';
   const sortOrder = String(filters.sortOrder || 'desc').toLowerCase() === 'asc' ? 'ASC' : 'DESC';
 
-  let sql = `SELECT id, city, fio, machine_number, category, description, online, photos_json, form_lists_snapshot_json, created_at, updated_at
+  let sql = `SELECT id, city, fio, machine_number, category, description, online, photos_json, form_lists_snapshot_json, status, created_at, updated_at
                FROM report_form_submissions
                ${sqlWhere.length ? `WHERE ${sqlWhere.join(' AND ')}` : ''}
                ORDER BY ${sortBy} ${sortOrder}`;
@@ -114,6 +126,7 @@ async function listSubmissions(filters = {}) {
     online: row.online,
     photos: safeJsonParse(row.photos_json, []),
     formListsSnapshot: safeJsonParse(row.form_lists_snapshot_json, {}),
+    status: normalizeSubmissionStatus(row.status),
     createdAt: row.created_at instanceof Date ? row.created_at.toISOString() : row.created_at,
     updatedAt: row.updated_at instanceof Date ? row.updated_at.toISOString() : row.updated_at,
   }));
@@ -161,6 +174,42 @@ async function saveConfig(config) {
 
 
 
+async function getSubmissionById(id) {
+  const pool = await getPool();
+  if (!pool) return null;
+  const [rows] = await pool.query(
+    `SELECT id, city, fio, machine_number, category, description, online, photos_json, form_lists_snapshot_json, status, created_at, updated_at
+       FROM report_form_submissions
+      WHERE id = ?
+      LIMIT 1`,
+    [id]
+  );
+  if (!rows.length) return null;
+  return {
+    id: rows[0].id,
+    city: rows[0].city,
+    fio: rows[0].fio,
+    machineNumber: rows[0].machine_number,
+    category: rows[0].category,
+    description: rows[0].description,
+    online: rows[0].online,
+    photos: safeJsonParse(rows[0].photos_json, []),
+    formListsSnapshot: safeJsonParse(rows[0].form_lists_snapshot_json, {}),
+    status: normalizeSubmissionStatus(rows[0].status),
+    createdAt: rows[0].created_at instanceof Date ? rows[0].created_at.toISOString() : rows[0].created_at,
+    updatedAt: rows[0].updated_at instanceof Date ? rows[0].updated_at.toISOString() : rows[0].updated_at,
+  };
+}
+
+async function updateSubmissionStatus(id, status) {
+  const pool = await getPool();
+  if (!pool) return null;
+  const normalized = normalizeSubmissionStatus(status);
+  const [result] = await pool.query('UPDATE report_form_submissions SET status = ? WHERE id = ? AND deleted_at IS NULL LIMIT 1', [normalized, id]);
+  if (!result.affectedRows) return null;
+  return getSubmissionById(id);
+}
+
 async function deleteSubmission(id) {
   const pool = await getPool();
   if (!pool) return null;
@@ -175,4 +224,7 @@ module.exports = {
   getConfig,
   saveConfig,
   deleteSubmission,
+  getSubmissionById,
+  updateSubmissionStatus,
+  SUBMISSION_STATUSES,
 };
