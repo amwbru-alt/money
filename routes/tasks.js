@@ -3,8 +3,36 @@ const { getPool } = require('../services/db');
 const fs = require('fs');
 const path = require('path');
 const { parseCsvFile, buildCsv, csvTemplate } = require('../services/csvService');
+const { logAudit } = require('../services/auditService');
 
 const router = express.Router();
+
+const TASK_STATUSES = ['Новая', 'В работе', 'Ожидание', 'Завершена'];
+const TASK_STATUS_SET = new Set(TASK_STATUSES);
+
+function normalizeTaskStatus(status) {
+  return String(status || '').trim();
+}
+
+function validateTaskPayload(payload = {}, { requireId = false, taskId = 0 } = {}) {
+  const displayNumber = String(payload.displayNumber || '').trim();
+  const placeName = String(payload.placeName || '').trim();
+  const address = String(payload.address || '').trim();
+  const status = normalizeTaskStatus(payload.status);
+  const categoryId = Number(payload.categoryId);
+  const errors = [];
+  if (requireId && (!Number.isInteger(taskId) || taskId <= 0)) errors.push('id обязателен');
+  if (!displayNumber) errors.push('displayNumber обязателен');
+  if (!placeName) errors.push('placeName обязателен');
+  if (!status) errors.push('status обязателен');
+  if (status && !TASK_STATUS_SET.has(status)) errors.push(`status должен быть одним из: ${TASK_STATUSES.join(', ')}`);
+  if (!Number.isInteger(categoryId) || categoryId <= 0) errors.push('categoryId обязателен');
+  return { valid: !errors.length, errors, value: { displayNumber, placeName, address, status, categoryId } };
+}
+
+function auditUser(req) {
+  return req.authUser?.login || req.authUser?.username || '';
+}
 
 async function ensureTasksTables() {
   const pool = await getPool();
@@ -31,6 +59,10 @@ async function ensureTasksTables() {
 
   return pool;
 }
+
+router.get('/statuses', (_req, res) => {
+  res.json({ statuses: TASK_STATUSES });
+});
 
 router.get('/categories', async (req, res) => {
   try {
@@ -75,23 +107,19 @@ router.get('/', async (req, res) => {
 router.post('/', async (req, res) => {
   try {
     const payload = req.body || {};
-    const displayNumber = (payload.displayNumber || '').trim();
-    const placeName = (payload.placeName || '').trim();
-    const address = (payload.address || '').trim();
-    const status = (payload.status || '').trim();
-    const categoryId = Number(payload.categoryId);
-
-    if (!displayNumber || !placeName || !status || !categoryId) {
-      return res.status(400).json({ error: 'displayNumber, placeName, status и categoryId обязательны' });
-    }
+    const check = validateTaskPayload(payload);
+    if (!check.valid) return res.status(400).json({ error: check.errors.join('; '), code: 'TASK_VALIDATION_ERROR', errors: check.errors });
+    const { displayNumber, placeName, address, status, categoryId } = check.value;
 
     const pool = await ensureTasksTables();
-    await pool.query(
+    const [result] = await pool.query(
       'INSERT INTO tasks (display_number, place_name, address, status, category_id) VALUES (?, ?, ?, ?, ?)',
       [displayNumber, placeName, address, status, categoryId]
     );
+    const taskId = result?.insertId || '';
+    await logAudit({ entityType: 'task', entityId: taskId, action: 'create', createdBy: auditUser(req), after: { id: taskId, displayNumber, placeName, address, status, categoryId } });
 
-    res.json({ success: true });
+    res.json({ success: true, id: taskId });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -101,21 +129,16 @@ router.put('/:id', async (req, res) => {
   try {
     const taskId = Number(req.params.id);
     const payload = req.body || {};
-    const displayNumber = (payload.displayNumber || '').trim();
-    const placeName = (payload.placeName || '').trim();
-    const address = (payload.address || '').trim();
-    const status = (payload.status || '').trim();
-    const categoryId = Number(payload.categoryId);
-
-    if (!taskId || !displayNumber || !placeName || !status || !categoryId) {
-      return res.status(400).json({ error: 'id, displayNumber, placeName, status и categoryId обязательны' });
-    }
+    const check = validateTaskPayload(payload, { requireId: true, taskId });
+    if (!check.valid) return res.status(400).json({ error: check.errors.join('; '), code: 'TASK_VALIDATION_ERROR', errors: check.errors });
+    const { displayNumber, placeName, address, status, categoryId } = check.value;
 
     const pool = await ensureTasksTables();
     await pool.query(
       'UPDATE tasks SET display_number = ?, place_name = ?, address = ?, status = ?, category_id = ? WHERE id = ?',
       [displayNumber, placeName, address, status, categoryId, taskId]
     );
+    await logAudit({ entityType: 'task', entityId: taskId, action: 'update', createdBy: auditUser(req), after: { id: taskId, displayNumber, placeName, address, status, categoryId } });
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -128,6 +151,7 @@ router.delete('/:id', async (req, res) => {
     if (!taskId) return res.status(400).json({ error: 'id обязателен' });
     const pool = await ensureTasksTables();
     await pool.query('DELETE FROM tasks WHERE id = ?', [taskId]);
+    await logAudit({ entityType: 'task', entityId: taskId, action: 'delete', createdBy: auditUser(req), after: { id: taskId } });
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -191,6 +215,7 @@ router.post('/sync/by-category', async (req, res) => {
       const placeholders = idsToComplete.map(() => '?').join(',');
       await pool.query(`UPDATE tasks SET status = 'Завершена' WHERE id IN (${placeholders})`, idsToComplete);
     }
+    await logAudit({ entityType: 'task_category', entityId: categoryId, action: 'sync_by_category', createdBy: auditUser(req), after: { categoryId, checked: taskRows.length, completed: idsToComplete.length } });
 
     return res.json({
       success: true,
@@ -262,3 +287,5 @@ router.get('/export/filtered.csv', async (req, res) => {
 });
 
 module.exports = router;
+module.exports.TASK_STATUSES = TASK_STATUSES;
+module.exports.validateTaskPayload = validateTaskPayload;

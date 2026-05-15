@@ -107,16 +107,16 @@ const withTaskAction = (action, button, loadingText) => AppRuntime.withApiAction
 function readTasksStateFromUrl(){
   const state = window.UrlState?.read(['q','fStatus','fCategory','sort']) || {};
   ['q','fStatus','fCategory','sort'].forEach((id)=>{
-    const el = document.getElementById(id);
-    if (el && state[id] !== undefined) el.value = state[id];
+    const target = window.el?.[id] || document.getElementById(id);
+    if (target && state[id] !== undefined) target.value = state[id];
   });
 }
 
 function writeTasksStateToUrl(){
   const values = {};
   ['q','fStatus','fCategory','sort'].forEach((id)=>{
-    const el = document.getElementById(id);
-    values[id] = el ? el.value : '';
+    const target = window.el?.[id] || document.getElementById(id);
+    values[id] = target ? target.value : '';
   });
   if (window.UrlState?.write) return window.UrlState.write(values);
   const params = new URLSearchParams();
@@ -134,7 +134,7 @@ mobileScheduleTasks.addEventListener('click', ()=>go('/schedule'));
 mobileSalaryTasks.addEventListener('click', ()=>go('/salary'));
 mobileNrpTasks.addEventListener('click', ()=>go('/nrp'));
 
-let tasks=[], categories=[]; let tasksLoading = false;
+let tasks=[], categories=[], taskStatuses=['Новая','В работе','Ожидание','Завершена']; let tasksLoading = false;
 function layout(){return `
 <div class="task-card"><div class="task-header"><div class="task-title-wrap"><h2>Управление задачами</h2><button class="task-plus" id="openTaskModal" type="button">+</button></div></div></div>
 <div class="task-card">
@@ -165,10 +165,12 @@ document.getElementById('tasksContentMobile').innerHTML = layout();
 document.getElementById('tasksContentDesktop').innerHTML = layout();
 const root = document.getElementById(window.matchMedia('(max-width: 768px)').matches ? 'tasksContentMobile' : 'tasksContentDesktop');
 const ids=['newCategory','addCategory','displayNumber','placeName','address','status','category','addTask','q','fStatus','fCategory','sort','table','openTaskModal','taskModalOverlay','closeTaskModal','csvFile','csvFileName','importStatus','importCategory','importTasksBtn','importInfo','taskModalTitle','exportFilteredCsvBtn','syncCategory','syncByCategoryBtn','syncInfo','resetTasksFiltersBtn','retryTasksBtn'];
-const el={}; ids.forEach(id=>el[id]=root.querySelector('#'+id));
+const el={}; ids.forEach(id=>el[id]=root.querySelector('#'+id)); window.el = el;
 let editingTaskId = null;
 let lastTaskModalTrigger = null;
 
+function applyTaskStatusOptions(){const itemOptions=taskStatuses.map((status)=>`<option>${escapeHtml(status)}</option>`).join('');el.status.innerHTML='<option value="">Статус</option>'+itemOptions;el.importStatus.innerHTML='<option value="">Статус для импорта</option>'+itemOptions;el.fStatus.innerHTML='<option value="">Все статусы</option>'+itemOptions;}
+async function loadTaskStatuses(){try{const json=await requestJson('/api/tasks/statuses');taskStatuses=json.statuses||taskStatuses;applyTaskStatusOptions();}catch(e){applyTaskStatusOptions();AppUI.notify('Ошибка загрузки статусов задач','warning');}}
 async function loadCategories(){try{categories=await requestJson('/api/tasks/categories');const opts='<option value="">Категория</option>'+categories.map(c=>`<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('');el.category.innerHTML=opts;el.importCategory.innerHTML=opts;el.fCategory.innerHTML='<option value="">Все категории</option>'+categories.map(c=>`<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('');if(el.syncCategory)el.syncCategory.innerHTML='<option value="">Категория для синхронизации</option>'+categories.map(c=>`<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('');}catch(e){AppUI.notify('Ошибка загрузки категорий','error');}}
 async function loadTasks(){if(tasksLoading)return;tasksLoading=true;el.table.innerHTML='<tr><td colspan="8">Загрузка...</td></tr>';try{tasks=await requestJson('/api/tasks');render();}catch(e){el.table.innerHTML='<tr><td colspan="8">Ошибка загрузки задач. Нажмите «Повторить загрузку».</td></tr>';AppUI.notify('Ошибка загрузки задач','error');}finally{tasksLoading=false;}}
 function getStatusDotClass(status){if(status==='Новая')return 'status-new';if(status==='В работе')return 'status-progress';if(status==='Ожидание')return 'status-wait';return 'status-done';}
@@ -230,6 +232,18 @@ function parseCsvRows(raw){
   );
 }
 
+function isAllowedImportFile(file){return Boolean(file && /\.(csv|txt)$/i.test(file.name));}
+async function updateImportPreview(){
+  const file = el.csvFile.files[0];
+  el.csvFileName.textContent = file ? file.name : 'CSV или TXT до загрузки';
+  if(!file){el.importInfo.textContent='';return;}
+  if(!isAllowedImportFile(file)){el.importInfo.textContent='Поддерживаются только CSV/TXT файлы.';return;}
+  const rows = parseCsvRows(await file.text());
+  if(!rows.length){el.importInfo.textContent='Preview: строки не распознаны. Нужны headers display_number, place_name, address.';return;}
+  const sample = rows.slice(0,3).map((row)=>`${row.displayNumber} — ${row.placeName}`).join('; ');
+  el.importInfo.textContent = `Preview: найдено строк ${rows.length}. Пример: ${sample}`;
+}
+
 function openCreate(triggerEl){lastTaskModalTrigger = triggerEl || document.activeElement; editingTaskId=null;el.taskModalTitle.textContent='Создание задачи';el.addTask.textContent='Добавить задачу';el.displayNumber.value='';el.placeName.value='';el.address.value='';el.status.value='';el.category.value='';el.taskModalOverlay.classList.add('open');}
 function startEdit(id){const t=tasks.find(x=>x.id===id);if(!t)return;lastTaskModalTrigger=document.activeElement;editingTaskId=id;el.taskModalTitle.textContent='Редактирование заявки';el.addTask.textContent='Сохранить';el.displayNumber.value=t.display_number||'';el.placeName.value=t.place_name||'';el.address.value=t.address||'';el.status.value=t.status||'';el.category.value=String(t.category_id||'');el.taskModalOverlay.classList.add('open');}
 async function deleteTask(id, button){if(!(await AppUI.confirmDanger('Удалить задачу?')))return;await withTaskAction(async()=>{await requestJson('/api/tasks/'+id,{method:'DELETE'});await loadTasks();}, button, 'Удаляем...');}
@@ -247,11 +261,7 @@ el.table.addEventListener('click', (event)=>{
 
 el.addCategory.addEventListener('click', ()=>withTaskAction(async()=>{if(!el.newCategory.value.trim())return;await requestJson('/api/tasks/categories',{method:'POST',body:{name:el.newCategory.value}});el.newCategory.value='';await loadCategories();}, el.addCategory, 'Добавляем...'));
 el.addTask.addEventListener('click', ()=>withTaskAction(async()=>{const payload={displayNumber:el.displayNumber.value,placeName:el.placeName.value,address:el.address.value,status:el.status.value,categoryId:el.category.value};if(editingTaskId){await requestJson('/api/tasks/'+editingTaskId,{method:'PUT',body:payload});}else{await requestJson('/api/tasks',{method:'POST',body:payload});}closeTaskModal();await loadTasks();}, el.addTask, editingTaskId ? 'Сохраняем...' : 'Добавляем...'));
-el.csvFile.addEventListener('change',()=>{
-  const file = el.csvFile.files[0];
-  el.csvFileName.textContent = file ? file.name : 'CSV или TXT до загрузки';
-  el.importInfo.textContent = file ? `Файл выбран: ${file.name}` : '';
-});
+el.csvFile.addEventListener('change',()=>updateImportPreview());
 if (el.retryTasksBtn) el.retryTasksBtn.addEventListener('click', ()=>loadTasks());
 if (el.resetTasksFiltersBtn) el.resetTasksFiltersBtn.addEventListener('click', ()=>{
   el.q.value='';
@@ -265,6 +275,7 @@ if (el.resetTasksFiltersBtn) el.resetTasksFiltersBtn.addEventListener('click', (
 el.importTasksBtn.addEventListener('click', ()=>withTaskAction(async()=>{
   const file = el.csvFile.files[0];
   if(!file){el.importInfo.textContent='Выберите CSV/TXT файл.'; return;}
+  if(!isAllowedImportFile(file)){el.importInfo.textContent='Поддерживаются только CSV/TXT файлы.'; return;}
   if(!el.importStatus.value || !el.importCategory.value){el.importInfo.textContent='Выберите статус и категорию для импорта.'; return;}
   try{
     el.importInfo.textContent = `Файл "${file.name}" загружен. Начинаем импорт...`;
@@ -299,7 +310,7 @@ el.exportFilteredCsvBtn.addEventListener('click', ()=>{
 const debouncedRender = (()=>{ let t; return ()=>{ clearTimeout(t); t=setTimeout(render, 250); }; })();
 el.q.addEventListener('input', debouncedRender);
 [el.fStatus,el.fCategory,el.sort].forEach(x=>x.addEventListener('input',render));
-(async()=>{readTasksStateFromUrl(); await loadCategories();await loadTasks();})();
+(async()=>{await loadTaskStatuses(); await loadCategories(); readTasksStateFromUrl(); await loadTasks();})();
 </script>
 <script src="/shared-mobile-menu.js"></script>
 </body></html>

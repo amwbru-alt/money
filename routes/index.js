@@ -23,7 +23,7 @@ const { canAccessModule } = require('../services/authService');
 router.use('/api/bookings', requireModule('slots'), bookingsRouter);
 router.use('/api/salary', requireModule('salary'), salaryRouter);
 router.use('/api/nrp', requireModule('nrp'), nrpRouter);
-router.use('/api/tasks', tasksRouter);
+router.use('/api/tasks', requireModule('slots'), tasksRouter);
 router.use('/api/compensations', requireModule('compensations'), compensationsRouter);
 router.use('/api/red-list', redListRouter);
 router.use('/api/consumables', requireModule('consumables'), consumablesRouter);

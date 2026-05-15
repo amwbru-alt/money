@@ -136,16 +136,18 @@
 
 ### Итерация 3.2 — Tasks consistency
 
-1. Ввести enum/справочник статусов задач.
-2. Добавить server-side validation для create/update tasks.
-3. Добавить audit для create/update/delete/sync задач.
-4. Добавить permissions guard для tasks, если модуль должен быть управляемым правами.
-5. Перенести фильтрацию tasks в query-state helper полностью.
-6. Добавить CSV import preview для tasks.
-7. Добавить contract tests для tasks CRUD.
-8. Добавить smoke-test для tasks UI.
-9. Улучшить empty/error/retry states.
-10. Документировать tasks API.
+Статус на 2026-05-15: выполнено в текущей итерации.
+
+1. [x] Ввести enum/справочник статусов задач.
+2. [x] Добавить server-side validation для create/update tasks.
+3. [x] Добавить audit для create/update/delete/sync задач.
+4. [x] Добавить permissions guard для tasks, если модуль должен быть управляемым правами.
+5. [x] Перенести фильтрацию tasks в query-state helper полностью.
+6. [x] Добавить CSV import preview для tasks.
+7. [x] Добавить contract tests для tasks CRUD.
+8. [x] Добавить smoke-test для tasks UI.
+9. [x] Улучшить empty/error/retry states.
+10. [x] Документировать tasks API.
 
 ## Этап 4 — Salary, compensations, consumables, red-list
 
@@ -235,15 +237,15 @@
 
 ## Ближайшие 10 задач
 
-Статус на 2026-05-15: Iteration 3.1 выполнена. Следующая пачка — `Этап 3 / Итерация 3.2 — Tasks consistency`.
+Статус на 2026-05-15: Iteration 3.2 выполнена. Следующая пачка — `Этап 4 / Итерация 4.1 — Salary hardening`.
 
-1. Ввести enum/справочник статусов задач.
-2. Добавить server-side validation для create/update tasks.
-3. Добавить audit для create/update/delete/sync задач.
-4. Добавить permissions guard для tasks, если модуль должен быть управляемым правами.
-5. Перенести фильтрацию tasks в query-state helper полностью.
-6. Добавить CSV import preview для tasks.
-7. Добавить contract tests для tasks CRUD.
-8. Добавить smoke-test для tasks UI.
-9. Улучшить empty/error/retry states.
-10. Документировать tasks API.
+1. Разделить `salary.js` на `salary-api.js`, `salary-render.js`, `salary-events.js`.
+2. Убрать глобальные mutable-переменные salary, где их можно заменить state object.
+3. Добавить тест на CSV download fallback.
+4. Добавить явную валидацию типа файла и размера до upload.
+5. Добавить drag/drop keyboard alternative.
+6. Показать источник ставок зарплаты и дату обновления.
+7. Добавить frontend empty/error state для результатов расчёта.
+8. Добавить backend contract test для `/api/salary/upload`.
+9. Документировать формат CSV зарплаты.
+10. Обновить smoke-test salary frontend под новые состояния.

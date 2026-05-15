@@ -5,10 +5,15 @@ const express = require('express');
 
 const dbModulePath = path.resolve(__dirname, '../services/db.js');
 const queries = [];
+const auditLogs = [];
 const fakePool = {
   async query(sql, params = []) {
     queries.push({ sql: String(sql), params });
+    if (/CREATE TABLE IF NOT EXISTS audit_logs/i.test(sql)) return [[], []];
+    if (/SHOW COLUMNS FROM audit_logs/i.test(sql)) return [[{ Field: 'changes_json' }], []];
+    if (/INSERT INTO audit_logs/i.test(sql)) { auditLogs.push({ entity_type: params[0], entity_id: params[1], action: params[2] }); return [{ affectedRows: 1, insertId: auditLogs.length }]; }
     if (/SELECT id, name FROM task_categories/i.test(sql)) return [[{ id: 7, name: 'Ремонт' }]];
+    if (/SELECT id, display_number, status FROM tasks WHERE category_id = \?/i.test(sql)) return [[{ id: 11, display_number: 'A-001', status: 'Новая' }]];
     if (/FROM tasks t/i.test(sql)) {
       return [[{
         id: 11,
@@ -58,7 +63,11 @@ async function request(baseUrl, path, options = {}) {
   const server = await listen(app);
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
   try {
-    let res = await request(baseUrl, '/api/tasks/categories');
+    let res = await request(baseUrl, '/api/tasks/statuses');
+    assert.strictEqual(res.status, 200);
+    assert.deepStrictEqual(res.data.statuses, ['Новая', 'В работе', 'Ожидание', 'Завершена']);
+
+    res = await request(baseUrl, '/api/tasks/categories');
     assert.strictEqual(res.status, 200);
     assert.deepStrictEqual(res.data, [{ id: 7, name: 'Ремонт' }]);
 
@@ -70,15 +79,27 @@ async function request(baseUrl, path, options = {}) {
     assert.strictEqual(res.status, 400);
     assert.match(res.data.error, /displayNumber/);
 
+    res = await request(baseUrl, '/api/tasks', { method: 'POST', body: { displayNumber: 'A-002', placeName: 'Точка 2', address: 'Адрес 2', status: 'Неизвестно', categoryId: 7 } });
+    assert.strictEqual(res.status, 400);
+    assert.match(res.data.error, /status должен быть одним из/);
+
     res = await request(baseUrl, '/api/tasks', { method: 'POST', body: { displayNumber: 'A-002', placeName: 'Точка 2', address: 'Адрес 2', status: 'Новая', categoryId: 7 } });
     assert.strictEqual(res.status, 200);
-    assert.deepStrictEqual(res.data, { success: true });
+    assert.strictEqual(res.data.success, true);
+    assert.ok(res.data.id);
     assert.ok(queries.some((q) => /INSERT INTO tasks/i.test(q.sql) && q.params.includes('A-002')));
+    assert.ok(auditLogs.some((log) => log.action === 'create'));
 
     res = await request(baseUrl, '/api/tasks/11', { method: 'PUT', body: { displayNumber: 'A-011', placeName: 'Точка 11', address: 'Адрес 11', status: 'В работе', categoryId: 7 } });
     assert.strictEqual(res.status, 200);
     assert.deepStrictEqual(res.data, { success: true });
     assert.ok(queries.some((q) => /UPDATE tasks SET/i.test(q.sql) && q.params.includes(11)));
+    assert.ok(auditLogs.some((log) => log.action === 'update'));
+
+    res = await request(baseUrl, '/api/tasks/sync/by-category', { method: 'POST', body: { categoryId: 7 } });
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.data.checked, 1);
+    assert.ok(auditLogs.some((log) => log.action === 'sync_by_category'));
 
     res = await request(baseUrl, '/api/tasks/not-number', { method: 'DELETE' });
     assert.strictEqual(res.status, 400);
@@ -88,6 +109,7 @@ async function request(baseUrl, path, options = {}) {
     assert.strictEqual(res.status, 200);
     assert.deepStrictEqual(res.data, { success: true });
     assert.ok(queries.some((q) => /DELETE FROM tasks WHERE id/i.test(q.sql) && q.params.includes(11)));
+    assert.ok(auditLogs.some((log) => log.action === 'delete'));
   } finally {
     server.close();
   }
