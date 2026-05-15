@@ -90,9 +90,14 @@
 
 
   function normalizeApiError(error) {
-    const message = String(error?.message || '').trim();
-    if (/409/.test(message) || /конфликт/i.test(message)) return { type: 'warning', message: `⚠ Конфликт данных: ${message || 'обновите страницу и повторите действие'}` };
-    if (/404/.test(message)) return { type: 'warning', message: `⚠ Объект не найден: ${message}` };
+    const status = Number(error?.status || error?.data?.status || 0);
+    const message = String(error?.data?.error || error?.data?.message || error?.message || '').trim();
+    if (status === 400 || /400/.test(message) || /валидац|некоррект|обязател/i.test(message)) return { type: 'warning', message: `⚠ Проверьте данные: ${message || 'заполните обязательные поля'}` };
+    if (status === 401 || /401/.test(message)) return { type: 'warning', message: '⚠ Требуется вход: обновите страницу и войдите снова' };
+    if (status === 403 || /403/.test(message) || /доступ|прав/i.test(message)) return { type: 'warning', message: `⚠ Недостаточно прав${message ? `: ${message}` : ''}` };
+    if (status === 404 || /404/.test(message)) return { type: 'warning', message: `⚠ Объект не найден${message ? `: ${message}` : ''}` };
+    if (status === 409 || /409/.test(message) || /конфликт/i.test(message)) return { type: 'warning', message: `⚠ Конфликт данных: ${message || 'обновите страницу и повторите действие'}` };
+    if (status >= 500 || /5\d\d/.test(message)) return { type: 'error', message: `❌ Ошибка сервера: ${message || 'повторите позже'}` };
     return { type: 'error', message: `❌ Ошибка: ${message || 'неизвестная ошибка'}` };
   }
 

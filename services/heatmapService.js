@@ -105,7 +105,9 @@ function buildOperationsHeatmap(fileName = '', options = {}) {
 
   const maxCount = points.reduce((max, item) => Math.max(max, item.count), 0);
   const totalOperations = Array.from(aggregated.values()).reduce((sum, item) => sum + item.count, 0);
-  const data = { operationsFile: selected.name, files: listOperationsFiles(dataDir), vendingsFile: 'vendings.csv', selectedPolygon: polygon?.name || '', selectedPolygonGeometry: polygon?.geometry || null, polygons: listPolygonFiles(options.polygonsDir || DEFAULT_POLYGONS_DIR), totalOperations, matchedPoints: points.length, totalAvailablePoints: allPoints.length, maxCount, points };
+  const totalAvailableOperations = allPoints.reduce((sum, item) => sum + item.count, 0);
+  const visibleOperations = points.reduce((sum, item) => sum + item.count, 0);
+  const data = { operationsFile: selected.name, files: listOperationsFiles(dataDir), vendingsFile: 'vendings.csv', selectedPolygon: polygon?.name || '', selectedPolygonGeometry: polygon?.geometry || null, polygons: listPolygonFiles(options.polygonsDir || DEFAULT_POLYGONS_DIR), totalOperations, totalAvailableOperations, visibleOperations, matchedPoints: points.length, totalAvailablePoints: allPoints.length, maxCount, points };
   cache = { key: cacheKey, data, ts: Date.now() };
   return data;
 }

@@ -66,6 +66,36 @@ function buildBalloonContent(point) {
   return `<strong>Аппарат ${point.displayNumber}</strong><br/>Перезарядок: ${point.count}<br/><ul>${buildPointDetailsHtml(point)}</ul>`;
 }
 
+
+function formatHeatmapStatus(data, hiddenByMinCount = 0, minCountValue = '0') {
+  const polygonText = data.selectedPolygon ? ` Полигон: ${data.selectedPolygon}.` : ' Полигон: все точки.';
+  const coverageText = ` Точек в полигоне: ${data.matchedPoints}/${data.totalAvailablePoints || data.matchedPoints}.`;
+  const minCountText = Number(minCountValue || 0) > 0 ? ` Фильтр: от ${minCountValue} (скрыто ${hiddenByMinCount}).` : '';
+  const visibleOperations = Number(data.visibleOperations ?? (data.points || []).reduce((sum, point) => sum + Number(point.count || 0), 0));
+  const availableOperations = Number(data.totalAvailableOperations ?? visibleOperations);
+  const actionsText = data.selectedPolygon
+    ? ` Действий в точках полигона: ${visibleOperations}/${availableOperations}.`
+    : ` Действий в точках: ${visibleOperations}/${availableOperations}.`;
+  const operationsText = ` Операций в файле: ${data.totalOperations}.`;
+  return `Файл: ${data.operationsFile}.${polygonText}${coverageText}${actionsText}${minCountText}${operationsText} Пик по точке: ${data.maxCount || 0}. Обновлено: ${formatDateTime()}.`;
+}
+
+function buildLegendDetails(counts, rawCount = counts.length, hiddenByMinCount = 0) {
+  const min = counts[0] || 0;
+  const median = counts.length ? counts[Math.floor(counts.length / 2)] : 0;
+  const max = counts[counts.length - 1] || 0;
+  const hiddenText = hiddenByMinCount > 0 ? `; скрыто фильтром: ${hiddenByMinCount}` : '';
+  return `
+    <span><b>Показано точек:</b> ${counts.length} из ${rawCount}${hiddenText}</span>
+    <span><b>min ${min}</b> — минимум операций на одной отображаемой точке</span>
+    <span><b>median ${median}</b> — медианное значение: у половины точек операций не больше этого числа</span>
+    <span><b>max ${max}</b> — пик операций на одной точке</span>
+    <span><span class="heatmap-dot heatmap-dot-low">●</span> низкая активность: 1–5 операций</span>
+    <span><span class="heatmap-dot heatmap-dot-mid">●</span> средняя активность: 6–10 операций</span>
+    <span><span class="heatmap-dot heatmap-dot-high">●</span> высокая активность: 11+ операций</span>
+  `;
+}
+
 function buildGeoJsonDescription(point) {
   const byFio = new Map();
   (point.details || []).forEach((item) => {
@@ -104,6 +134,16 @@ async function initHeatmap(){
   let map;
   let lastSuccessData = null;
   let renderToken = 0;
+
+  function saveMapView() {
+    if (!map) return;
+    const view = { center: map.getCenter(), zoom: map.getZoom() };
+    if (window.AppStorage) window.AppStorage.set('heatmap:view', view); else localStorage.setItem('heatmap:view', JSON.stringify(view));
+  }
+
+  function restoreMapView() {
+    return window.AppStorage?.get('heatmap:view', null) || safeParseJson(localStorage.getItem('heatmap:view') || 'null', null);
+  }
 
   async function loadFiles() {
     setHidden(retryBtn, true);
@@ -166,21 +206,29 @@ async function initHeatmap(){
       const minCount = Number(minCountSel?.value || 0);
       const rawPoints = data.points || [];
       let visiblePoints = rawPoints.filter((point) => point.count >= minCount);
+      if (rawPoints.length && !visiblePoints.length && minCount > 0) {
+        if (minCountSel) minCountSel.value = '0';
+        if (window.AppStorage) window.AppStorage.set('heatmap:minCount', '0'); else localStorage.setItem('heatmap:minCount', '0');
+        visiblePoints = rawPoints;
+        AppUI.notifyByType('⚠️ Фильтр скрыл все точки, фильтр сброшен', 'warning');
+      }
       const hiddenByMinCount = rawPoints.length - visiblePoints.length;
       data.points = visiblePoints;
       lastSuccessData = data;
-      const polygonText = data.selectedPolygon ? ` Полигон: ${data.selectedPolygon}.` : '';
-      const coverageText = ` Точек в полигоне: ${data.matchedPoints}/${data.totalAvailablePoints || data.matchedPoints}.`;
-      const minCountText = Number(minCountSel?.value || 0) > 0 ? ` Фильтр: от ${minCountSel.value} (скрыто ${hiddenByMinCount}).` : '';
       const emptyPolygon = Boolean(data.selectedPolygon && data.matchedPoints === 0);
-      const statusText = emptyPolygon ? `Файл: ${data.operationsFile}.${polygonText}${coverageText}${minCountText} По выбранному полигону аппараты не найдены. Обновлено: ${formatDateTime()}.` : `Файл: ${data.operationsFile}.${polygonText}${coverageText}${minCountText} Операций: ${data.totalOperations}. Пик по точке: ${data.maxCount || 0}. Обновлено: ${formatDateTime()}.`;
+      const statusText = emptyPolygon
+        ? `${formatHeatmapStatus(data, hiddenByMinCount, minCountSel?.value || '0')} По выбранному полигону аппараты не найдены.`
+        : formatHeatmapStatus(data, hiddenByMinCount, minCountSel?.value || '0');
       setStatus(meta, statusText, emptyPolygon ? 'error' : 'success');
       const counts=data.points.map(p=>p.count).sort((a,b)=>a-b);
-      const mid=counts.length?counts[Math.floor(counts.length/2)]:0;
-      if(legend) legend.textContent=`min ${counts[0]||0} · median ${mid} · max ${counts[counts.length-1]||0}`;
+      if(legend) legend.innerHTML=buildLegendDetails(counts, rawPoints.length, hiddenByMinCount);
       ymaps.ready(()=>{
         if(!map) {
-          map=new ymaps.Map('heatmapMap',{center:data.points.length?[data.points[0].lat,data.points[0].lon]:[55.75,37.61],zoom:10});
+          const savedView = restoreMapView();
+          const center = savedView?.center || (data.points.length ? [data.points[0].lat,data.points[0].lon] : [55.75,37.61]);
+          const zoom = Number(savedView?.zoom || 10);
+          map=new ymaps.Map('heatmapMap',{center,zoom});
+          map.events.add('boundschange', saveMapView);
         }
         map.geoObjects.removeAll();
         const polygonGeometry = data.selectedPolygonGeometry || null;

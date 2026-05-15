@@ -24,12 +24,31 @@
       <button id="retryHeatmapBtn" class="nrp-btn heatmap-btn is-hidden" type="button">Повторить загрузку</button>
     </div>
     <div id="meta" class="heatmap-status" role="status" aria-live="polite">Загрузка...</div>
-    <div class="heatmap-legend">Легенда: <span id="legendText"><span class="heatmap-dot heatmap-dot-low">●</span> низкая · <span class="heatmap-dot heatmap-dot-mid">●</span> средняя · <span class="heatmap-dot heatmap-dot-high">●</span> высокая</span></div>
+    <div class="heatmap-explainer">
+      <strong>Как читать сводку:</strong>
+      <ul>
+        <li><b>Файл</b> — CSV с операциями, по которому строится карта.</li>
+        <li><b>Полигон</b> — выбранный GeoJSON-контур; пустое значение означает все точки.</li>
+        <li><b>Точек в полигоне</b> — например, 768/3165 означает: 768 уникальных аппаратов попали в выбранный контур из 3165 аппаратов с координатами в выбранном файле.</li>
+        <li><b>Действий в точках полигона</b> — например, 4073/12000 означает: 4073 действия пришлись на аппараты внутри полигона из 12000 действий по всем аппаратам с координатами.</li>
+        <li><b>Операций в файле</b> — все строки операций из CSV, включая строки по аппаратам без координат; <b>действия в точках</b> считаются только по аппаратам, которые можно показать на карте.</li>
+        <li><b>Пик по точке</b> — максимальное число операций на одном аппарате среди отображаемых точек.</li>
+      </ul>
+    </div>
+    <div class="heatmap-legend" aria-live="polite">
+      <div class="heatmap-legend-title">Легенда и статистика отображаемых точек</div>
+      <div id="legendText" class="heatmap-legend-details">
+        <span><span class="heatmap-dot heatmap-dot-low">●</span> низкая: 1–5 операций на точке</span>
+        <span><span class="heatmap-dot heatmap-dot-mid">●</span> средняя: 6–10 операций</span>
+        <span><span class="heatmap-dot heatmap-dot-high">●</span> высокая: 11+ операций</span>
+      </div>
+    </div>
   </div>
   <div id="heatmapMap"></div>
 </div>
 </main></div></div>
 <script src="/apiClient.js"></script>
+<script src="/local-storage.js"></script>
 <script src="/heatmap.js"></script>
 
 <script src="/shared-menu.js"></script><script src="/shared-mobile-menu.js"></script>

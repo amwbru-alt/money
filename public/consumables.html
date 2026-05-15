@@ -62,7 +62,7 @@
   <div class="task-card"><div class="task-header"><div class="task-title-wrap"><h2>Расходники</h2><button class="task-plus" data-open-modal type="button">+</button></div><button class="task-btn" data-export type="button">CSV выгрузка</button></div></div>
   <div class="task-card"><div class="legend"><span class="legend-item"><span class="status-dot-round status-issued"></span>Выдано</span><span class="legend-item"><span class="status-dot-round status-not-returned"></span>Не вернул</span></div></div>
   <div class="task-card"><h3>Фильтры и поиск</h3><div class="task-filter"><input data-q placeholder="Поиск по ФИО или расходнику"><select data-status-filter></select><select data-sort><option value="new">Сначала новые</option><option value="old">Сначала старые</option><option value="fio">По ФИО</option></select></div><div class="task-toolbar app-toolbar-spaced"><button class="task-btn" data-reset type="button">Сбросить фильтры</button><button class="task-btn" data-retry type="button">Повторить загрузку</button></div></div>
-  <div class="task-card"><div class="task-info" data-table-status aria-live="polite"></div><table class="task-table" data-table></table></div>
+  <div class="task-card"><div class="task-info" data-table-status role="status" aria-live="polite"></div><table class="task-table" data-table></table></div>
   <div class="task-modal-overlay" data-modal-overlay>
     <div class="task-modal">
       <div class="task-modal-head"><h3 data-modal-title>Добавить расходник</h3><button class="task-close" data-close-modal type="button">✕</button></div>
@@ -79,6 +79,7 @@
 </template>
 
 <script src="/shared-menu.js"></script>
+<script src="/apiClient.js"></script>
 <script src="/ui-utils.js"></script>
 <script src="/frontend-api.js"></script>
 <script src="/url-state.js"></script>
@@ -94,6 +95,8 @@ function statusMeta(value){return STATUSES.find(item=>item.value===value)||STATU
 function statusOptions(selected){return STATUSES.map(item=>`<option value="${item.value}" ${item.value===selected?'selected':''}>${escapeHtml(item.label)}</option>`).join('');}
 function go(path){window.location.href=path;}
 function formatDate(value){return value ? new Date(value).toLocaleString('ru-RU') : '—';}
+const apiJson = (url, options = {}) => AppRuntime.apiJson(url, options);
+const withApiAction = (action, options = {}) => AppRuntime.withApiAction(action, options);
 
 function readConsumablesState(ctx){
   const state = window.UrlState?.read(['cq','cs','cso']) || {};
@@ -144,6 +147,16 @@ function layoutHost(host){
   host.querySelector('[data-export]').addEventListener('click', () => window.location.href = '/api/consumables/export.csv');
   ctx.els.overlay.addEventListener('click', (e) => { if(e.target === ctx.els.overlay) closeModal(ctx); });
   ctx.els.save.addEventListener('click', () => saveRecord(ctx));
+  ctx.els.table.addEventListener('change', (event) => {
+    const select = event.target.closest('[data-status-id]');
+    if(select) updateStatus(ctx, Number(select.dataset.statusId), select.value);
+  });
+  ctx.els.table.addEventListener('click', (event) => {
+    const editBtn = event.target.closest('[data-edit]');
+    if(editBtn){ startEdit(ctx, Number(editBtn.dataset.edit)); return; }
+    const deleteBtn = event.target.closest('[data-delete]');
+    if(deleteBtn) deleteRecord(ctx, Number(deleteBtn.dataset.delete), deleteBtn);
+  });
   host.querySelector('[data-reset]')?.addEventListener('click', () => {
     ctx.els.q.value = '';
     ctx.els.statusFilter.value = '';
@@ -164,7 +177,7 @@ async function loadRows(ctx){
   try {
     ctx.els.table.innerHTML = '<tr><td colspan="7">Загрузка...</td></tr>';
     if (ctx.els.tableStatus) ctx.els.tableStatus.textContent = 'Загрузка списка расходников...';
-    const data = await AppApi.getJson('/api/consumables');
+    const data = await apiJson('/api/consumables');
     ctx.rows = Array.isArray(data) ? data : [];
     if (ctx.els.tableStatus) ctx.els.tableStatus.textContent = `Записей: ${ctx.rows.length}`;
     render(ctx);
@@ -201,9 +214,6 @@ function render(ctx){
   } else if (ctx.els.tableStatus) {
     ctx.els.tableStatus.textContent = `Показано записей: ${rows.length}`;
   }
-  ctx.els.table.querySelectorAll('[data-status-id]').forEach((select) => select.addEventListener('change', () => updateStatus(ctx, Number(select.dataset.statusId), select.value)));
-  ctx.els.table.querySelectorAll('[data-edit]').forEach((btn) => btn.addEventListener('click', () => startEdit(ctx, Number(btn.dataset.edit))));
-  ctx.els.table.querySelectorAll('[data-delete]').forEach((btn) => btn.addEventListener('click', () => deleteRecord(ctx, Number(btn.dataset.delete))));
 }
 
 function openModal(ctx, triggerEl){
@@ -237,11 +247,13 @@ async function saveRecord(ctx){
   ctx.els.message.textContent = '';
   const url = ctx.editingId ? `/api/consumables/${ctx.editingId}` : '/api/consumables';
   const method = ctx.editingId ? 'PUT' : 'POST';
-  const res = await fetch(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(payload(ctx))});
-  const data = await res.json();
-  if(!res.ok || data.error){ctx.els.message.textContent = data.error || 'Ошибка сохранения'; return;}
-  closeModal(ctx);
-  await loadRows(ctx);
+  try {
+    await withApiAction(() => apiJson(url,{method,body:payload(ctx)}), { button: ctx.els.save, loadingText: ctx.editingId ? 'Сохраняем...' : 'Добавляем...' });
+    closeModal(ctx);
+    await loadRows(ctx);
+  } catch (error) {
+    ctx.els.message.textContent = error.message || 'Ошибка сохранения';
+  }
 }
 async function updateStatus(ctx,id,status){
   const row = ctx.rows.find(item=>item.id===id);
@@ -249,14 +261,23 @@ async function updateStatus(ctx,id,status){
   const previous = row.status;
   row.status = status;
   render(ctx);
-  const res = await fetch(`/api/consumables/${id}/status`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status})});
-  if(!res.ok){row.status = previous; render(ctx); AppUI.notify('Не удалось обновить статус','error'); return;}
-  await loadRows(ctx);
+  try {
+    await withApiAction(() => apiJson(`/api/consumables/${id}/status`,{method:'PATCH',body:{status}}), { loadingText: 'Обновляем...' });
+    await loadRows(ctx);
+  } catch (error) {
+    row.status = previous;
+    render(ctx);
+    AppUI.notify(error.message || 'Не удалось обновить статус','error');
+  }
 }
-async function deleteRecord(ctx,id){
+async function deleteRecord(ctx,id,button){
   if(!(await AppUI.confirmDanger('Удалить запись о расходнике?'))) return;
-  await fetch(`/api/consumables/${id}`,{method:'DELETE'});
-  await loadRows(ctx);
+  try {
+    await withApiAction(() => apiJson(`/api/consumables/${id}`,{method:'DELETE'}), { button, loadingText: 'Удаляем...' });
+    await loadRows(ctx);
+  } catch (error) {
+    AppUI.notify(error.message || 'Ошибка удаления','error');
+  }
 }
 
 function mountVisible(){const isMobile=window.matchMedia('(max-width: 768px)').matches;layoutHost(document.getElementById(isMobile?'consumablesContentMobile':'consumablesContentDesktop'));}

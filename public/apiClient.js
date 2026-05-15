@@ -10,7 +10,12 @@ window.apiClient = {
         signal: controller.signal
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || `Ошибка ${response.status}`);
+      if (!response.ok) {
+        const error = new Error(data.error || data.message || `Ошибка ${response.status}`);
+        error.status = response.status;
+        error.data = data;
+        throw error;
+      }
       return data;
     } finally {
       clearTimeout(timer);

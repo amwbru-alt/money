@@ -134,4 +134,39 @@ async function listAuditLogs(limit = 100) {
   }
 }
 
-module.exports = { ensureAuditTable, logAudit, listAuditLogs };
+async function listAuditLogsForEntity(entityType, entityId, limit = 100) {
+  const safeLimit = Math.min(Math.max(Number(limit) || 100, 1), 500);
+  const normalizedType = String(entityType || '');
+  const normalizedId = String(entityId || '');
+  try {
+    const pool = await ensureAuditTable();
+    if (!pool) {
+      return isDevFallbackEnabled()
+        ? readAuditFile().filter((log) => log.entityType === normalizedType && String(log.entityId) === normalizedId).slice(0, safeLimit)
+        : [];
+    }
+    const [rows] = await pool.query(
+      `SELECT id, entity_type, entity_id, action, created_by, before_json, after_json, changes_json, created_at
+       FROM audit_logs WHERE entity_type = ? AND entity_id = ? ORDER BY created_at DESC, id DESC LIMIT ?`,
+      [normalizedType, normalizedId, safeLimit]
+    );
+    return rows.map((row) => ({
+      id: row.id,
+      entityType: row.entity_type,
+      entityId: row.entity_id,
+      action: row.action,
+      createdBy: row.created_by,
+      before: row.before_json,
+      after: row.after_json,
+      changes: row.changes_json,
+      createdAt: row.created_at
+    }));
+  } catch (error) {
+    console.error('❌ Error listing entity audit logs:', error.message);
+    return isDevFallbackEnabled()
+      ? readAuditFile().filter((log) => log.entityType === normalizedType && String(log.entityId) === normalizedId).slice(0, safeLimit)
+      : [];
+  }
+}
+
+module.exports = { ensureAuditTable, logAudit, listAuditLogs, listAuditLogsForEntity };

@@ -24,12 +24,8 @@ function setMessage(text, type = '') {
   el.className = `settings-message ${type}`.trim();
 }
 
-async function apiJson(url, options = {}) {
-  const method = options.method || 'GET';
-  const body = options.body ? JSON.parse(options.body) : undefined;
-  const headers = options.headers || {};
-  return apiClient.json(url, { method, body, headers });
-}
+const apiJson = (url, options = {}) => AppRuntime.apiJson(url, options);
+const withApiAction = (action, options = {}) => AppRuntime.withApiAction(action, options);
 
 async function loadUsers() {
   try {
@@ -49,7 +45,6 @@ async function loadUsers() {
         <td><button class="settings-btn secondary" type="button" data-save>Сохранить</button></td>
       </tr>`).join('');
     document.getElementById('usersBody').innerHTML = rows || '<tr><td colspan="6">Пользователей нет</td></tr>';
-    document.querySelectorAll('[data-save]').forEach((btn) => btn.addEventListener('click', saveUser));
   } catch (error) {
     document.getElementById('usersBody').innerHTML = `<tr><td colspan="6">${escapeHtml(error.message)}</td></tr>`;
   }
@@ -63,7 +58,7 @@ document.getElementById('createUserForm').addEventListener('submit', async (even
   event.preventDefault();
   setMessage('');
   try {
-    await apiJson('/api/settings/users', {
+    await withApiAction(() => apiJson('/api/settings/users', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -72,7 +67,7 @@ document.getElementById('createUserForm').addEventListener('submit', async (even
         role: document.getElementById('newRole').value,
         permissions: rolePermissions[document.getElementById('newRole').value]
       })
-    });
+    }), { button: event.submitter, loadingText: 'Добавляем...' });
     event.target.reset();
     document.getElementById('newRole').value = 'manager';
     setMessage('Пользователь добавлен', 'ok');
@@ -98,20 +93,17 @@ async function saveUser(event) {
   if (row.dataset.currentRole === 'admin' && payload.role !== 'admin') {
     if (!(await AppUI.confirmDanger('Изменить роль администратора?'))) return;
   }
-  const doneLoading = AppUI.setLoading(event.currentTarget, 'Сохраняем...');
   try {
-    await apiJson(`/api/settings/users/${row.dataset.userId}`, {
+    await withApiAction(() => apiJson(`/api/settings/users/${row.dataset.userId}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
-    });
+    }), { button: event.currentTarget, loadingText: 'Сохраняем...' });
     setMessage('Изменения сохранены', 'ok');
     await loadUsers();
     await loadAudit();
   } catch (error) {
     setMessage(error.message, 'error');
-  } finally {
-    doneLoading();
   }
 }
 
@@ -119,14 +111,14 @@ async function saveUser(event) {
 document.getElementById('changePasswordForm').addEventListener('submit', async (event) => {
   event.preventDefault();
   try {
-    await apiJson('/api/me/password', {
+    await withApiAction(() => apiJson('/api/me/password', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         currentPassword: document.getElementById('currentPassword').value,
         newPassword: document.getElementById('myNewPassword').value
       })
-    });
+    }), { button: event.submitter, loadingText: 'Меняем...' });
     event.target.reset();
     setMessage('Пароль изменен', 'ok');
   } catch (error) {
@@ -147,11 +139,11 @@ document.getElementById('salarySettingsForm').addEventListener('submit', async (
   event.preventDefault();
   try {
     const payload = Object.fromEntries(['courierRate','engineeringRate','moverRate','iotRate','moverFixedPay','moverFixedMin','moverFixedMax'].map((id) => [id, Number(document.getElementById(id).value)]));
-    await apiJson('/api/settings/salary-settings', {
+    await withApiAction(() => apiJson('/api/settings/salary-settings', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
-    });
+    }), { button: event.submitter, loadingText: 'Сохраняем...' });
     setMessage('Ставки зарплаты сохранены', 'ok');
     await loadAudit();
   } catch (error) {
@@ -178,7 +170,6 @@ async function loadZones() {
         <td>${Number.isInteger(Number(zone.id)) ? `<button class="settings-danger-btn" type="button" data-delete-zone>Удалить</button>` : '<span class="settings-subtitle">Базовая зона</span>'}</td>
       </tr>`).join('');
     document.getElementById('zonesBody').innerHTML = rows || '<tr><td colspan="3">Зон пока нет</td></tr>';
-    document.querySelectorAll('[data-delete-zone]').forEach((btn) => btn.addEventListener('click', deleteZone));
   } catch (error) {
     document.getElementById('zonesBody').innerHTML = `<tr><td colspan="3">${escapeHtml(error.message)}</td></tr>`;
   }
@@ -190,11 +181,11 @@ document.getElementById('zoneForm').addEventListener('submit', async (event) => 
   event.preventDefault();
   setZonesMessage('');
   try {
-    await apiJson('/api/bookings/schedule/zones', {
+    await withApiAction(() => apiJson('/api/bookings/schedule/zones', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: document.getElementById('zoneName').value, roleType: document.getElementById('zoneRole').value })
-    });
+    }), { button: event.submitter, loadingText: 'Добавляем...' });
     document.getElementById('zoneName').value = '';
     setZonesMessage('Зона добавлена', 'ok');
     await loadZones();
@@ -207,16 +198,13 @@ document.getElementById('zoneForm').addEventListener('submit', async (event) => 
 async function deleteZone(event) {
   const row = event.currentTarget.closest('tr');
   if (!(await AppUI.confirmDanger('Удалить зону из расписания?'))) return;
-  const doneLoading = AppUI.setLoading(event.currentTarget, 'Удаляем...');
   try {
-    await apiJson(`/api/bookings/schedule/zones/${row.dataset.zoneId}`, { method: 'DELETE' });
+    await withApiAction(() => apiJson(`/api/bookings/schedule/zones/${row.dataset.zoneId}`, { method: 'DELETE' }), { button: event.currentTarget, loadingText: 'Удаляем...' });
     setZonesMessage('Зона удалена', 'ok');
     await loadZones();
     await loadAudit();
   } catch (error) {
     setZonesMessage(error.message, 'error');
-  } finally {
-    doneLoading();
   }
 }
 
@@ -241,6 +229,17 @@ async function loadAudit() {
     document.getElementById('auditBody').innerHTML = `<tr><td colspan="6">${escapeHtml(error.message)}</td></tr>`;
   }
 }
+
+
+document.getElementById('usersBody').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-save]');
+  if (button) saveUser({ currentTarget: button });
+});
+
+document.getElementById('zonesBody').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-delete-zone]');
+  if (button) deleteZone({ currentTarget: button });
+});
 
 async function initSettingsPage() {
   await loadUsers();
