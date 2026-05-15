@@ -6,6 +6,7 @@ const css = fs.readFileSync('public/style.css', 'utf8');
 
 assert.ok(html.includes('/apiClient.js'));
 assert.ok(html.includes('/ui-utils.js'));
+assert.ok(html.includes('/url-state.js'));
 assert.ok(html.includes('/frontend-api.js'));
 assert.ok(html.includes('data-retry'));
 assert.ok(html.includes('role="status" aria-live="polite"'));
@@ -19,6 +20,9 @@ assert.ok(html.includes("ctx.els.table.addEventListener('click'"));
 assert.ok(html.includes("event.target.closest('[data-live-indicator]')"));
 assert.ok(html.includes("event.target.closest('[data-delete]')"));
 assert.ok(html.includes("loadingText: 'Удаляем...'"));
+assert.ok(html.includes("window.UrlState?.read(['rq','rs','ri'])"));
+assert.ok(html.includes('writeRedListState(ctx)'));
+assert.ok(html.includes('button: select'));
 assert.ok(html.includes("event.key === 'Escape'"));
 assert.ok(!html.includes('<style'));
 assert.ok(!html.includes('style='));

@@ -1,6 +1,7 @@
 const express = require('express');
 const { getPool } = require('../services/db');
 const { buildCsv } = require('../services/csvService');
+const { logAudit } = require('../services/auditService');
 
 const router = express.Router();
 
@@ -8,6 +9,10 @@ const REASONS = ['NRP', 'Почасовая оплата', 'Чеки', 'Стаж
 const SPECIALIZATIONS = ['Мувер МСК', 'Инженер МСК', 'Инженер IOT', 'Курьер'];
 
 let compensationsTablePromise = null;
+
+function auditUser(req) {
+  return req.authUser?.login || req.authUser?.username || '';
+}
 
 function normalizeDate(value) {
   const raw = (value || '').trim();
@@ -77,6 +82,14 @@ async function ensureCompensationsTable() {
 
   await compensationsTablePromise;
   return pool;
+}
+
+async function getCompensationById(pool, id) {
+  const [rows] = await pool.query(
+    'SELECT id, compensation_date, fio, reason, specialization, amount, created_at, updated_at FROM compensations WHERE id = ?',
+    [id]
+  );
+  return rows[0] ? mapRecord(rows[0]) : null;
 }
 
 function mapRecord(row) {
@@ -295,8 +308,10 @@ router.post('/', async (req, res) => {
       'SELECT id, compensation_date, fio, reason, specialization, amount, created_at, updated_at FROM compensations WHERE id = ?',
       [result.insertId]
     );
+    const record = mapRecord(rows[0]);
+    await logAudit({ entityType: 'compensation', entityId: record.id, action: 'create', createdBy: auditUser(req), after: record });
 
-    res.json({ success: true, record: mapRecord(rows[0]) });
+    res.json({ success: true, record });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -307,7 +322,11 @@ router.delete('/:id', async (req, res) => {
     const id = Number(req.params.id);
     if (!id) return res.status(400).json({ error: 'id обязателен' });
     const pool = await ensureCompensationsTable();
-    await pool.query('DELETE FROM compensations WHERE id = ?', [id]);
+    const before = await getCompensationById(pool, id);
+    if (!before) return res.status(404).json({ error: 'Компенсация не найдена' });
+    const [result] = await pool.query('DELETE FROM compensations WHERE id = ?', [id]);
+    if (!result.affectedRows) return res.status(404).json({ error: 'Компенсация не найдена' });
+    await logAudit({ entityType: 'compensation', entityId: id, action: 'delete', createdBy: auditUser(req), before });
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ error: error.message });

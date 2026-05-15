@@ -1,6 +1,7 @@
 const express = require('express');
 const { getPool } = require('../services/db');
 const { buildCsv } = require('../services/csvService');
+const { logAudit } = require('../services/auditService');
 
 const router = express.Router();
 
@@ -23,6 +24,10 @@ function normalizeQuantity(value) {
 
 function statusLabel(value) {
   return STATUSES.find((item) => item.value === value)?.label || value;
+}
+
+function auditUser(req) {
+  return req.authUser?.login || req.authUser?.username || '';
 }
 
 function formatDateTime(value) {
@@ -105,25 +110,40 @@ router.get('/meta', (req, res) => {
   res.json({ statuses: STATUSES });
 });
 
+function buildConsumablesWhere(query = {}) {
+  const q = normalizeText(query.q || '');
+  const status = normalizeText(query.status || '');
+  const conditions = ['1=1'];
+  const params = [];
+
+  if (q) {
+    conditions.push('CONCAT_WS(\' \', fio, item_name) LIKE ?');
+    params.push(`%${q}%`);
+  }
+  if (status) {
+    conditions.push('status = ?');
+    params.push(status);
+  }
+
+  return { whereSql: conditions.join(' AND '), params };
+}
+
+async function getConsumableById(pool, id) {
+  const [rows] = await pool.query(
+    'SELECT id, fio, item_name, quantity, status, created_at, updated_at FROM consumables_records WHERE id = ?',
+    [id]
+  );
+  return rows[0] ? mapRecord(rows[0]) : null;
+}
+
 router.get('/', async (req, res) => {
   try {
     const pool = await ensureConsumablesTable();
-    const q = normalizeText(req.query.q || '');
-    const status = normalizeText(req.query.status || '');
+    const { whereSql, params } = buildConsumablesWhere(req.query);
 
     let sql = `SELECT id, fio, item_name, quantity, status, created_at, updated_at
       FROM consumables_records
-      WHERE 1=1`;
-    const params = [];
-
-    if (q) {
-      sql += ' AND CONCAT_WS(\' \', fio, item_name) LIKE ?';
-      params.push(`%${q}%`);
-    }
-    if (status) {
-      sql += ' AND status = ?';
-      params.push(status);
-    }
+      WHERE ${whereSql}`;
 
     sql += ' ORDER BY created_at DESC, id DESC';
     const [rows] = await pool.query(sql, params);
@@ -149,7 +169,9 @@ router.post('/', async (req, res) => {
       [result.insertId]
     );
 
-    res.json({ success: true, record: mapRecord(rows[0]) });
+    const record = mapRecord(rows[0]);
+    await logAudit({ entityType: 'consumable', entityId: record.id, action: 'create', createdBy: auditUser(req), after: record });
+    res.json({ success: true, record });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -165,11 +187,16 @@ router.put('/:id', async (req, res) => {
 
     const pool = await ensureConsumablesTable();
     const { fio, itemName, quantity, status } = validation.value;
-    await pool.query(
+    const before = await getConsumableById(pool, id);
+    if (!before) return res.status(404).json({ error: 'Запись о расходнике не найдена' });
+    const [result] = await pool.query(
       'UPDATE consumables_records SET fio = ?, item_name = ?, quantity = ?, status = ? WHERE id = ?',
       [fio, itemName, quantity, status, id]
     );
-    res.json({ success: true });
+    if (!result.affectedRows) return res.status(404).json({ error: 'Запись о расходнике не найдена' });
+    const after = await getConsumableById(pool, id);
+    await logAudit({ entityType: 'consumable', entityId: id, action: 'update', createdBy: auditUser(req), before, after });
+    res.json({ success: true, record: after });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -185,8 +212,13 @@ router.patch('/:id/status', async (req, res) => {
     if (!validation.value.status) return res.status(400).json({ error: 'Статус обязателен' });
 
     const pool = await ensureConsumablesTable();
-    await pool.query('UPDATE consumables_records SET status = ? WHERE id = ?', [validation.value.status, id]);
-    res.json({ success: true });
+    const before = await getConsumableById(pool, id);
+    if (!before) return res.status(404).json({ error: 'Запись о расходнике не найдена' });
+    const [result] = await pool.query('UPDATE consumables_records SET status = ? WHERE id = ?', [validation.value.status, id]);
+    if (!result.affectedRows) return res.status(404).json({ error: 'Запись о расходнике не найдена' });
+    const after = await getConsumableById(pool, id);
+    await logAudit({ entityType: 'consumable', entityId: id, action: 'status_change', createdBy: auditUser(req), before, after });
+    res.json({ success: true, record: after });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -197,7 +229,11 @@ router.delete('/:id', async (req, res) => {
     const id = Number(req.params.id);
     if (!id) return res.status(400).json({ error: 'id обязателен' });
     const pool = await ensureConsumablesTable();
-    await pool.query('DELETE FROM consumables_records WHERE id = ?', [id]);
+    const before = await getConsumableById(pool, id);
+    if (!before) return res.status(404).json({ error: 'Запись о расходнике не найдена' });
+    const [result] = await pool.query('DELETE FROM consumables_records WHERE id = ?', [id]);
+    if (!result.affectedRows) return res.status(404).json({ error: 'Запись о расходнике не найдена' });
+    await logAudit({ entityType: 'consumable', entityId: id, action: 'delete', createdBy: auditUser(req), before });
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -207,10 +243,13 @@ router.delete('/:id', async (req, res) => {
 router.get('/export.csv', async (req, res) => {
   try {
     const pool = await ensureConsumablesTable();
+    const { whereSql, params } = buildConsumablesWhere(req.query);
     const [rows] = await pool.query(
       `SELECT id, fio, item_name, quantity, status, created_at, updated_at
        FROM consumables_records
-       ORDER BY created_at DESC, id DESC`
+       WHERE ${whereSql}
+       ORDER BY created_at DESC, id DESC`,
+      params
     );
 
     const csv = buildCsv(

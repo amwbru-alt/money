@@ -1,5 +1,7 @@
 const express = require('express');
 const { getPool } = require('../services/db');
+const { buildCsv } = require('../services/csvService');
+const { logAudit } = require('../services/auditService');
 
 const router = express.Router();
 
@@ -12,6 +14,10 @@ const INDICATORS = [
 const INDICATOR_VALUES = INDICATORS.map((item) => item.value);
 
 let redListTablePromise = null;
+
+function auditUser(req) {
+  return req.authUser?.login || req.authUser?.username || '';
+}
 
 function normalizeText(value) {
   return String(value || '').trim().replace(/\s+/g, ' ');
@@ -81,6 +87,38 @@ function validatePayload(payload, partial = false) {
   return { value: result };
 }
 
+
+function buildRedListWhere(query = {}) {
+  const q = normalizeText(query.q || '');
+  const specialization = normalizeText(query.specialization || '');
+  const indicator = normalizeText(query.indicator || '');
+  const conditions = ['1=1'];
+  const params = [];
+
+  if (q) {
+    conditions.push("CONCAT_WS(' ', fio, reason) LIKE ?");
+    params.push(`%${q}%`);
+  }
+  if (specialization) {
+    conditions.push('specialization = ?');
+    params.push(specialization);
+  }
+  if (indicator) {
+    conditions.push('indicator = ?');
+    params.push(indicator);
+  }
+
+  return { whereSql: conditions.join(' AND '), params };
+}
+
+async function getRedListById(pool, id) {
+  const [rows] = await pool.query(
+    'SELECT id, fio, reason, specialization, indicator, created_at, updated_at FROM red_list_performers WHERE id = ?',
+    [id]
+  );
+  return rows[0] ? mapRecord(rows[0]) : null;
+}
+
 router.get('/meta', (req, res) => {
   res.json({ specializations: SPECIALIZATIONS, indicators: INDICATORS });
 });
@@ -88,32 +126,40 @@ router.get('/meta', (req, res) => {
 router.get('/', async (req, res) => {
   try {
     const pool = await ensureRedListTable();
-    const q = normalizeText(req.query.q || '');
-    const specialization = normalizeText(req.query.specialization || '');
-    const indicator = normalizeText(req.query.indicator || '');
+    const { whereSql, params } = buildRedListWhere(req.query);
 
     let sql = `SELECT id, fio, reason, specialization, indicator, created_at, updated_at
       FROM red_list_performers
-      WHERE 1=1`;
-    const params = [];
-
-    if (q) {
-      sql += ' AND CONCAT_WS(\' \', fio, reason) LIKE ?';
-      params.push(`%${q}%`);
-    }
-    if (specialization) {
-      sql += ' AND specialization = ?';
-      params.push(specialization);
-    }
-    if (indicator) {
-      sql += ' AND indicator = ?';
-      params.push(indicator);
-    }
+      WHERE ${whereSql}`;
 
     sql += ` ORDER BY FIELD(indicator, 'critical', 'warning', 'tolerable'), updated_at DESC, fio ASC`;
 
     const [rows] = await pool.query(sql, params);
     res.json(rows.map(mapRecord));
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+
+router.get('/export.csv', async (req, res) => {
+  try {
+    const pool = await ensureRedListTable();
+    const { whereSql, params } = buildRedListWhere(req.query);
+    const [rows] = await pool.query(
+      `SELECT id, fio, reason, specialization, indicator, created_at, updated_at
+       FROM red_list_performers
+       WHERE ${whereSql}
+       ORDER BY created_at DESC, id DESC`,
+      params
+    );
+    const csv = buildCsv(
+      ['ФИО', 'Специализация', 'Причина', 'Категория'],
+      rows.map((row) => [row.fio, row.specialization, row.reason, row.indicator])
+    );
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="red-list.csv"');
+    res.send(csv);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -135,7 +181,9 @@ router.post('/', async (req, res) => {
       [result.insertId]
     );
 
-    res.json({ success: true, record: mapRecord(rows[0]) });
+    const record = mapRecord(rows[0]);
+    await logAudit({ entityType: 'red_list', entityId: record.id, action: 'create', createdBy: auditUser(req), after: record });
+    res.json({ success: true, record });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -151,11 +199,16 @@ router.put('/:id', async (req, res) => {
 
     const pool = await ensureRedListTable();
     const { fio, reason, specialization, indicator } = validation.value;
-    await pool.query(
+    const before = await getRedListById(pool, id);
+    if (!before) return res.status(404).json({ error: 'Запись красного списка не найдена' });
+    const [result] = await pool.query(
       'UPDATE red_list_performers SET fio = ?, reason = ?, specialization = ?, indicator = ? WHERE id = ?',
       [fio, reason, specialization, indicator, id]
     );
-    res.json({ success: true });
+    if (!result.affectedRows) return res.status(404).json({ error: 'Запись красного списка не найдена' });
+    const after = await getRedListById(pool, id);
+    await logAudit({ entityType: 'red_list', entityId: id, action: 'update', createdBy: auditUser(req), before, after });
+    res.json({ success: true, record: after });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -171,8 +224,13 @@ router.patch('/:id/indicator', async (req, res) => {
     if (!validation.value.indicator) return res.status(400).json({ error: 'Категория индикатора обязательна' });
 
     const pool = await ensureRedListTable();
-    await pool.query('UPDATE red_list_performers SET indicator = ? WHERE id = ?', [validation.value.indicator, id]);
-    res.json({ success: true });
+    const before = await getRedListById(pool, id);
+    if (!before) return res.status(404).json({ error: 'Запись красного списка не найдена' });
+    const [result] = await pool.query('UPDATE red_list_performers SET indicator = ? WHERE id = ?', [validation.value.indicator, id]);
+    if (!result.affectedRows) return res.status(404).json({ error: 'Запись красного списка не найдена' });
+    const after = await getRedListById(pool, id);
+    await logAudit({ entityType: 'red_list', entityId: id, action: 'indicator_change', createdBy: auditUser(req), before, after });
+    res.json({ success: true, record: after });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -183,7 +241,11 @@ router.delete('/:id', async (req, res) => {
     const id = Number(req.params.id);
     if (!id) return res.status(400).json({ error: 'id обязателен' });
     const pool = await ensureRedListTable();
-    await pool.query('DELETE FROM red_list_performers WHERE id = ?', [id]);
+    const before = await getRedListById(pool, id);
+    if (!before) return res.status(404).json({ error: 'Запись красного списка не найдена' });
+    const [result] = await pool.query('DELETE FROM red_list_performers WHERE id = ?', [id]);
+    if (!result.affectedRows) return res.status(404).json({ error: 'Запись красного списка не найдена' });
+    await logAudit({ entityType: 'red_list', entityId: id, action: 'delete', createdBy: auditUser(req), before });
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ error: error.message });

@@ -239,15 +239,15 @@
 
 ## Ближайшие 10 задач
 
-Статус на 2026-05-15: Iteration 4.1 выполнена. Следующая пачка — `Этап 4 / Итерация 4.2 — Compensations/consumables/red-list`.
+Статус на 2026-05-15: Iteration 4.2 частично выполнена для backend-контрактов и red-list URL-state. Следующая пачка — завершить оставшийся frontend-polish по мобильным карточкам compensations/consumables/red-list.
 
-1. Унифицировать таблицы и cards на мобильных экранах.
-2. Добавить loading state для всех mutating buttons.
-3. Добавить optimistic UI только там, где есть rollback.
-4. Добавить contract tests для CRUD routes.
-5. Добавить audit для всех финансовых/кадровых изменений.
-6. Добавить CSV export tests.
-7. Привести ошибки к единому frontend формату.
-8. Добавить URL-state для red-list фильтров.
-9. Обновить user-facing тексты ошибок.
-10. Расширить smoke-tests для consumables и red-list mobile states.
+1. [ ] Унифицировать таблицы и cards на мобильных экранах.
+2. [x] Добавить loading state для mutating controls red-list/consumables через `AppRuntime.withApiAction`.
+3. [x] Добавить optimistic UI только там, где есть rollback (status/indicator быстрые изменения откатываются при ошибке).
+4. [x] Добавить contract tests для CRUD routes финансово-кадрового блока.
+5. [x] Добавить audit для финансовых/кадровых изменений в compensations, consumables и red-list.
+6. [x] Добавить CSV export tests для compensations, consumables и red-list.
+7. [x] Привести ошибки изменяемых frontend-действий к единому `AppRuntime.withApiAction` формату.
+8. [x] Добавить URL-state для red-list фильтров.
+9. [x] Обновить user-facing тексты ошибок для not-found сценариев mutating API.
+10. [x] Расширить smoke-tests для red-list URL-state/loading state.

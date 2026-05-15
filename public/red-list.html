@@ -42,6 +42,7 @@
 
 <script src="/shared-menu.js"></script>
 <script src="/apiClient.js"></script>
+<script src="/url-state.js"></script>
 <script src="/ui-utils.js"></script>
 <script src="/frontend-api.js"></script>
 <script>
@@ -90,6 +91,7 @@ function mountPage(host){
   state.set(host, ctx);
   ctx.els.filterSpec.innerHTML = '<option value="">Все специализации</option>' + SPECIALIZATIONS.map(x=>`<option>${escapeHtml(x)}</option>`).join('');
   ctx.els.filterIndicator.innerHTML = '<option value="">Все индикаторы</option>' + optionList(INDICATORS);
+  readRedListState(ctx);
   ctx.els.specialization.innerHTML = '<option value="">Специализация</option>' + SPECIALIZATIONS.map(x=>`<option>${escapeHtml(x)}</option>`).join('');
   ctx.els.indicator.innerHTML = '<option value="">Категория индикатора</option>' + optionList(INDICATORS);
   host.querySelector('[data-open-modal]').addEventListener('click', () => openModal(ctx));
@@ -99,7 +101,7 @@ function mountPage(host){
   ctx.els.retry.addEventListener('click', () => loadRecords(ctx));
   ctx.els.table.addEventListener('change', (event) => {
     const select = event.target.closest('[data-live-indicator]');
-    if(select) updateIndicator(ctx, Number(select.dataset.liveIndicator), select.value);
+    if(select) updateIndicator(ctx, Number(select.dataset.liveIndicator), select.value, select);
   });
   ctx.els.table.addEventListener('click', (event) => {
     const editBtn = event.target.closest('[data-edit]');
@@ -108,9 +110,19 @@ function mountPage(host){
     if(deleteBtn) deleteRecord(ctx, Number(deleteBtn.dataset.delete), deleteBtn);
   });
   [ctx.els.q, ctx.els.filterSpec, ctx.els.filterIndicator].forEach(el => el.addEventListener('input', () => render(ctx)));
+  [ctx.els.filterSpec, ctx.els.filterIndicator].forEach(el => el.addEventListener('change', () => render(ctx)));
   loadRecords(ctx);
 }
 
+function readRedListState(ctx){
+  const urlState = window.UrlState?.read(['rq','rs','ri']) || {};
+  ctx.els.q.value = urlState.rq || '';
+  ctx.els.filterSpec.value = urlState.rs || '';
+  ctx.els.filterIndicator.value = urlState.ri || '';
+}
+function writeRedListState(ctx){
+  if (window.UrlState?.write) window.UrlState.write({ rq: ctx.els.q.value.trim(), rs: ctx.els.filterSpec.value, ri: ctx.els.filterIndicator.value });
+}
 function setHidden(element, hidden){ if(element) element.classList.toggle('is-hidden', Boolean(hidden)); }
 function setTableStatus(ctx, text, type = ''){
   ctx.els.tableStatus.textContent = text;
@@ -145,6 +157,7 @@ function filteredRecords(ctx){
 }
 
 function render(ctx){
+  writeRedListState(ctx);
   const rows = filteredRecords(ctx);
   const emptyRow = '<tr><td colspan="6">Нет записей по выбранным фильтрам</td></tr>';
   ctx.els.table.innerHTML = '<tr><th></th><th>ФИО</th><th>Специализация</th><th>Причина</th><th>Категория</th><th></th></tr>' + (rows.length ? rows.map(item => {
@@ -202,14 +215,14 @@ async function saveRecord(ctx){
     setMessage(ctx, error.message || 'Ошибка сохранения');
   }
 }
-async function updateIndicator(ctx, id, indicator){
+async function updateIndicator(ctx, id, indicator, select){
   const current = ctx.records.find(item => item.id === id);
   if(!current) return;
   const previous = current.indicator;
   current.indicator = indicator;
   render(ctx);
   try {
-    await withApiAction(() => apiJson(`/api/red-list/${id}/indicator`, {method:'PATCH', body:{indicator}}), { loadingText: 'Обновляем...' });
+    await withApiAction(() => apiJson(`/api/red-list/${id}/indicator`, {method:'PATCH', body:{indicator}}), { button: select, loadingText: 'Обновляем...' });
     await loadRecords(ctx);
   } catch (error) {
     current.indicator = previous;
