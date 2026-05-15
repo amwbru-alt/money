@@ -7,6 +7,122 @@ const {
   appendNewByDisplayNumber
 } = require('./nrpService');
 
+
+const MAX_NRP_PAGE_SIZE = 500;
+const TAB_STATUSES = {
+  tracker: 'tracker',
+  pending_tracker: 'pending_tracker',
+  observed: 'observed',
+  important: 'important',
+  archived: 'archived',
+  unprocessed: 'new',
+  all: ''
+};
+const SEARCH_COLUMNS = ['display_number', 'place_name', 'address', 'reason', 'tracker', 'status', 'franchisee_name', 'b2b', 'created_by'];
+
+function normalizeListParams({ page = 1, size = 200, tab = 'tracker', query = '' } = {}) {
+  const safePage = Math.max(1, Number(page) || 1);
+  const safeSize = Math.max(1, Math.min(MAX_NRP_PAGE_SIZE, Number(size) || 200));
+  const safeTab = Object.prototype.hasOwnProperty.call(TAB_STATUSES, tab) ? tab : 'tracker';
+  return { page: safePage, size: safeSize, tab: safeTab, query: String(query || '').trim() };
+}
+
+function statusForTab(tab) {
+  return TAB_STATUSES[tab] || TAB_STATUSES.tracker;
+}
+
+function matchesTab(record, tab, query = '') {
+  if (query) return true;
+  const status = statusForTab(tab);
+  if (!status) return true;
+  return (record.processingStatus || '') === status;
+}
+
+function matchesSearch(record, query = '') {
+  if (!query) return true;
+  const normalized = query.toLowerCase();
+  return [record.displayNumber, record.placeName, record.address, record.reason, record.tracker, record.status, record.franchiseeName, record.b2b, record.createdBy]
+    .map((value) => String(value || '').toLowerCase())
+    .join(' ')
+    .includes(normalized);
+}
+
+function buildWhere({ tab, query, includeDeleted = false }) {
+  const clauses = [];
+  const params = [];
+  if (!includeDeleted) clauses.push('deleted_at IS NULL');
+  const tabStatus = statusForTab(tab);
+  if (!query && tabStatus) {
+    clauses.push('processing_status = ?');
+    params.push(tabStatus);
+  } else if (query) {
+    const like = `%${query}%`;
+    clauses.push(`(${SEARCH_COLUMNS.map((column) => `${column} LIKE ?`).join(' OR ')})`);
+    SEARCH_COLUMNS.forEach(() => params.push(like));
+  }
+  return { where: clauses.length ? `WHERE ${clauses.join(' AND ')}` : '', params };
+}
+
+function emptyCounts() {
+  return { tracker: 0, pending_tracker: 0, observed: 0, important: 0, archived: 0, unprocessed: 0 };
+}
+
+function countsFromRecords(records) {
+  return records.reduce((counts, record) => {
+    const status = record.processingStatus || 'new';
+    const tab = Object.entries(TAB_STATUSES).find(([, value]) => value && value === status)?.[0];
+    if (tab) counts[tab] += 1;
+    return counts;
+  }, emptyCounts());
+}
+
+async function countTabs(pool) {
+  const counts = emptyCounts();
+  const [rows] = await pool.query('SELECT processing_status, COUNT(*) AS count FROM nrp_records WHERE deleted_at IS NULL GROUP BY processing_status');
+  rows.forEach((row) => {
+    const tab = Object.entries(TAB_STATUSES).find(([, status]) => status && status === row.processing_status)?.[0];
+    if (tab) counts[tab] = Number(row.count || 0);
+  });
+  return counts;
+}
+
+async function listPage(options = {}) {
+  const params = normalizeListParams(options);
+  const pool = await getRepositoryPool();
+  if (!pool) {
+    const all = await listActiveRecords({ sorted: false });
+    const filtered = all.filter((record) => matchesTab(record, params.tab, params.query) && matchesSearch(record, params.query));
+    const total = filtered.length;
+    const pages = Math.max(1, Math.ceil(total / params.size));
+    const page = Math.min(params.page, pages);
+    const offset = (page - 1) * params.size;
+    return { items: filtered.slice(offset, offset + params.size), page, size: params.size, total, pages, filters: { tab: params.tab, query: params.query }, counts: countsFromRecords(all) };
+  }
+  const { where, params: whereParams } = buildWhere(params);
+  const [[{ total }]] = await pool.query(`SELECT COUNT(*) AS total FROM nrp_records ${where}`, whereParams);
+  const safeTotal = Number(total || 0);
+  const pages = Math.max(1, Math.ceil(safeTotal / params.size));
+  const page = Math.min(params.page, pages);
+  const offset = (page - 1) * params.size;
+  const [rows] = await pool.query(
+    `SELECT * FROM nrp_records ${where} ORDER BY updated_at DESC, created_at DESC, display_number ASC LIMIT ? OFFSET ?`,
+    [...whereParams, params.size, offset]
+  );
+  return { items: rows.map(rowToRecord), page, size: params.size, total: safeTotal, pages, filters: { tab: params.tab, query: params.query }, counts: await countTabs(pool) };
+}
+
+async function listForExport(options = {}) {
+  const params = normalizeListParams({ ...options, size: MAX_NRP_PAGE_SIZE });
+  const pool = await getRepositoryPool();
+  if (!pool) {
+    const all = await listActiveRecords({ sorted: false });
+    return all.filter((record) => matchesTab(record, params.tab, params.query) && matchesSearch(record, params.query));
+  }
+  const { where, params: whereParams } = buildWhere(params);
+  const [rows] = await pool.query(`SELECT * FROM nrp_records ${where} ORDER BY updated_at DESC, created_at DESC, display_number ASC`, whereParams);
+  return rows.map(rowToRecord);
+}
+
 const NRP_COLUMNS = [
   'display_number', 'place_name', 'address', 'vending_type', 'cells_total',
   'last_disconnection', 'days_offline', 'franchisee_name', 'b2b', 'reason',
@@ -263,5 +379,9 @@ module.exports = {
   softDeleteRecord,
   restoreRecord,
   appendNewRecords,
+  listPage,
+  listForExport,
+  normalizeListParams,
+  MAX_NRP_PAGE_SIZE,
   getStorageStatus
 };

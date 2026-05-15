@@ -66,6 +66,23 @@ function buildBalloonContent(point) {
   return `<strong>Аппарат ${point.displayNumber}</strong><br/>Перезарядок: ${point.count}<br/><ul>${buildPointDetailsHtml(point)}</ul>`;
 }
 
+
+function buildLegendDetails(counts, rawCount = counts.length, hiddenByMinCount = 0) {
+  const min = counts[0] || 0;
+  const median = counts.length ? counts[Math.floor(counts.length / 2)] : 0;
+  const max = counts[counts.length - 1] || 0;
+  const hiddenText = hiddenByMinCount > 0 ? `; скрыто фильтром: ${hiddenByMinCount}` : '';
+  return `
+    <span><b>Показано точек:</b> ${counts.length} из ${rawCount}${hiddenText}</span>
+    <span><b>min ${min}</b> — минимум операций на одной отображаемой точке</span>
+    <span><b>median ${median}</b> — медианное значение: у половины точек операций не больше этого числа</span>
+    <span><b>max ${max}</b> — пик операций на одной точке</span>
+    <span><span class="heatmap-dot heatmap-dot-low">●</span> низкая активность: 1–5 операций</span>
+    <span><span class="heatmap-dot heatmap-dot-mid">●</span> средняя активность: 6–10 операций</span>
+    <span><span class="heatmap-dot heatmap-dot-high">●</span> высокая активность: 11+ операций</span>
+  `;
+}
+
 function buildGeoJsonDescription(point) {
   const byFio = new Map();
   (point.details || []).forEach((item) => {
@@ -192,8 +209,7 @@ async function initHeatmap(){
       const statusText = emptyPolygon ? `Файл: ${data.operationsFile}.${polygonText}${coverageText}${minCountText} По выбранному полигону аппараты не найдены. Обновлено: ${formatDateTime()}.` : `Файл: ${data.operationsFile}.${polygonText}${coverageText}${minCountText} Операций: ${data.totalOperations}. Пик по точке: ${data.maxCount || 0}. Обновлено: ${formatDateTime()}.`;
       setStatus(meta, statusText, emptyPolygon ? 'error' : 'success');
       const counts=data.points.map(p=>p.count).sort((a,b)=>a-b);
-      const mid=counts.length?counts[Math.floor(counts.length/2)]:0;
-      if(legend) legend.textContent=`min ${counts[0]||0} · median ${mid} · max ${counts[counts.length-1]||0}`;
+      if(legend) legend.innerHTML=buildLegendDetails(counts, rawPoints.length, hiddenByMinCount);
       ymaps.ready(()=>{
         if(!map) {
           const savedView = restoreMapView();

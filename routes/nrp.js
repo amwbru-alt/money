@@ -122,16 +122,10 @@ function filterNrpRecords(records, { tab = 'tracker', query = '' } = {}) {
 router.get('/', async (req, res) => {
     try {
         const storage = await nrpRepository.getStorageStatus();
-        const records = await nrpRepository.listActiveRecords();
-        const page = Math.max(1, Number(req.query.page || 1));
-        const size = Math.max(1, Math.min(500, Number(req.query.size || records.length || 1)));
-        const offset = (page - 1) * size;
-        const paged = records.slice(offset, offset + size);
-        const usePagination = req.query.page || req.query.size;
+        const page = await nrpRepository.listPage({ page: req.query.page, size: req.query.size, tab: req.query.tab, query: req.query.q || req.query.search });
         res.setHeader('X-NRP-Data-Source', storage.source);
-        console.log(`📤 GET /api/nrp: returning ${usePagination ? paged.length : records.length} records from ${storage.source}`);
-        if (usePagination) return res.json({ items: paged, page, size, total: records.length, pages: Math.ceil(records.length / size) });
-        res.json(records);
+        console.log(`📤 GET /api/nrp: returning ${page.items.length}/${page.total} records from ${storage.source}`);
+        res.json({ ...page, source: storage.source });
     } catch (error) {
         console.error('❌ Error in GET /:', error.message);
         sendNrpError(res, error, req.file?.originalname);
@@ -318,20 +312,11 @@ router.get('/template.csv', (req, res) => {
 router.get('/download', async (req, res) => {
 
     try {
-        const records = await nrpRepository.listActiveRecords();
-        const requestTab = String(req.query.tab || '').trim();
-        const shouldExportAll = !requestTab || requestTab === 'all';
-        const filtered = shouldExportAll
-            ? records.filter((record) => matchesNrpSearch(record, String(req.query.q || req.query.search || '').trim()))
-            : filterNrpRecords(records, {
-                tab: requestTab,
-                query: req.query.q || req.query.search
-            });
+        const requestTab = String(req.query.tab || 'all').trim();
+        const filtered = await nrpRepository.listForExport({ tab: requestTab, query: req.query.q || req.query.search });
         const csv = toCsv(filtered);
         const suffix = new Date().toISOString().slice(0, 10);
-        const tabName = shouldExportAll
-            ? 'all'
-            : ({ tracker: 'tracker', pending_tracker: 'pending_tracker', observed: 'observed', important: 'important', archived: 'archived', unprocessed: 'new' }[requestTab] || 'tracker');
+        const tabName = ({ all: 'all', tracker: 'tracker', pending_tracker: 'pending_tracker', observed: 'observed', important: 'important', archived: 'archived', unprocessed: 'new' }[requestTab] || 'tracker');
         res.setHeader('Content-Type', 'text/csv; charset=utf-8');
         res.setHeader('Content-Disposition', `attachment; filename="nrp_${tabName}_${suffix}.csv"`);
         res.send(csv);

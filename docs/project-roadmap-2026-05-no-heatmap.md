@@ -102,16 +102,18 @@
 
 ### Итерация 2.2 — Server-side filtering
 
-1. Перенести pagination NRP в SQL.
-2. Перенести search/filter/tab selection в SQL.
-3. Добавить индексы под `deleted_at`, `processing_status`, `display_number`, `created_by`.
-4. Ограничить максимальный размер страницы на backend.
-5. Добавить response meta: `page`, `size`, `total`, `pages`, `filters`.
-6. Обновить frontend NRP под новый контракт.
-7. Добавить skeleton/loading state для NRP таблиц при смене page/tab.
-8. Добавить тесты на фильтры и pagination.
-9. Проверить CSV export на больших выборках.
-10. Обновить документацию NRP API.
+Статус на 2026-05-15: выполнено в текущей итерации.
+
+1. [x] Перенести pagination NRP в SQL.
+2. [x] Перенести search/filter/tab selection в SQL.
+3. [x] Добавить индексы под `deleted_at`, `processing_status`, `display_number`, `created_by`.
+4. [x] Ограничить максимальный размер страницы на backend.
+5. [x] Добавить response meta: `page`, `size`, `total`, `pages`, `filters`.
+6. [x] Обновить frontend NRP под новый контракт.
+7. [x] Добавить skeleton/loading state для NRP таблиц при смене page/tab.
+8. [x] Добавить тесты на фильтры и pagination.
+9. [x] Проверить CSV export на больших выборках.
+10. [x] Обновить документацию NRP API.
 
 ## Этап 3 — Расписание, задачи и зоны
 
@@ -231,15 +233,15 @@
 
 ## Ближайшие 10 задач
 
-Статус на 2026-05-15: Iteration 2.1 выполнена. Следующая пачка — `Этап 2 / Итерация 2.2 — Server-side filtering`.
+Статус на 2026-05-15: Iteration 2.2 выполнена. Следующая пачка — `Этап 3 / Итерация 3.1 — Schedule UX/API`.
 
-1. Перенести pagination NRP в SQL.
-2. Перенести search/filter/tab selection в SQL.
-3. Добавить индексы под `deleted_at`, `processing_status`, `display_number`, `created_by`.
-4. Ограничить максимальный размер страницы на backend.
-5. Добавить response meta: `page`, `size`, `total`, `pages`, `filters`.
-6. Обновить frontend NRP под новый контракт.
-7. Добавить skeleton/loading state для NRP таблиц при смене page/tab.
-8. Добавить тесты на фильтры и pagination.
-9. Проверить CSV export на больших выборках.
-10. Обновить документацию NRP API.
+1. Документировать формат `workshifts_*.csv` и fallback-источники.
+2. Добавить диагностику источника расписания в UI: local/remote/cache.
+3. Добавить backend endpoint `/api/bookings/source` для статуса CSV-источника.
+4. Добавить retry/refresh state при ошибке загрузки удалённого CSV.
+5. Добавить contract test для remote workshifts listing.
+6. Добавить unit tests для `workshiftsSource` edge cases.
+7. Разделить render schedule table/mobile cards на отдельные frontend helpers.
+8. Добавить URL-state для роли и даты расписания.
+9. Добавить smoke-test schedule frontend.
+10. Обновить mobile checklist для schedule.

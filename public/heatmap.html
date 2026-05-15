@@ -24,7 +24,14 @@
       <button id="retryHeatmapBtn" class="nrp-btn heatmap-btn is-hidden" type="button">Повторить загрузку</button>
     </div>
     <div id="meta" class="heatmap-status" role="status" aria-live="polite">Загрузка...</div>
-    <div class="heatmap-legend">Легенда: <span id="legendText"><span class="heatmap-dot heatmap-dot-low">●</span> низкая · <span class="heatmap-dot heatmap-dot-mid">●</span> средняя · <span class="heatmap-dot heatmap-dot-high">●</span> высокая</span></div>
+    <div class="heatmap-legend" aria-live="polite">
+      <div class="heatmap-legend-title">Легенда и статистика отображаемых точек</div>
+      <div id="legendText" class="heatmap-legend-details">
+        <span><span class="heatmap-dot heatmap-dot-low">●</span> низкая: 1–5 операций на точке</span>
+        <span><span class="heatmap-dot heatmap-dot-mid">●</span> средняя: 6–10 операций</span>
+        <span><span class="heatmap-dot heatmap-dot-high">●</span> высокая: 11+ операций</span>
+      </div>
+    </div>
   </div>
   <div id="heatmapMap"></div>
 </div>

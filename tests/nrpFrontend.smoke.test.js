@@ -14,6 +14,7 @@ assert.ok(html.includes('id="editCurrentStatus"'));
 assert.ok(html.includes('id="editDataSource"'));
 assert.ok(html.includes('.nrp-modal-overlay.open { display:block; }'));
 assert.ok(html.includes('.nrp-drawer.open { display:block; }'));
+assert.ok(html.includes('.nrp-table.nrp-loading'));
 assert.ok(shellJs.includes("el.classList.toggle('open', !shouldHide)"));
 assert.ok(js.includes("if (event.key !== 'Escape') return;"));
 assert.ok(js.includes("const actions = ["));
@@ -36,7 +37,10 @@ assert.ok(js.includes("AppUI.notifyByType('✅ Изменения сохране
 assert.ok(js.includes('Попробуйте сбросить фильтры или изменить вкладку'));
 assert.ok(js.includes('await withNrpAction(async () => {'));
 assert.ok(js.includes('function updateNrpPaginationInfo()'));
-assert.ok(js.includes("setTableStatus(`Показано записей: ${filtered.length}`)"));
+assert.ok(js.includes('setNrpLoadingState(true)'));
+assert.ok(js.includes('new URLSearchParams({ page: String(nrpPage), size: String(nrpPageSize), tab: activeTab, q: query })'));
+assert.ok(js.includes('nrpTotalPages = data.pages || 1'));
+assert.ok(js.includes("setTableStatus(`Показано записей: ${filtered.length} из ${data.total || filtered.length}`)"));
 assert.ok(js.includes("setTableStatus(`Ошибка загрузки: ${e?.message || 'неизвестно'}`)"));
 assert.ok(!js.includes('.onclick'));
 

@@ -6,10 +6,16 @@ const dbModulePath = path.resolve(__dirname, '../services/db.js');
 const authModulePath = path.resolve(__dirname, '../services/authService.js');
 
 const originalConsoleError = console.error;
+const originalConsoleLog = console.log;
 console.error = (...args) => {
   const message = String(args[0] || '');
   if (message.includes('❌ Error in POST /:') || message.includes('❌ Error in PUT /:')) return;
   originalConsoleError(...args);
+};
+console.log = (...args) => {
+  const message = String(args[0] || '');
+  if (message.includes('📤 GET /api/nrp:')) return;
+  originalConsoleLog(...args);
 };
 
 const records = new Map();
@@ -70,6 +76,15 @@ const fakePool = {
       return [auditLogs.filter((log) => log.entity_type === params[0] && log.entity_id === params[1]).slice(0, params[2])];
     }
 
+    if (/SELECT COUNT\(\*\) AS total FROM nrp_records/i.test(normalized)) {
+      const rows = [...records.values()].filter((row) => !row.deleted_at && (!/processing_status = \?/i.test(normalized) || row.processing_status === params[0]));
+      return [[{ total: rows.length }]];
+    }
+    if (/SELECT processing_status, COUNT\(\*\) AS count FROM nrp_records/i.test(normalized)) {
+      const grouped = new Map();
+      [...records.values()].filter((row) => !row.deleted_at).forEach((row) => grouped.set(row.processing_status, (grouped.get(row.processing_status) || 0) + 1));
+      return [[...grouped.entries()].map(([processing_status, count]) => ({ processing_status, count }))];
+    }
     if (/SELECT \* FROM nrp_records WHERE display_number = \? AND deleted_at IS NULL LIMIT 1/i.test(normalized)) {
       const row = records.get(params[0]);
       return [[row && !row.deleted_at ? row : undefined].filter(Boolean)];
@@ -79,7 +94,10 @@ const fakePool = {
       return [[row].filter(Boolean)];
     }
     if (/SELECT \* FROM nrp_records WHERE deleted_at IS NULL/i.test(normalized)) {
-      return [[...records.values()].filter((row) => !row.deleted_at)];
+      let rows = [...records.values()].filter((row) => !row.deleted_at);
+      if (/processing_status = \?/i.test(normalized)) rows = rows.filter((row) => row.processing_status === params[0]);
+      if (/LIMIT \?/i.test(normalized)) rows = rows.slice(params[params.length - 1], params[params.length - 2] + params[params.length - 1]);
+      return [rows];
     }
     if (/SELECT \* FROM nrp_records ORDER BY/i.test(normalized)) {
       return [[...records.values()]];
@@ -126,6 +144,10 @@ const app = express();
 app.use(express.json());
 app.use((req, _res, next) => { req.authUser = { login: 'admin', role: 'admin' }; next(); });
 app.use('/api/nrp', nrpRouter);
+
+records.set('200', { ...rowFromValues(['200', 'Точка 200', 'Адрес 200', '', '', '', '', '', '', 'Причина', '', '', 'pending_tracker', '', 0, 0, 1, 0, 'admin', null, null]), updated_at: '2026-05-15T00:01:00.000Z' });
+records.set('201', { ...rowFromValues(['201', 'Важная точка', 'Особый адрес', '', '', '', '', '', '', 'Важно', '', '', 'important', '', 0, 1, 0, 0, 'manager', null, null]), updated_at: '2026-05-15T00:01:01.000Z' });
+records.set('202', { ...rowFromValues(['202', 'Архив', 'Адрес 202', '', '', '', '', '', '', '', '', '', 'archived', '', 0, 0, 0, 0, 'manager', null, null]), updated_at: '2026-05-15T00:01:02.000Z' });
 
 function listen(app) {
   return new Promise((resolve) => {
@@ -179,6 +201,20 @@ async function request(baseUrl, route, options = {}) {
     assert.ok(res.data.logs.some((log) => log.action === 'status_change_new_to_tracker'));
     assert.ok(res.data.logs.some((log) => log.action === 'soft_delete'));
     assert.ok(res.data.logs.some((log) => log.action === 'restore'));
+
+
+    res = await request(baseUrl, '/api/nrp?tab=pending_tracker&page=1&size=1');
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.data.items.length, 1);
+    assert.strictEqual(res.data.items[0].displayNumber, '200');
+    assert.strictEqual(res.data.total, 1);
+    assert.deepStrictEqual(res.data.filters, { tab: 'pending_tracker', query: '' });
+    assert.ok(res.data.counts.pending_tracker >= 1);
+
+    res = await request(baseUrl, '/api/nrp?tab=important&q=Особый&page=1&size=5');
+    assert.strictEqual(res.status, 200);
+    assert.ok(res.data.items.some((item) => item.displayNumber === '201'));
+    assert.strictEqual(res.data.filters.query, 'Особый');
   } finally {
     server.close();
   }

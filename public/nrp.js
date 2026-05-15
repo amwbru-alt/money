@@ -156,6 +156,10 @@ function setTableStatus(text){
     const status = document.getElementById('nrpTableStatus');
     if (status) status.textContent = text || '';
 }
+function setNrpLoadingState(isLoading){
+    document.getElementById('nrpTable')?.classList.toggle('nrp-loading', Boolean(isLoading));
+    document.getElementById('nrpTableDesktop')?.classList.toggle('nrp-loading', Boolean(isLoading));
+}
 function updateNrpPaginationInfo() {
     const text = `${nrpPage}/${nrpTotalPages}`;
     const mobile = document.getElementById('nrpPageInfo');
@@ -229,35 +233,30 @@ async function renderTables() {
   if (t1) t1.innerHTML = '<tr><td colspan="9">Загрузка...</td></tr>';
   if (t2) t2.innerHTML = '<tr><td colspan="9">Загрузка...</td></tr>';
   setTableStatus('Загрузка данных...');
+  setNrpLoadingState(true);
   try {
-    const data = await AppApi.getJson('/api/nrp');
-    nrpDataSourceLabel = 'актуальные данные';
-    nrpRecordsCache = Array.isArray(data) ? data : (data.items || []);
-
     const query = (document.getElementById('searchDisplayDesktop')?.value || document.getElementById('searchDisplayMobile')?.value || '').trim();
     writeNrpStateToUrl(query);
-    const tabMatches = {
-        tracker: (r) => statusOf(r) === 'tracker',
-        pending_tracker: (r) => statusOf(r) === 'pending_tracker',
-        observed: (r) => statusOf(r) === 'observed',
-        important: (r) => statusOf(r) === 'important',
-        archived: (r) => statusOf(r) === 'archived',
-        unprocessed: (r) => statusOf(r) === 'new'
-    };
-    Object.entries(tabMatches).forEach(([tab, matcher]) => {
-        document.querySelectorAll(`[data-count="${tab}"]`).forEach((el) => { el.textContent = data.filter(matcher).length; });
-    });
-    const source = query ? data : data.filter(tabMatches[activeTab] || tabMatches.tracker);
-    const filtered = source.filter((r) => matchesNrpSearch(r, query));
-    nrpTotalPages = 1;
-    updateNrpPaginationInfo();
-    const withTracker = data.filter(tabMatches.tracker).length;
+    const params = new URLSearchParams({ page: String(nrpPage), size: String(nrpPageSize), tab: activeTab, q: query });
+    const data = await apiJson(`/api/nrp?${params.toString()}`);
+    nrpDataSourceLabel = data.source ? `источник: ${data.source}` : 'актуальные данные';
+    nrpRecordsCache = data.items || [];
+    nrpPage = data.page || nrpPage;
+    nrpTotalPages = data.pages || 1;
 
-    const pendingTracker = data.filter(tabMatches.pending_tracker).length;
-    const observedCount = data.filter(tabMatches.observed).length;
-    const importantCount = data.filter(tabMatches.important).length;
-    const archivedCount = data.filter(tabMatches.archived).length;
-    const newCount = data.filter(tabMatches.unprocessed).length;
+    const counts = data.counts || {};
+    Object.entries(counts).forEach(([tab, count]) => {
+        document.querySelectorAll(`[data-count="${tab}"]`).forEach((el) => { el.textContent = count; });
+    });
+    const filtered = nrpRecordsCache;
+    updateNrpPaginationInfo();
+    const withTracker = counts.tracker || 0;
+
+    const pendingTracker = counts.pending_tracker || 0;
+    const observedCount = counts.observed || 0;
+    const importantCount = counts.important || 0;
+    const archivedCount = counts.archived || 0;
+    const newCount = counts.unprocessed || 0;
     const stats = document.getElementById('apStats');
     if (stats) stats.innerHTML = `<span>С трекером <b>${withTracker}</b></span><span>Ждут трекер <b>${pendingTracker}</b></span><span>Наблюдать <b>${observedCount}</b></span><span>Важные <b>${importantCount}</b></span><span>Архив <b>${archivedCount}</b></span><span>Новые <b>${newCount}</b></span>`;
     const mobileStats = document.getElementById('nrpMobileStats');
@@ -297,6 +296,7 @@ async function renderTables() {
       if (t2) t2.innerHTML = empty;
       setTableStatus('Нет данных по текущему фильтру');
       updateNrpPaginationInfo();
+      attachActionHandlers();
       return;
     }
 
@@ -356,7 +356,7 @@ async function renderTables() {
 
     if (t1) t1.innerHTML = mobileHtml;
     if (t2) t2.innerHTML = html;
-    setTableStatus(`Показано записей: ${filtered.length}`);
+    setTableStatus(`Показано записей: ${filtered.length} из ${data.total || filtered.length}`);
     updateNrpPaginationInfo();
 
     // Привязываем обработчики кнопок
@@ -369,6 +369,8 @@ async function renderTables() {
     if (t2) t2.innerHTML = errorHtml;
     setTableStatus(`Ошибка загрузки: ${e?.message || 'неизвестно'}`);
     updateNrpPaginationInfo();
+  } finally {
+    setNrpLoadingState(false);
   }
 }
 
@@ -622,7 +624,7 @@ async function refreshStorageSourceHint() {
 function downloadNrp() {
     const doneLoading = AppUI.setLoading(document.getElementById('downloadBtnDesktop') || document.getElementById('downloadBtnMobile'), 'Формируем CSV...');
     setTimeout(doneLoading, 1200);
-    const params = new URLSearchParams();
+    const params = new URLSearchParams({ tab: activeTab });
     const query = currentNrpSearchQuery();
     if (query) params.set('q', query);
     window.location.href = `/api/nrp/download?${params.toString()}`;
@@ -632,9 +634,9 @@ async function editRow(displayNumber) {
     const fromCache = (nrpRecordsCache || []).find((r) => (r.displayNumber || '') === displayNumber);
     let row = fromCache;
     if (!row) {
-        const payload = await AppApi.getJson('/api/nrp');
+        const payload = await apiJson(`/api/nrp?${new URLSearchParams({ page: '1', size: String(nrpPageSize), tab: 'all', q: displayNumber }).toString()}`);
         nrpDataSourceLabel = 'перезагружено из API';
-        const items = Array.isArray(payload) ? payload : (payload.items || []);
+        const items = payload.items || [];
         nrpRecordsCache = items;
         row = items.find((r) => (r.displayNumber || '') === displayNumber);
     }
