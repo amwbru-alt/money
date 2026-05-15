@@ -1,0 +1,239 @@
+# Дорожная карта проекта без изменений тепловой карты
+
+Обновлено: 2026-05-15
+
+## Границы документа
+
+Эта дорожная карта описывает развитие проекта **без работ по модулю тепловой карты**. На время выполнения этой карты запрещены изменения в:
+
+- `public/heatmap.html`
+- `public/heatmap.js`
+- `routes/heatmap.js`
+- `services/heatmapService.js`
+- `tests/heatmap*.test.js`
+- heatmap-секции `public/style.css`, если изменение не является глобальным и не влияет на карту
+
+Если появляется критичный дефект тепловой карты, его нужно оформлять отдельной задачей/веткой и не смешивать с этой дорожной картой.
+
+## Стратегические цели на 6 недель
+
+1. **Стабилизировать бизнес-критичные сценарии**: NRP, расписание, зарплата, настройки пользователей, заявки публичной формы.
+2. **Снизить риск регрессий** через smoke/contract tests для страниц и API, которые активно меняются.
+3. **Убрать legacy-паттерны frontend**: inline handlers, ручные `innerHTML`-таблицы без делегирования, разрозненные API helpers.
+4. **Укрепить backend-целостность**: транзакции, точечные SQL-операции, единый формат ошибок, audit для ключевых действий.
+5. **Подготовить проект к регулярным релизам**: health-check, runbook, чеклист деплоя и rollback.
+
+## Текущий статус
+
+### Уже сделано
+
+- Большие frontend-файлы начали разделяться на отдельные assets: `salary.css`, `salary.js`, `schedule-utils.js`, `nrp-shell.js`.
+- Для нескольких страниц заменены inline/legacy handlers на `addEventListener` и делегирование.
+- Для settings добавлены loading-состояния и отдельный smoke-test.
+- Workshifts source logic вынесена из маршрута в сервис.
+
+### Главные оставшиеся риски
+
+- NRP всё ещё нуждается в усилении целостности данных и защите от параллельных перезаписей.
+- На части legacy-страниц ещё много ручной сборки HTML и слабых contract tests.
+- API возвращают ошибки в разных форматах, из-за чего UI вынужден по-разному нормализовать ошибки.
+- Нет единого operational health-check и runbook для восстановления после неудачной миграции/деплоя.
+
+## Принцип выполнения
+
+Работа выполняется итерациями по **10 задач**. Каждая итерация должна:
+
+- не затрагивать тепловую карту;
+- завершаться зелёным `npm test`;
+- добавлять или обновлять smoke/unit test при изменении поведения;
+- иметь маленький, читаемый PR с понятным scope;
+- не смешивать frontend-polish, backend-миграции и UX-эксперименты без необходимости.
+
+## Этап 1 — Frontend hardening без тепловой карты
+
+Цель: закрыть самые дешёвые источники UI-регрессий.
+
+### Итерация 1.1 — UI-события и состояния
+
+1. Убрать оставшиеся inline handlers на legacy-страницах, кроме явно замороженной тепловой карты.
+2. Перевести таблицы settings, tasks, consumables, red-list на единый подход к делегированию действий.
+3. Добавить единые loading/empty/error rows для таблиц tasks и consumables.
+4. Добавить `aria-live` для статусов загрузки на страницах tasks, settings, report-form-admin.
+5. Добавить фокус-возврат после закрытия modal/drawer в tasks и settings.
+6. Проверить `Esc`-закрытие всех modal/drawer сценариев, кроме тепловой карты.
+7. Убрать прямое управление `style.display` в новых изменяемых frontend-файлах.
+8. Добавить smoke-test для tasks frontend.
+9. Добавить smoke-test для settings frontend расширенный: loading, delegated handlers, no `.onclick`.
+10. Обновить mobile UX checklist по факту закрытых пунктов.
+
+### Итерация 1.2 — API helper consolidation
+
+1. Зафиксировать целевой frontend API helper: `apiClient` + `AppRuntime.withApiAction`.
+2. Перевести settings на общий helper с единым timeout/error handling.
+3. Перевести tasks на общий helper.
+4. Перевести consumables на общий helper.
+5. Перевести red-list на общий helper.
+6. Убрать дублирующие локальные `apiJson` там, где они больше не нужны.
+7. Добавить единый `normalizeApiError` для HTTP 400/401/403/404/409/500.
+8. Добавить UI-тексты для auth/permission ошибок.
+9. Обновить smoke tests под новый helper.
+10. Зафиксировать frontend API conventions в `docs/frontend-api-conventions.md`.
+
+## Этап 2 — NRP: целостность и масштабируемость
+
+Цель: сделать NRP устойчивым к росту данных и одновременной работе пользователей.
+
+### Итерация 2.1 — Repository layer
+
+1. Ввести `services/nrpRepository.js` для SQL-операций NRP.
+2. Заменить full-table rewrite на точечный `INSERT`/`UPDATE`/soft-delete.
+3. Обернуть bulk upload в транзакцию.
+4. Добавить `updated_at`/version в API responses.
+5. Добавить optimistic locking для редактирования записи.
+6. Перевести history endpoint на выборку по `entity_type/entity_id` в SQL.
+7. Добавить contract tests для create/update/delete/restore.
+8. Добавить тест на конфликт параллельного изменения.
+9. Добавить audit action names для ключевых переходов статуса.
+10. Подготовить миграцию и rollback-инструкцию.
+
+### Итерация 2.2 — Server-side filtering
+
+1. Перенести pagination NRP в SQL.
+2. Перенести search/filter/tab selection в SQL.
+3. Добавить индексы под `deleted_at`, `processing_status`, `display_number`, `created_by`.
+4. Ограничить максимальный размер страницы на backend.
+5. Добавить response meta: `page`, `size`, `total`, `pages`, `filters`.
+6. Обновить frontend NRP под новый контракт.
+7. Добавить skeleton/loading state для NRP таблиц при смене page/tab.
+8. Добавить тесты на фильтры и pagination.
+9. Проверить CSV export на больших выборках.
+10. Обновить документацию NRP API.
+
+## Этап 3 — Расписание, задачи и зоны
+
+Цель: сделать расписание и задачи предсказуемыми для администраторов и операторов.
+
+### Итерация 3.1 — Schedule UX/API
+
+1. Документировать формат `workshifts_*.csv` и fallback-источники.
+2. Добавить диагностику источника расписания в UI: local/remote/cache.
+3. Добавить backend endpoint `/api/bookings/source` для статуса CSV-источника.
+4. Добавить retry/refresh state при ошибке загрузки удалённого CSV.
+5. Добавить contract test для remote workshifts listing.
+6. Добавить unit tests для `workshiftsSource` edge cases.
+7. Разделить render schedule table/mobile cards на отдельные frontend helpers.
+8. Добавить URL-state для роли и даты расписания.
+9. Добавить smoke-test schedule frontend.
+10. Обновить mobile checklist для schedule.
+
+### Итерация 3.2 — Tasks consistency
+
+1. Ввести enum/справочник статусов задач.
+2. Добавить server-side validation для create/update tasks.
+3. Добавить audit для create/update/delete/sync задач.
+4. Добавить permissions guard для tasks, если модуль должен быть управляемым правами.
+5. Перенести фильтрацию tasks в query-state helper полностью.
+6. Добавить CSV import preview для tasks.
+7. Добавить contract tests для tasks CRUD.
+8. Добавить smoke-test для tasks UI.
+9. Улучшить empty/error/retry states.
+10. Документировать tasks API.
+
+## Этап 4 — Salary, compensations, consumables, red-list
+
+Цель: привести финансово-операционные страницы к единому качеству UI и тестов.
+
+### Итерация 4.1 — Salary
+
+1. Разделить `salary.js` на `salary-api.js`, `salary-render.js`, `salary-events.js`.
+2. Убрать глобальные mutable-переменные, где их можно заменить state object.
+3. Добавить smoke-test salary frontend.
+4. Добавить тест на CSV download fallback.
+5. Добавить явную валидацию типа файла и размера до upload.
+6. Добавить drag/drop keyboard alternative.
+7. Показать источник ставок зарплаты и дату обновления.
+8. Добавить frontend empty/error state для результатов расчёта.
+9. Добавить backend contract test для `/api/salary/upload`.
+10. Документировать формат CSV зарплаты.
+
+### Итерация 4.2 — Compensations/consumables/red-list
+
+1. Унифицировать таблицы и cards на мобильных экранах.
+2. Добавить smoke-tests для consumables и red-list с no-inline-handler проверками.
+3. Добавить loading state для всех mutating buttons.
+4. Добавить optimistic UI только там, где есть rollback.
+5. Добавить contract tests для CRUD routes.
+6. Добавить audit для всех финансовых/кадровых изменений.
+7. Добавить CSV export tests.
+8. Привести ошибки к единому frontend формату.
+9. Добавить URL-state для red-list фильтров.
+10. Обновить user-facing тексты ошибок.
+
+## Этап 5 — Публичная форма и админка заявок
+
+Цель: повысить надёжность публичного входа данных и администрирования заявок.
+
+### Итерация 5.1 — Public form hardening
+
+1. Добавить rate limit на public submit.
+2. Проверить ограничения upload types/size на backend.
+3. Добавить user-friendly ошибки upload validation.
+4. Добавить статусы заявки: new/in_progress/done/rejected.
+5. Добавить audit для изменения статуса заявки.
+6. Добавить фильтр по статусу в админке.
+7. Добавить bulk export с учетом фильтров.
+8. Добавить smoke-test public form upload states.
+9. Добавить contract tests для submit/config/export.
+10. Документировать lifecycle заявки.
+
+## Этап 6 — Security и доступы
+
+Цель: снизить риски вокруг cookie-auth, uploads и прав.
+
+1. Добавить CSRF protection для mutating routes.
+2. Проверить module guards для всех страниц и API.
+3. Ограничить `/uploads` объектными правами или signed URLs.
+4. Добавить audit export/download действий.
+5. Добавить session invalidation после смены пароля.
+6. Добавить защиту от деактивации последнего admin.
+7. Добавить policy для Basic Auth: где разрешён и как отключается.
+8. Перейти от inline CSP exceptions к nonce/hash стратегии поэтапно.
+9. Добавить security checklist в PR template/runbook.
+10. Добавить tests для permission denied сценариев.
+
+## Этап 7 — Observability и эксплуатация
+
+Цель: сделать проблемы видимыми до обращения пользователей.
+
+1. Добавить `/health` endpoint: app, DB, migrations, filesystem paths.
+2. Добавить `/ready` endpoint для деплоя.
+3. Ввести request id и structured logs.
+4. Добавить логирование длительности CSV parsing/upload операций.
+5. Добавить runbook деплоя.
+6. Добавить runbook rollback.
+7. Добавить runbook восстановления БД и uploads.
+8. Добавить checklist миграций.
+9. Добавить мониторинг failed login/rate limit/audit write failures.
+10. Документировать переменные окружения.
+
+## Definition of Done для каждой итерации
+
+- `npm test` проходит локально и в CI.
+- Изменения не затрагивают тепловую карту, если задача не оформлена отдельно.
+- Для нового поведения есть smoke/unit/contract test или явное объяснение, почему тест не нужен.
+- Все новые UI-действия имеют loading/error/empty state.
+- Нет новых inline `onclick`, browser `alert/confirm`, несанкционированных `style=` в изменяемых страницах.
+- Обновлена документация, если изменился контракт API или пользовательский flow.
+
+## Ближайшие 10 задач
+
+1. Добавить smoke-test для salary frontend.
+2. Добавить smoke-test для schedule frontend.
+3. Добавить smoke-test для tasks frontend.
+4. Перевести tasks mutating buttons на `withApiAction`.
+5. Добавить delegated handlers для tasks table actions.
+6. Добавить loading state для zone add/delete в settings уже покрыть расширенным тестом.
+7. Документировать frontend API helper conventions.
+8. Добавить contract tests для tasks CRUD.
+9. Начать `nrpRepository.js` с read-only методов.
+10. Подготовить черновик runbook деплоя и rollback.
