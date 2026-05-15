@@ -49,7 +49,6 @@ async function loadUsers() {
         <td><button class="settings-btn secondary" type="button" data-save>Сохранить</button></td>
       </tr>`).join('');
     document.getElementById('usersBody').innerHTML = rows || '<tr><td colspan="6">Пользователей нет</td></tr>';
-    document.querySelectorAll('[data-save]').forEach((btn) => btn.addEventListener('click', saveUser));
   } catch (error) {
     document.getElementById('usersBody').innerHTML = `<tr><td colspan="6">${escapeHtml(error.message)}</td></tr>`;
   }
@@ -62,6 +61,7 @@ function escapeHtml(value) {
 document.getElementById('createUserForm').addEventListener('submit', async (event) => {
   event.preventDefault();
   setMessage('');
+  const doneLoading = AppUI.setLoading(event.submitter, 'Добавляем...');
   try {
     await apiJson('/api/settings/users', {
       method: 'POST',
@@ -80,6 +80,8 @@ document.getElementById('createUserForm').addEventListener('submit', async (even
     await loadAudit();
   } catch (error) {
     setMessage(error.message, 'error');
+  } finally {
+    doneLoading();
   }
 });
 
@@ -118,6 +120,7 @@ async function saveUser(event) {
 
 document.getElementById('changePasswordForm').addEventListener('submit', async (event) => {
   event.preventDefault();
+  const doneLoading = AppUI.setLoading(event.submitter, 'Меняем...');
   try {
     await apiJson('/api/me/password', {
       method: 'PUT',
@@ -131,6 +134,8 @@ document.getElementById('changePasswordForm').addEventListener('submit', async (
     setMessage('Пароль изменен', 'ok');
   } catch (error) {
     setMessage(error.message, 'error');
+  } finally {
+    doneLoading();
   }
 });
 
@@ -145,6 +150,7 @@ async function loadSalarySettings() {
 
 document.getElementById('salarySettingsForm').addEventListener('submit', async (event) => {
   event.preventDefault();
+  const doneLoading = AppUI.setLoading(event.submitter, 'Сохраняем...');
   try {
     const payload = Object.fromEntries(['courierRate','engineeringRate','moverRate','iotRate','moverFixedPay','moverFixedMin','moverFixedMax'].map((id) => [id, Number(document.getElementById(id).value)]));
     await apiJson('/api/settings/salary-settings', {
@@ -156,6 +162,8 @@ document.getElementById('salarySettingsForm').addEventListener('submit', async (
     await loadAudit();
   } catch (error) {
     setMessage(error.message, 'error');
+  } finally {
+    doneLoading();
   }
 });
 
@@ -178,7 +186,6 @@ async function loadZones() {
         <td>${Number.isInteger(Number(zone.id)) ? `<button class="settings-danger-btn" type="button" data-delete-zone>Удалить</button>` : '<span class="settings-subtitle">Базовая зона</span>'}</td>
       </tr>`).join('');
     document.getElementById('zonesBody').innerHTML = rows || '<tr><td colspan="3">Зон пока нет</td></tr>';
-    document.querySelectorAll('[data-delete-zone]').forEach((btn) => btn.addEventListener('click', deleteZone));
   } catch (error) {
     document.getElementById('zonesBody').innerHTML = `<tr><td colspan="3">${escapeHtml(error.message)}</td></tr>`;
   }
@@ -189,6 +196,7 @@ document.getElementById('zoneFilterRole').addEventListener('change', loadZones);
 document.getElementById('zoneForm').addEventListener('submit', async (event) => {
   event.preventDefault();
   setZonesMessage('');
+  const doneLoading = AppUI.setLoading(event.submitter, 'Добавляем...');
   try {
     await apiJson('/api/bookings/schedule/zones', {
       method: 'POST',
@@ -201,6 +209,8 @@ document.getElementById('zoneForm').addEventListener('submit', async (event) => 
     await loadAudit();
   } catch (error) {
     setZonesMessage(error.message, 'error');
+  } finally {
+    doneLoading();
   }
 });
 
@@ -241,6 +251,17 @@ async function loadAudit() {
     document.getElementById('auditBody').innerHTML = `<tr><td colspan="6">${escapeHtml(error.message)}</td></tr>`;
   }
 }
+
+
+document.getElementById('usersBody').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-save]');
+  if (button) saveUser({ currentTarget: button });
+});
+
+document.getElementById('zonesBody').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-delete-zone]');
+  if (button) deleteZone({ currentTarget: button });
+});
 
 async function initSettingsPage() {
   await loadUsers();
