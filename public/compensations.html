@@ -295,11 +295,14 @@
   function renderResults(root, data) {
     const dayCards = data.days.map(day => `<div class="daily-card"><div class="daily-date"><span>📅 ${formatDate(day.date)}</span><span>${money(day.totalAmount)}</span></div><div class="daily-stats">${day.records.map(item => `<div class="daily-stat"><span><strong>${escapeHtml(item.fio)}</strong><br>${escapeHtml(item.specialization)} · ${escapeHtml(item.reason)}</span><span>${money(item.amount)}</span></div>`).join('')}</div></div>`).join('');
     const categoryHeaders = REASONS.map(reason => `<th>${escapeHtml(reason)}</th>`).join('');
-    const employees = data.employees.map(item => `<tr><td><strong>${escapeHtml(item.fio)}</strong></td><td>${escapeHtml(item.specialization)}</td>${REASONS.map(reason => `<td>${money((item.categories && item.categories[reason]) || 0)}</td>`).join('')}<td><strong>${money(item.totalAmount)}</strong></td></tr>`).join('');
-    const reasons = data.reasons.map(item => `<tr><td>${escapeHtml(item.reason)}</td><td>${item.count}</td><td><strong>${money(item.totalAmount)}</strong></td></tr>`).join('');
+    const employees = data.employees.map(item => {
+      const categoryCells = REASONS.map(reason => `<td data-label="${escapeHtml(reason)}">${money((item.categories && item.categories[reason]) || 0)}</td>`).join('');
+      return `<tr><td data-label="ФИО"><strong>${escapeHtml(item.fio)}</strong></td><td data-label="Роль">${escapeHtml(item.specialization)}</td>${categoryCells}<td data-label="Итого"><strong>${money(item.totalAmount)}</strong></td></tr>`;
+    }).join('');
+    const reasons = data.reasons.map(item => `<tr><td data-label="За что">${escapeHtml(item.reason)}</td><td data-label="Начислений">${item.count}</td><td data-label="Сумма"><strong>${money(item.totalAmount)}</strong></td></tr>`).join('');
     root.querySelector('#resultsContainer').innerHTML = `<div class="table-salary-container"><div class="daily-details"><div class="daily-title">Детализация по дням</div><div class="daily-grid">${dayCards || '<div class="daily-card">Нет компенсаций за выбранный период</div>'}</div></div></div>
-      <br><div class="table-salary-container"><div class="table-salary-wrapper"><table class="salary-table"><thead><tr><th>ФИО</th><th>Роль</th>${categoryHeaders}<th>Итого</th></tr></thead><tbody>${employees || `<tr><td colspan="${REASONS.length + 3}">Нет данных</td></tr>`}</tbody></table></div></div>
-      <br><div class="table-salary-container"><div class="table-salary-wrapper"><table class="salary-table"><thead><tr><th>За что</th><th>Начислений</th><th>Сумма</th></tr></thead><tbody>${reasons || '<tr><td colspan="3">Нет данных</td></tr>'}</tbody></table></div></div>`;
+      <br><div class="table-salary-container"><div class="table-salary-wrapper"><table class="salary-table finance-mobile-table"><thead><tr><th>ФИО</th><th>Роль</th>${categoryHeaders}<th>Итого</th></tr></thead><tbody>${employees || `<tr class="finance-empty-row"><td colspan="${REASONS.length + 3}">Нет данных</td></tr>`}</tbody></table></div></div>
+      <br><div class="table-salary-container"><div class="table-salary-wrapper"><table class="salary-table finance-mobile-table"><thead><tr><th>За что</th><th>Начислений</th><th>Сумма</th></tr></thead><tbody>${reasons || '<tr class="finance-empty-row"><td colspan="3">Нет данных</td></tr>'}</tbody></table></div></div>`;
   }
 
   function mountVisiblePage() {

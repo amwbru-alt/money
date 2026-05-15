@@ -239,9 +239,9 @@
 
 ## Ближайшие 10 задач
 
-Статус на 2026-05-15: Iteration 4.2 частично выполнена для backend-контрактов и red-list URL-state. Следующая пачка — завершить оставшийся frontend-polish по мобильным карточкам compensations/consumables/red-list.
+Статус на 2026-05-15: Iteration 4.2 выполнена. Следующая пачка — `Этап 5 / Итерация 5.1 — Public form hardening`.
 
-1. [ ] Унифицировать таблицы и cards на мобильных экранах.
+1. [x] Унифицировать таблицы и cards на мобильных экранах через общий `finance-mobile-table` паттерн.
 2. [x] Добавить loading state для mutating controls red-list/consumables через `AppRuntime.withApiAction`.
 3. [x] Добавить optimistic UI только там, где есть rollback (status/indicator быстрые изменения откатываются при ошибке).
 4. [x] Добавить contract tests для CRUD routes финансово-кадрового блока.

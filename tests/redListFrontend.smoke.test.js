@@ -12,6 +12,9 @@ assert.ok(html.includes('data-retry'));
 assert.ok(html.includes('role="status" aria-live="polite"'));
 assert.ok(html.includes('role="dialog" aria-modal="true"'));
 assert.ok(html.includes('class="red-modal-footer"'));
+assert.ok(html.includes('finance-mobile-table'));
+assert.ok(html.includes('data-label="Категория"'));
+assert.ok(html.includes('finance-empty-row'));
 assert.ok(html.includes('data-go="/compensations"'));
 assert.ok(html.includes('const apiJson = (url, options = {}) => AppRuntime.apiJson(url, options);'));
 assert.ok(html.includes('const withApiAction = (action, options = {}) => AppRuntime.withApiAction(action, options);'));
@@ -34,5 +37,6 @@ assert.ok(!html.includes('AppApi.request'));
 assert.ok(!html.includes("querySelectorAll('[data-live-indicator]')"));
 assert.ok(css.includes('.red-modal-footer'));
 assert.ok(css.includes('.red-status.is-error'));
+assert.ok(css.includes('.finance-mobile-table td[data-label]::before'));
 
 console.log('redListFrontend.smoke.test.js passed');

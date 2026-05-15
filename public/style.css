@@ -1854,3 +1854,16 @@ textarea:focus,
 .adm-stat-row.is-clickable { cursor: pointer; }
 
 .adm-toast.is-success{background:#1f9d55}.adm-toast.is-error{background:#c62828}
+
+/* Shared mobile table cards for finance/HR modules */
+@media(max-width:768px){
+  .finance-mobile-table thead{display:none}
+  .finance-mobile-table,.finance-mobile-table tbody,.finance-mobile-table tr,.finance-mobile-table td{display:block;width:100%;box-sizing:border-box}
+  .finance-mobile-table tr{background:#fff;border:1px solid var(--border-color);border-radius:14px;margin-bottom:10px;padding:10px;box-shadow:var(--shadow-sm)}
+  .finance-mobile-table td{border-bottom:0;padding:7px 0}
+  .finance-mobile-table td[data-label]::before{content:attr(data-label);display:block;margin-bottom:3px;color:var(--text-secondary);font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.02em}
+  .finance-mobile-table td[data-actions]{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .finance-mobile-table td[data-actions]::before{flex:0 0 100%}
+  .finance-mobile-table select{width:100%;min-width:0}
+  .finance-empty-row td::before{content:''}
+}

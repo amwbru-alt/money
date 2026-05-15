@@ -13,10 +13,13 @@ assert.ok(html.includes("modal?.classList.add('open')"));
 assert.ok(html.includes("overlay?.classList.remove('open')"));
 assert.ok(html.includes("AppApi.getJson(`/api/compensations/stats"));
 assert.ok(html.includes("AppApi.request('/api/compensations'"));
+assert.ok(html.includes('salary-table finance-mobile-table'));
+assert.ok(html.includes('data-label="ФИО"'));
 assert.ok(html.includes("event.key === 'Escape'"));
 assert.ok(!html.includes('onclick='));
 assert.ok(!html.includes('style.display'));
 assert.ok(!html.includes('fetch('));
 assert.ok(css.includes('button.mobile-nav-item'));
+assert.ok(css.includes('.finance-mobile-table td[data-label]::before'));
 
 console.log('compensationsFrontend.smoke.test.js passed');
