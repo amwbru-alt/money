@@ -24,12 +24,8 @@ function setMessage(text, type = '') {
   el.className = `settings-message ${type}`.trim();
 }
 
-async function apiJson(url, options = {}) {
-  const method = options.method || 'GET';
-  const body = options.body ? JSON.parse(options.body) : undefined;
-  const headers = options.headers || {};
-  return apiClient.json(url, { method, body, headers });
-}
+const apiJson = (url, options = {}) => AppRuntime.apiJson(url, options);
+const withApiAction = (action, options = {}) => AppRuntime.withApiAction(action, options);
 
 async function loadUsers() {
   try {
@@ -61,9 +57,8 @@ function escapeHtml(value) {
 document.getElementById('createUserForm').addEventListener('submit', async (event) => {
   event.preventDefault();
   setMessage('');
-  const doneLoading = AppUI.setLoading(event.submitter, 'Добавляем...');
   try {
-    await apiJson('/api/settings/users', {
+    await withApiAction(() => apiJson('/api/settings/users', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -72,7 +67,7 @@ document.getElementById('createUserForm').addEventListener('submit', async (even
         role: document.getElementById('newRole').value,
         permissions: rolePermissions[document.getElementById('newRole').value]
       })
-    });
+    }), { button: event.submitter, loadingText: 'Добавляем...' });
     event.target.reset();
     document.getElementById('newRole').value = 'manager';
     setMessage('Пользователь добавлен', 'ok');
@@ -80,8 +75,6 @@ document.getElementById('createUserForm').addEventListener('submit', async (even
     await loadAudit();
   } catch (error) {
     setMessage(error.message, 'error');
-  } finally {
-    doneLoading();
   }
 });
 
@@ -100,42 +93,36 @@ async function saveUser(event) {
   if (row.dataset.currentRole === 'admin' && payload.role !== 'admin') {
     if (!(await AppUI.confirmDanger('Изменить роль администратора?'))) return;
   }
-  const doneLoading = AppUI.setLoading(event.currentTarget, 'Сохраняем...');
   try {
-    await apiJson(`/api/settings/users/${row.dataset.userId}`, {
+    await withApiAction(() => apiJson(`/api/settings/users/${row.dataset.userId}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
-    });
+    }), { button: event.currentTarget, loadingText: 'Сохраняем...' });
     setMessage('Изменения сохранены', 'ok');
     await loadUsers();
     await loadAudit();
   } catch (error) {
     setMessage(error.message, 'error');
-  } finally {
-    doneLoading();
   }
 }
 
 
 document.getElementById('changePasswordForm').addEventListener('submit', async (event) => {
   event.preventDefault();
-  const doneLoading = AppUI.setLoading(event.submitter, 'Меняем...');
   try {
-    await apiJson('/api/me/password', {
+    await withApiAction(() => apiJson('/api/me/password', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         currentPassword: document.getElementById('currentPassword').value,
         newPassword: document.getElementById('myNewPassword').value
       })
-    });
+    }), { button: event.submitter, loadingText: 'Меняем...' });
     event.target.reset();
     setMessage('Пароль изменен', 'ok');
   } catch (error) {
     setMessage(error.message, 'error');
-  } finally {
-    doneLoading();
   }
 });
 
@@ -150,20 +137,17 @@ async function loadSalarySettings() {
 
 document.getElementById('salarySettingsForm').addEventListener('submit', async (event) => {
   event.preventDefault();
-  const doneLoading = AppUI.setLoading(event.submitter, 'Сохраняем...');
   try {
     const payload = Object.fromEntries(['courierRate','engineeringRate','moverRate','iotRate','moverFixedPay','moverFixedMin','moverFixedMax'].map((id) => [id, Number(document.getElementById(id).value)]));
-    await apiJson('/api/settings/salary-settings', {
+    await withApiAction(() => apiJson('/api/settings/salary-settings', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
-    });
+    }), { button: event.submitter, loadingText: 'Сохраняем...' });
     setMessage('Ставки зарплаты сохранены', 'ok');
     await loadAudit();
   } catch (error) {
     setMessage(error.message, 'error');
-  } finally {
-    doneLoading();
   }
 });
 
@@ -196,37 +180,31 @@ document.getElementById('zoneFilterRole').addEventListener('change', loadZones);
 document.getElementById('zoneForm').addEventListener('submit', async (event) => {
   event.preventDefault();
   setZonesMessage('');
-  const doneLoading = AppUI.setLoading(event.submitter, 'Добавляем...');
   try {
-    await apiJson('/api/bookings/schedule/zones', {
+    await withApiAction(() => apiJson('/api/bookings/schedule/zones', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: document.getElementById('zoneName').value, roleType: document.getElementById('zoneRole').value })
-    });
+    }), { button: event.submitter, loadingText: 'Добавляем...' });
     document.getElementById('zoneName').value = '';
     setZonesMessage('Зона добавлена', 'ok');
     await loadZones();
     await loadAudit();
   } catch (error) {
     setZonesMessage(error.message, 'error');
-  } finally {
-    doneLoading();
   }
 });
 
 async function deleteZone(event) {
   const row = event.currentTarget.closest('tr');
   if (!(await AppUI.confirmDanger('Удалить зону из расписания?'))) return;
-  const doneLoading = AppUI.setLoading(event.currentTarget, 'Удаляем...');
   try {
-    await apiJson(`/api/bookings/schedule/zones/${row.dataset.zoneId}`, { method: 'DELETE' });
+    await withApiAction(() => apiJson(`/api/bookings/schedule/zones/${row.dataset.zoneId}`, { method: 'DELETE' }), { button: event.currentTarget, loadingText: 'Удаляем...' });
     setZonesMessage('Зона удалена', 'ok');
     await loadZones();
     await loadAudit();
   } catch (error) {
     setZonesMessage(error.message, 'error');
-  } finally {
-    doneLoading();
   }
 }
 

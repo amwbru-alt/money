@@ -68,16 +68,18 @@
 
 ### Итерация 1.2 — API helper consolidation
 
-1. Зафиксировать целевой frontend API helper: `apiClient` + `AppRuntime.withApiAction`.
-2. Перевести settings на общий helper с единым timeout/error handling.
-3. Перевести tasks на общий helper.
-4. Перевести consumables на общий helper.
-5. Перевести red-list на общий helper.
-6. Убрать дублирующие локальные `apiJson` там, где они больше не нужны.
-7. Добавить единый `normalizeApiError` для HTTP 400/401/403/404/409/500.
-8. Добавить UI-тексты для auth/permission ошибок.
-9. Обновить smoke tests под новый helper.
-10. Зафиксировать frontend API conventions в `docs/frontend-api-conventions.md`.
+Статус на 2026-05-15: выполнено в текущей итерации.
+
+1. [x] Зафиксировать целевой frontend API helper: `apiClient` + `AppRuntime.withApiAction`.
+2. [x] Перевести settings на общий helper с единым timeout/error handling.
+3. [x] Перевести tasks на общий helper.
+4. [x] Перевести consumables на общий helper.
+5. [x] Перевести red-list на общий helper.
+6. [x] Убрать дублирующие локальные `apiJson` там, где они больше не нужны.
+7. [x] Добавить единый `normalizeApiError` для HTTP 400/401/403/404/409/500.
+8. [x] Добавить UI-тексты для auth/permission ошибок.
+9. [x] Обновить smoke tests под новый helper.
+10. [x] Зафиксировать frontend API conventions в `docs/frontend-api-conventions.md`.
 
 ## Этап 2 — NRP: целостность и масштабируемость
 
@@ -227,15 +229,15 @@
 
 ## Ближайшие 10 задач
 
-Статус на 2026-05-15: выполнены в текущей итерации.
+Статус на 2026-05-15: предыдущая пачка и Iteration 1.2 выполнены. Следующая пачка — `Этап 2 / Итерация 2.1 — Repository layer`.
 
-1. [x] Добавить smoke-test для salary frontend.
-2. [x] Добавить smoke-test для schedule frontend.
-3. [x] Добавить smoke-test для tasks frontend.
-4. [x] Перевести tasks mutating buttons на `withApiAction`.
-5. [x] Добавить delegated handlers для tasks table actions.
-6. [x] Добавить loading state для zone add/delete в settings уже покрыть расширенным тестом.
-7. [x] Документировать frontend API helper conventions.
-8. [x] Добавить contract tests для tasks CRUD.
-9. [x] Начать `nrpRepository.js` с read-only методов.
-10. [x] Подготовить черновик runbook деплоя и rollback.
+1. Ввести SQL-методы в `services/nrpRepository.js` для create/update/soft-delete/restore.
+2. Заменить full-table rewrite для одиночного create на точечный INSERT.
+3. Заменить full-table rewrite для одиночного update на точечный UPDATE.
+4. Заменить full-table rewrite для delete/restore на soft-delete/restore UPDATE.
+5. Обернуть bulk upload NRP в транзакцию.
+6. Добавить `updated_at`/version в NRP API responses.
+7. Добавить optimistic locking для редактирования записи.
+8. Перевести history endpoint на выборку по entity type/id.
+9. Добавить contract tests для NRP create/update/delete/restore.
+10. Подготовить rollback-инструкцию для NRP repository изменений.

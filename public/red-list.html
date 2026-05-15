@@ -41,6 +41,7 @@
 </template>
 
 <script src="/shared-menu.js"></script>
+<script src="/apiClient.js"></script>
 <script src="/ui-utils.js"></script>
 <script src="/frontend-api.js"></script>
 <script>
@@ -57,6 +58,8 @@ function escapeHtml(str){return String(str||'').replace(/[&<>"']/g,m=>({'&':'&am
 function indicatorMeta(value){return INDICATORS.find(x=>x.value===value)||INDICATORS[2];}
 function optionList(items, selected){return items.map(item=>`<option value="${escapeHtml(item.value||item)}" ${(item.value||item)===selected?'selected':''}>${escapeHtml(item.label||item)}</option>`).join('');}
 function go(path){window.location.href=path;}
+const apiJson = (url, options = {}) => AppRuntime.apiJson(url, options);
+const withApiAction = (action, options = {}) => AppRuntime.withApiAction(action, options);
 
 function mountPage(host){
   if(!host || mountedHosts.has(host)) return;
@@ -94,6 +97,16 @@ function mountPage(host){
   ctx.els.overlay.addEventListener('click', (e) => { if(e.target === ctx.els.overlay) closeModal(ctx); });
   ctx.els.save.addEventListener('click', () => saveRecord(ctx));
   ctx.els.retry.addEventListener('click', () => loadRecords(ctx));
+  ctx.els.table.addEventListener('change', (event) => {
+    const select = event.target.closest('[data-live-indicator]');
+    if(select) updateIndicator(ctx, Number(select.dataset.liveIndicator), select.value);
+  });
+  ctx.els.table.addEventListener('click', (event) => {
+    const editBtn = event.target.closest('[data-edit]');
+    if(editBtn){ startEdit(ctx, Number(editBtn.dataset.edit)); return; }
+    const deleteBtn = event.target.closest('[data-delete]');
+    if(deleteBtn) deleteRecord(ctx, Number(deleteBtn.dataset.delete), deleteBtn);
+  });
   [ctx.els.q, ctx.els.filterSpec, ctx.els.filterIndicator].forEach(el => el.addEventListener('input', () => render(ctx)));
   loadRecords(ctx);
 }
@@ -110,7 +123,7 @@ async function loadRecords(ctx){
   setHidden(ctx.els.retry, true);
   setTableStatus(ctx, 'Загрузка красного списка...', 'loading');
   try {
-    const data = await AppApi.getJson('/api/red-list');
+    const data = await apiJson('/api/red-list');
     ctx.records = Array.isArray(data) ? data : [];
     render(ctx);
   } catch (error) {
@@ -139,9 +152,6 @@ function render(ctx){
     return `<tr data-row-id="${item.id}"><td><span class="indicator-dot ${meta.className}" title="${escapeHtml(meta.label)}"></span></td><td><strong>${escapeHtml(item.fio)}</strong></td><td>${escapeHtml(item.specialization)}</td><td>${escapeHtml(item.reason)}</td><td><select class="indicator-select" data-live-indicator="${item.id}">${optionList(INDICATORS, item.indicator)}</select></td><td><button class="edit-btn" data-edit="${item.id}" title="Редактировать">✎</button> <button class="delete-btn" data-delete="${item.id}" title="Удалить">🗑</button></td></tr>`;
   }).join('') : emptyRow);
   setTableStatus(ctx, rows.length ? `Показано записей: ${rows.length}` : 'Нет записей по выбранным фильтрам', 'success');
-  ctx.els.table.querySelectorAll('[data-live-indicator]').forEach(select => select.addEventListener('change', () => updateIndicator(ctx, Number(select.dataset.liveIndicator), select.value)));
-  ctx.els.table.querySelectorAll('[data-edit]').forEach(btn => btn.addEventListener('click', () => startEdit(ctx, Number(btn.dataset.edit))));
-  ctx.els.table.querySelectorAll('[data-delete]').forEach(btn => btn.addEventListener('click', () => deleteRecord(ctx, Number(btn.dataset.delete))));
 }
 
 function openModal(ctx){
@@ -183,18 +193,13 @@ async function saveRecord(ctx){
   setMessage(ctx, '');
   const url = ctx.editingId ? `/api/red-list/${ctx.editingId}` : '/api/red-list';
   const method = ctx.editingId ? 'PUT' : 'POST';
-  const restoreLoading = window.AppUI?.setLoading ? window.AppUI.setLoading(ctx.els.save, 'Сохраняем...') : () => {};
   try {
-    const result = await AppApi.request(url, {method, headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload(ctx))});
-    const data = result.data || {};
-    if(!result.ok || data.error){setMessage(ctx, data.error || 'Ошибка сохранения'); return;}
+    await withApiAction(() => apiJson(url, {method, body: payload(ctx)}), { button: ctx.els.save, loadingText: ctx.editingId ? 'Сохраняем...' : 'Добавляем...' });
     closeModal(ctx);
     AppUI.notify(ctx.editingId ? 'Запись обновлена' : 'Запись добавлена', 'success');
     await loadRecords(ctx);
   } catch (error) {
     setMessage(ctx, error.message || 'Ошибка сохранения');
-  } finally {
-    restoreLoading();
   }
 }
 async function updateIndicator(ctx, id, indicator){
@@ -204,8 +209,7 @@ async function updateIndicator(ctx, id, indicator){
   current.indicator = indicator;
   render(ctx);
   try {
-    const result = await AppApi.request(`/api/red-list/${id}/indicator`, {method:'PATCH', headers:{'Content-Type':'application/json'}, body: JSON.stringify({indicator})});
-    if(!result.ok) throw new Error(result.data?.error || 'Не удалось обновить категорию');
+    await withApiAction(() => apiJson(`/api/red-list/${id}/indicator`, {method:'PATCH', body:{indicator}}), { loadingText: 'Обновляем...' });
     await loadRecords(ctx);
   } catch (error) {
     current.indicator = previous;
@@ -213,12 +217,15 @@ async function updateIndicator(ctx, id, indicator){
     AppUI.notify(error.message || 'Не удалось обновить категорию','error');
   }
 }
-async function deleteRecord(ctx, id){
+async function deleteRecord(ctx, id, button){
   if(!(await AppUI.confirmDanger('Удалить исполнителя из красного списка?'))) return;
-  const result = await AppApi.request(`/api/red-list/${id}`, {method:'DELETE'});
-  if(!result.ok){ AppUI.notify(result.data?.error || 'Ошибка удаления','error'); return; }
-  AppUI.notify('Запись удалена', 'success');
-  await loadRecords(ctx);
+  try {
+    await withApiAction(() => apiJson(`/api/red-list/${id}`, {method:'DELETE'}), { button, loadingText: 'Удаляем...' });
+    AppUI.notify('Запись удалена', 'success');
+    await loadRecords(ctx);
+  } catch (error) {
+    AppUI.notify(error.message || 'Ошибка удаления','error');
+  }
 }
 
 function mountVisiblePage(){const isMobile = window.matchMedia('(max-width: 768px)').matches; mountPage(document.getElementById(isMobile ? 'redContentMobile' : 'redContentDesktop'));}
