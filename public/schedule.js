@@ -1,5 +1,5 @@
 const app = document.getElementById('scheduleApp');
-const state = { data: null, loading: false, pendingStatus: null };
+const state = { data: null, loading: false, pendingStatus: null, csvSource: null };
 
 async function apiJson(url, options = {}) {
   const method = options.method || 'GET';
@@ -10,8 +10,23 @@ async function apiJson(url, options = {}) {
 
 const { todayIso, addDaysIso, mondayOf, daysUntilWeekEnd, formatDay, dayName, escapeHtml, roleLabel, getSlotVisualState } = window.ScheduleUtils;
 
+function readScheduleStateFromUrl(){
+  const params = new URLSearchParams(window.location.search || '');
+  const role = params.get('role') === 'courier' ? 'courier' : 'engineer';
+  const start = /^\d{4}-\d{2}-\d{2}$/.test(params.get('start') || '') ? params.get('start') : mondayOf(todayIso());
+  return { role, start };
+}
+
+function writeScheduleStateToUrl(role, start){
+  const params = new URLSearchParams(window.location.search || '');
+  params.set('role', role);
+  params.set('start', start);
+  const next = `${window.location.pathname}?${params.toString()}`;
+  window.history.replaceState(null, '', next);
+}
+
 function renderShell(){
-  const start = mondayOf(todayIso());
+  const initialState = readScheduleStateFromUrl();
   app.innerHTML = `
     <section class="schedule-hero">
       <div class="schedule-hero-content">
@@ -24,8 +39,8 @@ function renderShell(){
     </section>
     <section class="schedule-controls">
       <div class="schedule-field"><label>Поиск ФИО</label><input id="scheduleSearch" placeholder="Введите имя исполнителя"></div>
-      <div class="schedule-field"><label>Тип слотов</label><select id="scheduleRole"><option value="engineer">Муверы/инженеры</option><option value="courier">Курьеры</option></select></div>
-      <div class="schedule-field"><label>Начало периода</label><input id="scheduleStart" type="date" value="${start}"></div>
+      <div class="schedule-field"><label>Тип слотов</label><select id="scheduleRole"><option value="engineer" ${initialState.role === 'engineer' ? 'selected' : ''}>Муверы/инженеры</option><option value="courier" ${initialState.role === 'courier' ? 'selected' : ''}>Курьеры</option></select></div>
+      <div class="schedule-field"><label>Начало периода</label><input id="scheduleStart" type="date" value="${initialState.start}"></div>
       <button class="schedule-btn" id="scheduleRefresh" type="button">Обновить</button>
       <button class="schedule-btn" id="openWorkerModal" type="button">Добавить работника</button>
     </section>
@@ -35,6 +50,8 @@ function renderShell(){
       <div class="schedule-stat"><div class="schedule-stat-label">Работают в первый день</div><div class="schedule-stat-value" data-stat="working">—</div><div class="schedule-stat-note">слот проставлен</div></div>
       <div class="schedule-stat"><div class="schedule-stat-label">Без слота в первый день</div><div class="schedule-stat-value" data-stat="off">—</div><div class="schedule-stat-note">выходной / нет графика</div></div>
     </section>
+    <div class="schedule-source" id="scheduleSourceStatus" role="status" aria-live="polite">Источник CSV: проверяем...</div>
+    <button class="schedule-source-retry" id="scheduleSourceRefresh" type="button" hidden>Повторить загрузку источника</button>
     <div class="schedule-mobile-summary" id="scheduleMobileSummary">Загрузка...</div>
     <div class="skeleton-wrap" id="scheduleSkeleton" hidden><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
     <div class="schedule-mobile-list" id="scheduleMobileList"></div>
@@ -74,6 +91,7 @@ function renderShell(){
       </div>
     </div>`;
   document.getElementById('scheduleRefresh').addEventListener('click', loadSchedule);
+  document.getElementById('scheduleSourceRefresh').addEventListener('click', loadSchedule);
   document.getElementById('scheduleRole').addEventListener('change', loadSchedule);
   document.getElementById('scheduleStart').addEventListener('change', loadSchedule);
   document.getElementById('scheduleSearch').addEventListener('input', renderData);
@@ -91,11 +109,32 @@ function setScheduleSkeletonVisible(visible){
   if (skeleton) skeleton.hidden = !visible;
 }
 
+function formatCsvSource(source){
+  if (!source) return 'Источник CSV: не определен';
+  const fileName = source.file?.name || 'файл не найден';
+  const labels = { local: 'локальный файл', remote: 'удаленный файл', cache: 'кэш', fallback: 'fallback bookings.csv' };
+  const updated = source.file?.mtime ? ` · обновлен ${new Date(source.file.mtime).toLocaleString('ru-RU')}` : '';
+  const error = source.error ? ` · ошибка источника: ${source.error}` : '';
+  return `Источник CSV: ${labels[source.source] || source.source} · ${fileName}${updated}${error}`;
+}
+
+function updateSourceStatus(source){
+  state.csvSource = source || null;
+  const status = document.getElementById('scheduleSourceStatus');
+  const retry = document.getElementById('scheduleSourceRefresh');
+  if (status) status.textContent = formatCsvSource(source);
+  if (retry) retry.hidden = !(source?.error || source?.source === 'fallback' || source?.source === 'cache');
+}
+
 async function loadSchedule(){
   const role = document.getElementById('scheduleRole').value;
   const start = document.getElementById('scheduleStart').value || mondayOf(todayIso());
+  writeScheduleStateToUrl(role, start);
   const error = document.getElementById('scheduleError');
+  const sourceRetry = document.getElementById('scheduleSourceRefresh');
+  if (sourceRetry) sourceRetry.disabled = true;
   error.classList.remove('show'); error.textContent = '';
+  updateSourceStatus({ source: 'loading', file: { name: 'загрузка...' } });
   document.getElementById('scheduleTable').innerHTML = '<tr><td class="schedule-empty">Загрузка расписания...</td></tr>';
   setScheduleSkeletonVisible(true);
   try{
@@ -103,13 +142,18 @@ async function loadSchedule(){
     const zoneDays = daysUntilWeekEnd(zoneStart);
     const data = await apiJson(`/api/bookings/schedule/range?roleType=${encodeURIComponent(role)}&start=${encodeURIComponent(start)}&days=7&zonesStart=${encodeURIComponent(zoneStart)}&zonesDays=${zoneDays}`);
     state.data = data;
+    updateSourceStatus(data.csvSource);
     renderData();
   }catch(err){
     UiFeedback.showApiError(err, error);
     error.classList.add('show');
     document.getElementById('scheduleTable').innerHTML = '<tr><td class="schedule-empty">Не удалось загрузить данные</td></tr>';
     document.getElementById('zonesPanel').innerHTML = '<div class="schedule-empty">Нет данных по зонам</div>';
+    const source = err?.data?.csvSource || state.csvSource || { source: 'unknown', error: err.message || 'Не удалось загрузить расписание' };
+    updateSourceStatus(source);
     setScheduleSkeletonVisible(false);
+  } finally {
+    if (sourceRetry) sourceRetry.disabled = false;
   }
 }
 
@@ -143,17 +187,29 @@ function renderData(){
   document.getElementById('scheduleCaption').textContent = `${roleLabel(data.roleType)} · ${formatDay(data.dates[0])} — ${formatDay(data.dates[data.dates.length-1])}`;
 
   const overlaps = collectOverlapZones(data, performers);
+  renderScheduleTable(data, performers, overlaps);
+  renderMobileCards(data, performers);
+  renderZones(data);
+}
+
+
+function buildScheduleTableHtml(data, performers, overlaps){
   const head = `<tr><th>ФИО</th>${data.dates.map((date)=>`<th><span class="schedule-day-head"><span class="schedule-day-name">${escapeHtml(dayName(date))}</span><span class="schedule-day-date">${escapeHtml(formatDay(date))}</span></span></th>`).join('')}</tr>`;
   const rows = performers.map((person)=>`<tr>
     <td class="schedule-person"><div class="schedule-person-name">${escapeHtml(person.fullname)}</div><div class="schedule-person-meta">${escapeHtml(person.role || roleLabel(data.roleType))} · ${person.workingDays}/7 дней</div></td>
     ${data.dates.map((date)=>renderDayCell(person, date, overlaps)).join('')}
   </tr>`).join('');
-  document.getElementById('scheduleTable').innerHTML = head + (rows || `<tr><td colspan="8" class="schedule-empty">По фильтру никого не найдено</td></tr>`);
-  document.querySelectorAll('[data-status-worker]').forEach((btn)=>btn.addEventListener('click',()=>saveDayStatus(btn)));
-  renderMobileCards(data, performers);
-  renderZones(data);
+  return head + (rows || `<tr><td colspan="8" class="schedule-empty">По фильтру никого не найдено</td></tr>`);
 }
 
+function attachDayStatusHandlers(){
+  document.querySelectorAll('[data-status-worker]').forEach((btn)=>btn.addEventListener('click',()=>saveDayStatus(btn)));
+}
+
+function renderScheduleTable(data, performers, overlaps){
+  document.getElementById('scheduleTable').innerHTML = buildScheduleTableHtml(data, performers, overlaps);
+  attachDayStatusHandlers();
+}
 
 function renderMobileCards(data, performers){
   const list = document.getElementById('scheduleMobileList');

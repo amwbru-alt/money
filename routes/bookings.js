@@ -8,7 +8,7 @@ const { getPool } = require('../services/db');
 const { canManageUsers } = require('../services/authService');
 const { ZONES_BY_ROLE, getAllowedZonesByRole, getShortZoneName, normalizeZone } = require('../config/zones');
 const DEFAULT_SCHEDULE_WORKERS = require('../config/defaultScheduleWorkers');
-const { findNewestLocalWorkshiftsFile, getRemoteWorkshiftsUrl, findNewestRemoteWorkshiftsFile, downloadRemoteWorkshiftsFile } = require('../services/workshiftsSource');
+const { findNewestLocalWorkshiftsFile, getRemoteWorkshiftsUrl, findNewestRemoteWorkshiftsFile, downloadRemoteWorkshiftsFile, fileMeta } = require('../services/workshiftsSource');
 
 function toDate(value) {
     const match = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -308,38 +308,79 @@ function requireAdmin(req, res) {
     return false;
 }
 
+function rememberCsvSource(app, payload) {
+    const meta = fileMeta(payload.path);
+    app.locals.workshiftsSourceStatus = {
+        source: payload.source,
+        label: payload.label,
+        remoteUrl: payload.remoteUrl || getRemoteWorkshiftsUrl() || '',
+        cachedFrom: payload.cachedFrom || '',
+        error: payload.error || '',
+        checkedAt: new Date().toISOString(),
+        file: meta
+    };
+    if (meta.exists) {
+        app.locals.lastResolvedCsvPath = payload.path;
+        app.locals.lastResolvedCsvSource = payload.source === 'cache' ? (payload.cachedFrom || 'cache') : payload.source;
+    }
+    return app.locals.workshiftsSourceStatus;
+}
+
 async function resolveBookingsCsvPath(app) {
     const fallback = app.locals.csvPath || path.join(__dirname, '../data/bookings.csv');
+    const remoteUrl = getRemoteWorkshiftsUrl();
 
     try {
         const localPath = findNewestLocalWorkshiftsFile(app);
         if (localPath) {
-            app.locals.lastResolvedCsvPath = localPath;
-            app.locals.lastResolvedCsvSource = 'local';
+            rememberCsvSource(app, { source: 'local', label: 'Локальный workshifts CSV', path: localPath, remoteUrl });
             return localPath;
         }
 
-        const remoteUrl = getRemoteWorkshiftsUrl();
         if (remoteUrl) {
             const newestRemoteUrl = await findNewestRemoteWorkshiftsFile(remoteUrl);
             if (newestRemoteUrl) {
                 const remotePath = await downloadRemoteWorkshiftsFile(newestRemoteUrl, app);
-                app.locals.lastResolvedCsvPath = remotePath;
-                app.locals.lastResolvedCsvSource = 'remote';
+                rememberCsvSource(app, { source: 'remote', label: 'Удаленный workshifts CSV', path: remotePath, remoteUrl: newestRemoteUrl });
                 return remotePath;
             }
         }
     } catch (e) {
         console.error('Ошибка поиска workshifts файла:', e.message);
+        app.locals.lastWorkshiftsSourceError = e.message;
     }
 
     if (app.locals.lastResolvedCsvPath && fs.existsSync(app.locals.lastResolvedCsvPath)) {
+        rememberCsvSource(app, {
+            source: 'cache',
+            label: 'Кэшированный workshifts CSV',
+            path: app.locals.lastResolvedCsvPath,
+            remoteUrl,
+            cachedFrom: app.locals.lastResolvedCsvSource || 'cache',
+            error: app.locals.lastWorkshiftsSourceError || ''
+        });
         return app.locals.lastResolvedCsvPath;
     }
 
+    rememberCsvSource(app, {
+        source: 'fallback',
+        label: 'Fallback bookings.csv',
+        path: fallback,
+        remoteUrl,
+        error: app.locals.lastWorkshiftsSourceError || ''
+    });
     return fallback;
 }
 
+
+router.get('/source', async (req, res) => {
+    try {
+        await resolveBookingsCsvPath(req.app);
+        res.json(req.app.locals.workshiftsSourceStatus || { source: 'unknown', file: fileMeta('') });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
 
 router.get('/schedule/workers', async (req, res) => {
     try {
@@ -511,6 +552,7 @@ router.get('/schedule/range', async (req, res) => {
             dates,
             performers,
             zones: scheduleZones,
+            csvSource: req.app.locals.workshiftsSourceStatus || null,
             stats: {
                 performers: performers.length,
                 workers: workers.length,

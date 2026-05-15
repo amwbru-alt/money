@@ -121,16 +121,18 @@
 
 ### Итерация 3.1 — Schedule UX/API
 
-1. Документировать формат `workshifts_*.csv` и fallback-источники.
-2. Добавить диагностику источника расписания в UI: local/remote/cache.
-3. Добавить backend endpoint `/api/bookings/source` для статуса CSV-источника.
-4. Добавить retry/refresh state при ошибке загрузки удалённого CSV.
-5. Добавить contract test для remote workshifts listing.
-6. Добавить unit tests для `workshiftsSource` edge cases.
-7. Разделить render schedule table/mobile cards на отдельные frontend helpers.
-8. Добавить URL-state для роли и даты расписания.
-9. Добавить smoke-test schedule frontend.
-10. Обновить mobile checklist для schedule.
+Статус на 2026-05-15: выполнено в текущей итерации.
+
+1. [x] Документировать формат `workshifts_*.csv` и fallback-источники.
+2. [x] Добавить диагностику источника расписания в UI: local/remote/cache.
+3. [x] Добавить backend endpoint `/api/bookings/source` для статуса CSV-источника.
+4. [x] Добавить retry/refresh state при ошибке загрузки удалённого CSV.
+5. [x] Добавить contract test для remote workshifts listing.
+6. [x] Добавить unit tests для `workshiftsSource` edge cases.
+7. [x] Разделить render schedule table/mobile cards на отдельные frontend helpers.
+8. [x] Добавить URL-state для роли и даты расписания.
+9. [x] Добавить smoke-test schedule frontend.
+10. [x] Обновить mobile checklist для schedule.
 
 ### Итерация 3.2 — Tasks consistency
 
@@ -233,15 +235,15 @@
 
 ## Ближайшие 10 задач
 
-Статус на 2026-05-15: Iteration 2.2 выполнена. Следующая пачка — `Этап 3 / Итерация 3.1 — Schedule UX/API`.
+Статус на 2026-05-15: Iteration 3.1 выполнена. Следующая пачка — `Этап 3 / Итерация 3.2 — Tasks consistency`.
 
-1. Документировать формат `workshifts_*.csv` и fallback-источники.
-2. Добавить диагностику источника расписания в UI: local/remote/cache.
-3. Добавить backend endpoint `/api/bookings/source` для статуса CSV-источника.
-4. Добавить retry/refresh state при ошибке загрузки удалённого CSV.
-5. Добавить contract test для remote workshifts listing.
-6. Добавить unit tests для `workshiftsSource` edge cases.
-7. Разделить render schedule table/mobile cards на отдельные frontend helpers.
-8. Добавить URL-state для роли и даты расписания.
-9. Добавить smoke-test schedule frontend.
-10. Обновить mobile checklist для schedule.
+1. Ввести enum/справочник статусов задач.
+2. Добавить server-side validation для create/update tasks.
+3. Добавить audit для create/update/delete/sync задач.
+4. Добавить permissions guard для tasks, если модуль должен быть управляемым правами.
+5. Перенести фильтрацию tasks в query-state helper полностью.
+6. Добавить CSV import preview для tasks.
+7. Добавить contract tests для tasks CRUD.
+8. Добавить smoke-test для tasks UI.
+9. Улучшить empty/error/retry states.
+10. Документировать tasks API.

@@ -7,6 +7,19 @@ const WORKSHIFTS_PREFIX = 'workshifts_';
 const WORKSHIFTS_EXTENSIONS = ['.csv', '.cvs'];
 const REMOTE_CACHE_DIR = path.join(__dirname, '../uploads/remote_workshifts');
 
+function fileMeta(fullPath = '') {
+    if (!fullPath || !fs.existsSync(fullPath)) return { exists: false, path: fullPath || '', name: '', size: 0, mtimeMs: 0, mtime: '' };
+    const stat = fs.statSync(fullPath);
+    return {
+        exists: true,
+        path: fullPath,
+        name: path.basename(fullPath),
+        size: stat.size,
+        mtimeMs: stat.mtimeMs,
+        mtime: stat.mtime.toISOString()
+    };
+}
+
 function isWorkshiftsFile(name = '') {
     const lower = String(name || '').toLowerCase();
     return lower.startsWith(WORKSHIFTS_PREFIX) && WORKSHIFTS_EXTENSIONS.some((ext) => lower.endsWith(ext));
@@ -118,13 +131,22 @@ async function downloadRemoteWorkshiftsFile(fileUrl, app) {
     const outputPath = path.join(REMOTE_CACHE_DIR, safeName);
     fs.writeFileSync(outputPath, response.body);
     app.locals.lastResolvedCsvPath = outputPath;
-    app.locals.lastResolvedCsvPathSource = 'remote';
+    app.locals.lastResolvedCsvSource = 'remote';
     return outputPath;
 }
 
 module.exports = {
+    WORKSHIFTS_PREFIX,
+    WORKSHIFTS_EXTENSIONS,
+    REMOTE_CACHE_DIR,
+    isWorkshiftsFile,
+    fileMeta,
+    getLocalCandidateDirs,
     findNewestLocalWorkshiftsFile,
     getRemoteWorkshiftsUrl,
+    fetchRemote,
+    parseHrefCandidates,
+    inferRemoteTime,
     findNewestRemoteWorkshiftsFile,
     downloadRemoteWorkshiftsFile,
 };
