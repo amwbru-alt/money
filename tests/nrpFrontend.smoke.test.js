@@ -3,6 +3,7 @@ const fs = require('fs');
 
 const html = fs.readFileSync('public/nrp.html', 'utf8');
 const js = fs.readFileSync('public/nrp.js', 'utf8');
+const shellJs = fs.readFileSync('public/nrp-shell.js', 'utf8');
 
 assert.ok(html.includes('id="uploadModalCard" role="dialog" aria-modal="true"'));
 assert.ok(html.includes('id="editFormCard" role="dialog" aria-modal="true"'));
@@ -13,10 +14,10 @@ assert.ok(html.includes('id="editCurrentStatus"'));
 assert.ok(html.includes('id="editDataSource"'));
 assert.ok(html.includes('.nrp-modal-overlay.open { display:block; }'));
 assert.ok(html.includes('.nrp-drawer.open { display:block; }'));
-assert.ok(js.includes("el.classList.toggle('open', !shouldHide)"));
+assert.ok(shellJs.includes("el.classList.toggle('open', !shouldHide)"));
 assert.ok(js.includes("if (event.key !== 'Escape') return;"));
 assert.ok(js.includes("const actions = ["));
-assert.ok(js.includes('rememberNrpTrigger(event);'));
+assert.ok(shellJs.includes('rememberNrpTrigger(event);') || js.includes('rememberNrpTrigger(event);'));
 assert.ok(js.includes('async function updateNrpRecord(displayNumber, payload)'));
 assert.ok(js.includes('await apiJson(`/api/nrp/${encodeURIComponent(displayNumber)}`, {'));
 assert.ok(js.includes('window.AppRuntime?.apiJson'));
