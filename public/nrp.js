@@ -30,10 +30,16 @@ async function apiJson(url, options = {}) {
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch (_) {} }
   return apiClient.json(url, { method, body, headers: options.headers || {} });
 }
+function nrpVersionFor(displayNumber) {
+    const record = (nrpRecordsCache || []).find((item) => (item.displayNumber || '') === displayNumber);
+    return record?.version || record?.updatedAt || '';
+}
 async function updateNrpRecord(displayNumber, payload) {
+    const version = payload?.version || payload?.updatedAt || nrpVersionFor(displayNumber);
+    const body = version ? { ...(payload || {}), version } : (payload || {});
     await apiJson(`/api/nrp/${encodeURIComponent(displayNumber)}`, {
         method: 'PUT',
-        body: JSON.stringify(payload || {}),
+        body: JSON.stringify(body),
         headers: { 'Content-Type': 'application/json' }
     });
 }

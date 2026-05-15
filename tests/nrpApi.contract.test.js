@@ -1,0 +1,190 @@
+const assert = require('assert');
+const path = require('path');
+const express = require('express');
+
+const dbModulePath = path.resolve(__dirname, '../services/db.js');
+const authModulePath = path.resolve(__dirname, '../services/authService.js');
+
+const originalConsoleError = console.error;
+console.error = (...args) => {
+  const message = String(args[0] || '');
+  if (message.includes('❌ Error in POST /:') || message.includes('❌ Error in PUT /:')) return;
+  originalConsoleError(...args);
+};
+
+const records = new Map();
+const auditLogs = [];
+let clock = 0;
+
+const NRP_COLUMNS = [
+  'display_number', 'place_name', 'address', 'vending_type', 'cells_total',
+  'last_disconnection', 'days_offline', 'franchisee_name', 'b2b', 'reason',
+  'tracker', 'status', 'processing_status', 'report_date', 'is_new',
+  'is_important', 'is_tracker_task', 'is_observed', 'created_by', 'deleted_at', 'deleted_by'
+];
+
+function nextDate() {
+  clock += 1;
+  return `2026-05-15T00:00:0${clock}.000Z`;
+}
+
+function rowFromValues(values) {
+  const row = Object.fromEntries(NRP_COLUMNS.map((column, index) => [column, values[index]]));
+  row.created_at = nextDate();
+  row.updated_at = row.created_at;
+  return row;
+}
+
+function applyUpdate(values) {
+  const displayNumber = values.length > 21 ? values[values.length - 2] : values[values.length - 1];
+  const row = records.get(displayNumber);
+  NRP_COLUMNS.slice(1).forEach((column, index) => {
+    row[column] = values[index];
+  });
+  row.updated_at = nextDate();
+  return row;
+}
+
+const fakePool = {
+  async query(sql, params = []) {
+    const normalized = String(sql).replace(/\s+/g, ' ').trim();
+
+    if (/CREATE TABLE IF NOT EXISTS audit_logs/i.test(normalized)) return [[], []];
+    if (/SHOW COLUMNS FROM audit_logs/i.test(normalized)) return [[{ Field: 'changes_json' }], []];
+    if (/INSERT INTO audit_logs/i.test(normalized)) {
+      const [entityType, entityId, action, createdBy, before, after, changes] = params;
+      auditLogs.unshift({
+        id: auditLogs.length + 1,
+        entity_type: entityType,
+        entity_id: entityId,
+        action,
+        created_by: createdBy,
+        before_json: before,
+        after_json: after,
+        changes_json: changes,
+        created_at: nextDate()
+      });
+      return [{ affectedRows: 1, insertId: auditLogs.length }];
+    }
+    if (/FROM audit_logs WHERE entity_type = \? AND entity_id = \?/i.test(normalized)) {
+      return [auditLogs.filter((log) => log.entity_type === params[0] && log.entity_id === params[1]).slice(0, params[2])];
+    }
+
+    if (/SELECT \* FROM nrp_records WHERE display_number = \? AND deleted_at IS NULL LIMIT 1/i.test(normalized)) {
+      const row = records.get(params[0]);
+      return [[row && !row.deleted_at ? row : undefined].filter(Boolean)];
+    }
+    if (/SELECT \* FROM nrp_records WHERE display_number = \? LIMIT 1/i.test(normalized)) {
+      const row = records.get(params[0]);
+      return [[row].filter(Boolean)];
+    }
+    if (/SELECT \* FROM nrp_records WHERE deleted_at IS NULL/i.test(normalized)) {
+      return [[...records.values()].filter((row) => !row.deleted_at)];
+    }
+    if (/SELECT \* FROM nrp_records ORDER BY/i.test(normalized)) {
+      return [[...records.values()]];
+    }
+    if (/SELECT display_number FROM nrp_records/i.test(normalized)) {
+      return [[...records.keys()].map((display_number) => ({ display_number }))];
+    }
+    if (/INSERT INTO nrp_records/i.test(normalized)) {
+      if (Array.isArray(params[0]) && Array.isArray(params[0][0])) {
+        params[0].forEach((values) => records.set(values[0], rowFromValues(values)));
+      } else {
+        records.set(params[0], rowFromValues(params));
+      }
+      return [{ affectedRows: 1 }];
+    }
+    if (/UPDATE nrp_records SET/i.test(normalized)) {
+      const displayNumber = params.length > 21 ? params[params.length - 2] : params[params.length - 1];
+      const expected = params.length > 21 ? params[params.length - 1] : '';
+      const row = records.get(displayNumber);
+      if (expected && row?.updated_at !== expected) return [{ affectedRows: 0 }];
+      applyUpdate(params);
+      return [{ affectedRows: 1 }];
+    }
+    if (/SELECT COUNT\(\*\)/i.test(normalized)) return [[{ count: records.size }]];
+    throw new Error(`Unexpected SQL in nrpApi.contract.test.js: ${normalized}`);
+  }
+};
+
+require.cache[dbModulePath] = {
+  id: dbModulePath,
+  filename: dbModulePath,
+  loaded: true,
+  exports: { getPool: async () => fakePool, isDevFallbackEnabled: () => false }
+};
+require.cache[authModulePath] = {
+  id: authModulePath,
+  filename: authModulePath,
+  loaded: true,
+  exports: { listUsers: async () => [{ login: 'admin', role: 'admin', isActive: true }] }
+};
+
+const nrpRouter = require('../routes/nrp');
+const app = express();
+app.use(express.json());
+app.use((req, _res, next) => { req.authUser = { login: 'admin', role: 'admin' }; next(); });
+app.use('/api/nrp', nrpRouter);
+
+function listen(app) {
+  return new Promise((resolve) => {
+    const server = app.listen(0, () => resolve(server));
+  });
+}
+
+async function request(baseUrl, route, options = {}) {
+  const response = await fetch(`${baseUrl}${route}`, {
+    ...options,
+    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+    body: options.body && typeof options.body !== 'string' ? JSON.stringify(options.body) : options.body
+  });
+  const data = await response.json().catch(() => ({}));
+  return { status: response.status, ok: response.ok, data };
+}
+
+(async () => {
+  const server = await listen(app);
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+  try {
+    let res = await request(baseUrl, '/api/nrp', { method: 'POST', body: { displayNumber: '123', placeName: 'Точка', address: 'Адрес' } });
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.data.record.displayNumber, '123');
+    assert.ok(res.data.version);
+    const firstVersion = res.data.version;
+
+    res = await request(baseUrl, '/api/nrp', { method: 'POST', body: { displayNumber: '123', placeName: 'Точка', address: 'Адрес' } });
+    assert.strictEqual(res.status, 409);
+
+    res = await request(baseUrl, '/api/nrp/123', { method: 'PUT', body: { tracker: 'https://tracker.example/1', version: 'stale-version' } });
+    assert.strictEqual(res.status, 409);
+    assert.strictEqual(res.data.code, 'NRP_VERSION_CONFLICT');
+
+    res = await request(baseUrl, '/api/nrp/123', { method: 'PUT', body: { tracker: 'https://tracker.example/1', version: firstVersion } });
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.data.record.processingStatus, 'tracker');
+    assert.notStrictEqual(res.data.version, firstVersion);
+
+    res = await request(baseUrl, '/api/nrp/123', { method: 'DELETE' });
+    assert.strictEqual(res.status, 200);
+    assert.ok(res.data.record.deletedAt);
+
+    res = await request(baseUrl, '/api/nrp/123/restore', { method: 'POST' });
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.data.record.deletedAt, '');
+
+    res = await request(baseUrl, '/api/nrp/123/history');
+    assert.strictEqual(res.status, 200);
+    assert.ok(res.data.logs.some((log) => log.action === 'create'));
+    assert.ok(res.data.logs.some((log) => log.action === 'status_change_new_to_tracker'));
+    assert.ok(res.data.logs.some((log) => log.action === 'soft_delete'));
+    assert.ok(res.data.logs.some((log) => log.action === 'restore'));
+  } finally {
+    server.close();
+  }
+})().then(() => {
+  console.log('nrpApi.contract.test.js passed');
+}).catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

@@ -1,22 +1,18 @@
 const express = require('express');
 const multer = require('multer');
 const { getPool } = require('../services/db');
-const { logAudit, listAuditLogs } = require('../services/auditService');
+const { logAudit, listAuditLogsForEntity } = require('../services/auditService');
 const { validateCreateOrUpdateNrp, mapValidationErrors } = require('../services/nrpValidation');
 const { listUsers } = require('../services/authService');
 const nrpRepository = require('../services/nrpRepository');
 const { 
-    readNrpRecords, 
-    saveNrpRecords, 
     parseFlexibleBuffer, 
     validateNrpCsvHeaders,
     findRecordsMissingRequiredFields,
-    normalizeRecord, 
     toCsv, 
     buildNrpTemplate,
     readBaseRecords, 
     saveBaseRecords, 
-    appendNewByDisplayNumber,
     syncNrpFromMasterJson,
     analyzeImportBuffer 
 } = require('../services/nrpService');
@@ -26,6 +22,11 @@ const upload = multer({ storage: multer.memoryStorage() });
 
 function currentLogin(req) {
     return req.authUser?.login || 'unknown';
+}
+
+function sendNrpError(res, error, fileName = '') {
+    const status = Number(error?.status || 500);
+    res.status(status).json({ error: error.message, code: error.code, errors: [{ row: 0, column: 'file', value: fileName || '', reason: error.message }] });
 }
 
 function statusOf(record) {
@@ -68,6 +69,12 @@ function hasOwn(object, key) {
 
 function bodyHasStatusOverride(body = {}) {
     return hasOwn(body, 'processingStatus') || hasOwn(body, 'processing_status') || hasOwn(body, 'isTrackerTask') || hasOwn(body, 'isObserved') || hasOwn(body, 'isImportant') || hasOwn(body, 'isNew');
+}
+
+
+function nrpStatusAuditAction(beforeStatus, afterStatus) {
+    if (beforeStatus === afterStatus) return 'update';
+    return `status_change_${beforeStatus || 'unknown'}_to_${afterStatus || 'unknown'}`;
 }
 
 function applyTrackerStatusFromEdit(current, body = {}) {
@@ -127,7 +134,7 @@ router.get('/', async (req, res) => {
         res.json(records);
     } catch (error) {
         console.error('❌ Error in GET /:', error.message);
-        res.status(500).json({ error: error.message, errors: [{ row: 0, column: 'file', value: req.file?.originalname || '', reason: error.message }] });
+        sendNrpError(res, error, req.file?.originalname);
     }
 });
 
@@ -137,107 +144,89 @@ router.get('/source', async (req, res) => {
     try {
         res.json(await nrpRepository.getStorageStatus());
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        sendNrpError(res, error);
     }
 });
 
 router.get('/:displayNumber/history', async (req, res) => {
     try {
         const displayNumber = (req.params.displayNumber || '').trim();
-        const logs = (await listAuditLogs(500)).filter((log) => log.entityType === 'nrp' && String(log.entityId) === displayNumber);
+        const logs = await listAuditLogsForEntity('nrp', displayNumber, 500);
         res.json({ logs });
     } catch (error) {
         console.error('❌ Error in GET /history:', error.message);
-        res.status(500).json({ error: error.message, errors: [{ row: 0, column: 'file', value: req.file?.originalname || '', reason: error.message }] });
+        sendNrpError(res, error, req.file?.originalname);
     }
 });
 
 router.post('/', async (req, res) => {
     try {
-        const records = await readNrpRecords({ includeDeleted: true });
         const validation = validateCreateOrUpdateNrp(req.body || {}, { isUpdate: false });
         if (!validation.valid) {
             return res.status(400).json({ error: 'Некорректные данные', errors: mapValidationErrors(validation.errors) });
         }
-        const record = normalizeRecord({ ...(req.body || {}), createdBy: currentLogin(req) });
-        if (records.some((item) => (item.displayNumber || '').trim() === record.displayNumber && !item.deletedAt)) {
-            return res.status(409).json({ error: `Аппарат ${record.displayNumber} уже есть в базе` });
-        }
-        records.unshift(record);
-        await saveNrpRecords(records);
+        const record = await nrpRepository.createRecord({ ...(req.body || {}), createdBy: currentLogin(req) });
         await logAudit({ entityType: 'nrp', entityId: record.displayNumber, action: 'create', createdBy: currentLogin(req), after: record });
-        res.json({ success: true });
+        res.json({ success: true, record, version: record.version });
     } catch (error) {
         console.error('❌ Error in POST /:', error.message);
-        res.status(500).json({ error: error.message, errors: [{ row: 0, column: 'file', value: req.file?.originalname || '', reason: error.message }] });
+        sendNrpError(res, error, req.file?.originalname);
     }
 });
 
 router.put('/:displayNumber', async (req, res) => {
     try {
         const displayNumber = (req.params.displayNumber || '').trim();
-        const records = await readNrpRecords({ includeDeleted: true });
-        const idx = records.findIndex(r => (r.displayNumber || '').trim() === displayNumber && !r.deletedAt);
-        if (idx === -1) {
+        const current = await nrpRepository.findActiveByDisplayNumber(displayNumber);
+        if (!current) {
             return res.status(404).json({ error: 'Запись не найдена' });
         }
 
-        const current = records[idx];
         const validation = validateCreateOrUpdateNrp({ ...current, ...(req.body || {}) }, { isUpdate: true });
         if (!validation.valid) {
             return res.status(400).json({ error: 'Некорректные данные', errors: mapValidationErrors(validation.errors) });
         }
         const sanitizedBody = await sanitizeCreatedByForUpdate(req, req.body || {}, current);
         const body = applyTrackerStatusFromEdit(current, sanitizedBody);
-        const updated = normalizeRecord({
-            ...current,
-            ...body,
-            displayNumber: current.displayNumber
-        });
-        records[idx] = updated;
-        await saveNrpRecords(records);
-        const statusAction = current.processingStatus !== updated.processingStatus ? `status_${updated.processingStatus}` : 'update';
+        const expectedVersion = req.body?.version || req.body?.updatedAt || req.get('if-match') || '';
+        const updated = await nrpRepository.updateRecord(displayNumber, body, { expectedVersion });
+        if (!updated) return res.status(404).json({ error: 'Запись не найдена' });
+        const statusAction = nrpStatusAuditAction(current.processingStatus, updated.processingStatus);
         await logAudit({ entityType: 'nrp', entityId: updated.displayNumber, action: statusAction, createdBy: currentLogin(req), before: current, after: updated });
-        res.json({ success: true });
+        res.json({ success: true, record: updated, version: updated.version });
     } catch (error) {
         console.error('❌ Error in PUT /:', error.message);
-        res.status(500).json({ error: error.message, errors: [{ row: 0, column: 'file', value: req.file?.originalname || '', reason: error.message }] });
+        sendNrpError(res, error, req.file?.originalname);
     }
 });
 
 router.delete('/:displayNumber', async (req, res) => {
     try {
         const displayNumber = (req.params.displayNumber || '').trim();
-        const records = await readNrpRecords({ includeDeleted: true });
-        const idx = records.findIndex(r => (r.displayNumber || '').trim() === displayNumber && !r.deletedAt);
-        if (idx === -1) {
+        const before = await nrpRepository.findActiveByDisplayNumber(displayNumber);
+        if (!before) {
             return res.status(404).json({ error: 'Запись не найдена' });
         }
-        const before = records[idx];
-        records[idx] = normalizeRecord({ ...before, deletedAt: new Date().toISOString(), deletedBy: currentLogin(req) });
-        await saveNrpRecords(records);
-        await logAudit({ entityType: 'nrp', entityId: displayNumber, action: 'soft_delete', createdBy: currentLogin(req), before, after: records[idx] });
-        res.json({ success: true });
+        const deleted = await nrpRepository.softDeleteRecord(displayNumber, currentLogin(req));
+        await logAudit({ entityType: 'nrp', entityId: displayNumber, action: 'soft_delete', createdBy: currentLogin(req), before, after: deleted });
+        res.json({ success: true, record: deleted, version: deleted?.version });
     } catch (error) {
         console.error('❌ Error in DELETE /:', error.message);
-        res.status(500).json({ error: error.message, errors: [{ row: 0, column: 'file', value: req.file?.originalname || '', reason: error.message }] });
+        sendNrpError(res, error, req.file?.originalname);
     }
 });
 
 router.post('/:displayNumber/restore', async (req, res) => {
     try {
         const displayNumber = (req.params.displayNumber || '').trim();
-        const records = await readNrpRecords({ includeDeleted: true });
-        const idx = records.findIndex(r => (r.displayNumber || '').trim() === displayNumber && r.deletedAt);
-        if (idx === -1) return res.status(404).json({ error: 'Удаленная запись не найдена' });
-        const before = records[idx];
-        records[idx] = normalizeRecord({ ...before, deletedAt: '', deletedBy: '' });
-        await saveNrpRecords(records);
-        await logAudit({ entityType: 'nrp', entityId: displayNumber, action: 'restore', createdBy: currentLogin(req), before, after: records[idx] });
-        res.json({ success: true });
+        const before = (await nrpRepository.listAllRecords({ sorted: false })).find((record) => record.displayNumber === displayNumber && record.deletedAt);
+        if (!before) return res.status(404).json({ error: 'Удаленная запись не найдена' });
+        const restored = await nrpRepository.restoreRecord(displayNumber);
+        await logAudit({ entityType: 'nrp', entityId: displayNumber, action: 'restore', createdBy: currentLogin(req), before, after: restored });
+        res.json({ success: true, record: restored, version: restored?.version });
     } catch (error) {
         console.error('❌ Error in POST /restore:', error.message);
-        res.status(500).json({ error: error.message, errors: [{ row: 0, column: 'file', value: req.file?.originalname || '', reason: error.message }] });
+        sendNrpError(res, error, req.file?.originalname);
     }
 });
 
@@ -248,7 +237,7 @@ router.post('/upload/preview', upload.single('file'), async (req, res) => {
         const headerCheck = validateNrpCsvHeaders(req.file.buffer);
         const parsed = headerCheck.valid ? parseFlexibleBuffer(req.file.buffer) : [];
         const rowsWithMissingFields = headerCheck.valid ? findRecordsMissingRequiredFields(parsed) : [];
-        const existing = await readNrpRecords({ includeDeleted: true });
+        const existing = await nrpRepository.listAllRecords({ sorted: false });
         const existingNumbers = new Set(existing.map((record) => record.displayNumber));
         const fileNumbers = new Set();
         let duplicates = 0;
@@ -272,7 +261,7 @@ router.post('/upload/preview', upload.single('file'), async (req, res) => {
         });
     } catch (error) {
         console.error('❌ Error in POST /upload/preview:', error.message);
-        res.status(500).json({ error: error.message, errors: [{ row: 0, column: 'file', value: req.file?.originalname || '', reason: error.message }] });
+        sendNrpError(res, error, req.file?.originalname);
     }
 });
 
@@ -305,19 +294,18 @@ router.post('/upload', upload.single('file'), async (req, res) => {
         }
         console.log(`📁 Parsed ${parsed.length} records from file`);
         
-        const existing = await readNrpRecords({ includeDeleted: true });
-        const { records, addedCount, duplicateCount } = appendNewByDisplayNumber(existing, parsed, login);
-        await saveNrpRecords(records);
-        await logAudit({ entityType: 'nrp', entityId: 'bulk_upload', action: 'upload', createdBy: login, after: { uploaded: parsed.length, added: addedCount, skippedDuplicates: duplicateCount } });
+        const existing = await nrpRepository.listAllRecords({ sorted: false });
+        const { addedCount, duplicateCount, total } = await nrpRepository.appendNewRecords(parsed, login);
+        await logAudit({ entityType: 'nrp', entityId: 'bulk_upload', action: 'bulk_upload_append', createdBy: login, after: { uploaded: parsed.length, added: addedCount, skippedDuplicates: duplicateCount } });
         
         if (readBaseRecords().length === 0) {
             saveBaseRecords(existing.filter((record) => !record.deletedAt));
         }
         
-        res.json({ success: true, uploaded: parsed.length, added: addedCount, skippedDuplicates: duplicateCount, total: records.length });
+        res.json({ success: true, uploaded: parsed.length, added: addedCount, skippedDuplicates: duplicateCount, total });
     } catch (error) {
         console.error('❌ Error in POST /upload:', error.message);
-        res.status(500).json({ error: error.message, errors: [{ row: 0, column: 'file', value: req.file?.originalname || '', reason: error.message }] });
+        sendNrpError(res, error, req.file?.originalname);
     }
 });
 
@@ -349,7 +337,7 @@ router.get('/download', async (req, res) => {
         res.send(csv);
     } catch (error) {
         console.error('❌ Error in GET /download:', error.message);
-        res.status(500).json({ error: error.message, errors: [{ row: 0, column: 'file', value: req.file?.originalname || '', reason: error.message }] });
+        sendNrpError(res, error, req.file?.originalname);
     }
 });
 
@@ -359,7 +347,7 @@ router.post('/sync-master', async (req, res) => {
         res.json({ success: true, ...result });
     } catch (error) {
         console.error('❌ Error in POST /sync-master:', error.message);
-        res.status(500).json({ error: error.message, errors: [{ row: 0, column: 'file', value: req.file?.originalname || '', reason: error.message }] });
+        sendNrpError(res, error, req.file?.originalname);
     }
 });
 
