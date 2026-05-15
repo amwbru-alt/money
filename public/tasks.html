@@ -99,6 +99,33 @@
 <script src="/url-state.js"></script>
 <script>
 function go(p){window.location.href=p;}
+function escapeHtml(value){return String(value ?? '').replace(/[&<>"']/g,(char)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[char]));}
+async function requestJson(url, options = {}){
+  if (window.apiClient?.json) return window.apiClient.json(url, options);
+  const method = options.method || 'GET';
+  const headers = { ...(options.headers || {}) };
+  const fetchOptions = { method, headers };
+  if (options.body !== undefined) {
+    headers['Content-Type'] = headers['Content-Type'] || 'application/json';
+    fetchOptions.body = typeof options.body === 'string' ? options.body : JSON.stringify(options.body);
+  }
+  const response = await fetch(url, fetchOptions);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || `Ошибка ${response.status}`);
+  return data;
+}
+async function withTaskAction(action, button, loadingText){
+  if (window.AppRuntime?.withApiAction) return window.AppRuntime.withApiAction(action, { button, loadingText });
+  const done = window.AppUI?.setLoading ? window.AppUI.setLoading(button, loadingText) : () => {};
+  try {
+    return await action();
+  } catch (error) {
+    window.AppUI?.notify(error.message || 'Ошибка выполнения действия', 'error');
+    throw error;
+  } finally {
+    done();
+  }
+}
 
 function readTasksStateFromUrl(){
   const state = window.UrlState?.read(['q','fStatus','fCategory','sort']) || {};
@@ -165,12 +192,10 @@ const el={}; ids.forEach(id=>el[id]=root.querySelector('#'+id));
 let editingTaskId = null;
 let lastTaskModalTrigger = null;
 
-async function loadCategories(){try{categories=await AppApi.getJson('/api/tasks/categories');const opts='<option value="">Категория</option>'+categories.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');el.category.innerHTML=opts;el.importCategory.innerHTML=opts;el.fCategory.innerHTML='<option value="">Все категории</option>'+categories.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');if(el.syncCategory)el.syncCategory.innerHTML='<option value="">Категория для синхронизации</option>'+categories.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');}catch(e){AppUI.notify('Ошибка загрузки категорий','error');}}
+async function loadCategories(){try{categories=await AppApi.getJson('/api/tasks/categories');const opts='<option value="">Категория</option>'+categories.map(c=>`<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('');el.category.innerHTML=opts;el.importCategory.innerHTML=opts;el.fCategory.innerHTML='<option value="">Все категории</option>'+categories.map(c=>`<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('');if(el.syncCategory)el.syncCategory.innerHTML='<option value="">Категория для синхронизации</option>'+categories.map(c=>`<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('');}catch(e){AppUI.notify('Ошибка загрузки категорий','error');}}
 async function loadTasks(){if(tasksLoading)return;tasksLoading=true;el.table.innerHTML='<tr><td colspan="8">Загрузка...</td></tr>';try{tasks=await AppApi.getJson('/api/tasks');render();}catch(e){el.table.innerHTML='<tr><td colspan="8">Ошибка загрузки задач. Нажмите «Повторить загрузку».</td></tr>';AppUI.notify('Ошибка загрузки задач','error');}finally{tasksLoading=false;}}
 function getStatusDotClass(status){if(status==='Новая')return 'status-new';if(status==='В работе')return 'status-progress';if(status==='Ожидание')return 'status-wait';return 'status-done';}
-function render(){writeTasksStateToUrl();let arr=[...tasks];const qv=el.q.value.toLowerCase().trim();if(qv)arr=arr.filter(t=>`${t.display_number} ${t.place_name} ${t.address}`.toLowerCase().includes(qv));if(el.fStatus.value)arr=arr.filter(t=>t.status===el.fStatus.value);if(el.fCategory.value)arr=arr.filter(t=>String(t.category_id)===el.fCategory.value);if(el.sort.value==='new')arr.sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));if(el.sort.value==='old')arr.sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));if(el.sort.value==='status')arr.sort((a,b)=>a.status.localeCompare(b.status,'ru'));el.table.innerHTML='<tr><th>Заявка</th><th>ID</th><th>Номер</th><th>Заведение</th><th>Адрес</th><th>Статус</th><th>Категория</th><th></th></tr>'+arr.map(t=>`<tr><td><span class="status-dot-round ${getStatusDotClass(t.status)}"></span></td><td>${t.id}</td><td>${t.display_number}</td><td>${t.place_name}</td><td>${t.address||''}</td><td>${t.status}</td><td>${t.category_name}</td><td><button class="edit-btn" data-edit-id="${t.id}" title="Редактировать">✎</button> <button class="delete-btn" data-delete-id="${t.id}" title="Удалить">🗑</button></td></tr>`).join('');
-  el.table.querySelectorAll('[data-edit-id]').forEach((btn)=>btn.addEventListener('click', ()=>startEdit(Number(btn.dataset.editId))));
-  el.table.querySelectorAll('[data-delete-id]').forEach((btn)=>btn.addEventListener('click', ()=>deleteTask(Number(btn.dataset.deleteId))));
+function render(){writeTasksStateToUrl();let arr=[...tasks];const qv=el.q.value.toLowerCase().trim();if(qv)arr=arr.filter(t=>`${t.display_number} ${t.place_name} ${t.address}`.toLowerCase().includes(qv));if(el.fStatus.value)arr=arr.filter(t=>t.status===el.fStatus.value);if(el.fCategory.value)arr=arr.filter(t=>String(t.category_id)===el.fCategory.value);if(el.sort.value==='new')arr.sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));if(el.sort.value==='old')arr.sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));if(el.sort.value==='status')arr.sort((a,b)=>a.status.localeCompare(b.status,'ru'));el.table.innerHTML='<tr><th>Заявка</th><th>ID</th><th>Номер</th><th>Заведение</th><th>Адрес</th><th>Статус</th><th>Категория</th><th></th></tr>'+arr.map(t=>`<tr><td><span class="status-dot-round ${getStatusDotClass(t.status)}"></span></td><td>${escapeHtml(t.id)}</td><td>${escapeHtml(t.display_number)}</td><td>${escapeHtml(t.place_name)}</td><td>${escapeHtml(t.address||'')}</td><td>${escapeHtml(t.status)}</td><td>${escapeHtml(t.category_name)}</td><td><button class="edit-btn" data-edit-id="${escapeHtml(t.id)}" title="Редактировать">✎</button> <button class="delete-btn" data-delete-id="${escapeHtml(t.id)}" title="Удалить">🗑</button></td></tr>`).join('');
   if(!arr.length) el.table.innerHTML += '<tr><td colspan="8">Нет задач по текущим фильтрам</td></tr>';
 }
 
@@ -230,15 +255,21 @@ function parseCsvRows(raw){
 
 function openCreate(triggerEl){lastTaskModalTrigger = triggerEl || document.activeElement; editingTaskId=null;el.taskModalTitle.textContent='Создание задачи';el.addTask.textContent='Добавить задачу';el.displayNumber.value='';el.placeName.value='';el.address.value='';el.status.value='';el.category.value='';el.taskModalOverlay.classList.add('open');}
 function startEdit(id){const t=tasks.find(x=>x.id===id);if(!t)return;lastTaskModalTrigger=document.activeElement;editingTaskId=id;el.taskModalTitle.textContent='Редактирование заявки';el.addTask.textContent='Сохранить';el.displayNumber.value=t.display_number||'';el.placeName.value=t.place_name||'';el.address.value=t.address||'';el.status.value=t.status||'';el.category.value=String(t.category_id||'');el.taskModalOverlay.classList.add('open');}
-async function deleteTask(id){if(!(await AppUI.confirmDanger('Удалить задачу?')))return;await fetch('/api/tasks/'+id,{method:'DELETE'});await loadTasks();}
+async function deleteTask(id, button){if(!(await AppUI.confirmDanger('Удалить задачу?')))return;await withTaskAction(async()=>{await requestJson('/api/tasks/'+id,{method:'DELETE'});await loadTasks();}, button, 'Удаляем...');}
 el.openTaskModal.addEventListener('click', (e)=>openCreate(e.currentTarget));
 el.closeTaskModal.addEventListener('click', ()=>closeTaskModal());
 el.taskModalOverlay.addEventListener('click', (e)=>{if(e.target===el.taskModalOverlay)closeTaskModal();});
 function closeTaskModal(){el.taskModalOverlay.classList.remove('open'); if(lastTaskModalTrigger && typeof lastTaskModalTrigger.focus==='function') lastTaskModalTrigger.focus();}
 document.addEventListener('keydown',(event)=>{if(event.key==='Escape' && el.taskModalOverlay.classList.contains('open')) closeTaskModal();});
+el.table.addEventListener('click', (event)=>{
+  const editBtn = event.target.closest('[data-edit-id]');
+  if(editBtn){startEdit(Number(editBtn.dataset.editId));return;}
+  const deleteBtn = event.target.closest('[data-delete-id]');
+  if(deleteBtn) deleteTask(Number(deleteBtn.dataset.deleteId), deleteBtn);
+});
 
-el.addCategory.addEventListener('click', async()=>{if(!el.newCategory.value.trim())return;await fetch('/api/tasks/categories',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:el.newCategory.value})});el.newCategory.value='';await loadCategories();});
-el.addTask.addEventListener('click', async()=>{const payload={displayNumber:el.displayNumber.value,placeName:el.placeName.value,address:el.address.value,status:el.status.value,categoryId:el.category.value};if(editingTaskId){await fetch('/api/tasks/'+editingTaskId,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});}else{await fetch('/api/tasks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});}closeTaskModal();await loadTasks();});
+el.addCategory.addEventListener('click', ()=>withTaskAction(async()=>{if(!el.newCategory.value.trim())return;await requestJson('/api/tasks/categories',{method:'POST',body:{name:el.newCategory.value}});el.newCategory.value='';await loadCategories();}, el.addCategory, 'Добавляем...'));
+el.addTask.addEventListener('click', ()=>withTaskAction(async()=>{const payload={displayNumber:el.displayNumber.value,placeName:el.placeName.value,address:el.address.value,status:el.status.value,categoryId:el.category.value};if(editingTaskId){await requestJson('/api/tasks/'+editingTaskId,{method:'PUT',body:payload});}else{await requestJson('/api/tasks',{method:'POST',body:payload});}closeTaskModal();await loadTasks();}, el.addTask, editingTaskId ? 'Сохраняем...' : 'Добавляем...'));
 el.csvFile.addEventListener('change',()=>{
   const file = el.csvFile.files[0];
   el.csvFileName.textContent = file ? file.name : 'CSV или TXT до загрузки';
@@ -258,8 +289,7 @@ el.importTasksBtn.addEventListener('click', async()=>{
   const file = el.csvFile.files[0];
   if(!file){el.importInfo.textContent='Выберите CSV/TXT файл.'; return;}
   if(!el.importStatus.value || !el.importCategory.value){el.importInfo.textContent='Выберите статус и категорию для импорта.'; return;}
-  el.importTasksBtn.disabled = true;
-  el.importTasksBtn.textContent = 'Загрузка...';
+  const doneLoading = AppUI.setLoading(el.importTasksBtn, 'Загрузка...');
   try{
     el.importInfo.textContent = `Файл "${file.name}" загружен. Начинаем импорт...`;
     const text = await file.text();
@@ -271,8 +301,8 @@ el.importTasksBtn.addEventListener('click', async()=>{
     let ok=0;
     for (let i=0; i<rows.length; i++){
       const row = rows[i];
-      const res = await fetch('/api/tasks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({displayNumber:row.displayNumber,placeName:row.placeName,address:row.address,status:el.importStatus.value,categoryId:el.importCategory.value})});
-      if(res.ok) ok++;
+      await requestJson('/api/tasks',{method:'POST',body:{displayNumber:row.displayNumber,placeName:row.placeName,address:row.address,status:el.importStatus.value,categoryId:el.importCategory.value}});
+      ok++;
       el.importInfo.textContent = `Импорт: ${i+1}/${rows.length}. Успешно: ${ok}.`;
     }
     el.importInfo.textContent=`Импортировано задач: ${ok} из ${rows.length}. Тип задачи: ${el.importStatus.value}.`;
@@ -282,12 +312,11 @@ el.importTasksBtn.addEventListener('click', async()=>{
   }catch(e){
     el.importInfo.textContent = 'Ошибка импорта. Попробуйте еще раз.';
   }finally{
-    el.importTasksBtn.disabled = false;
-    el.importTasksBtn.textContent = 'Загрузить CSV';
+    doneLoading();
   }
 });
 
-el.syncByCategoryBtn.addEventListener('click', async()=>{const categoryId=Number(el.syncCategory.value||0);if(!categoryId){AppUI.notify('Выберите категорию для синхронизации','warning');return;}el.syncInfo.textContent='Синхронизация...';const res=await fetch('/api/tasks/sync/by-category',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({categoryId})});const json=await res.json().catch(()=>({}));if(!res.ok){el.syncInfo.textContent='Ошибка';AppUI.notify(json.error||'Не удалось синхронизировать','error');return;}el.syncInfo.textContent=`Проверено: ${json.checked}, завершено: ${json.completed}`;AppUI.notify(`Синхронизация завершена. Завершено задач: ${json.completed}`,'success');await loadTasks();});
+el.syncByCategoryBtn.addEventListener('click', ()=>withTaskAction(async()=>{const categoryId=Number(el.syncCategory.value||0);if(!categoryId){AppUI.notify('Выберите категорию для синхронизации','warning');return;}el.syncInfo.textContent='Синхронизация...';const json=await requestJson('/api/tasks/sync/by-category',{method:'POST',body:{categoryId}});el.syncInfo.textContent=`Проверено: ${json.checked}, завершено: ${json.completed}`;AppUI.notify(`Синхронизация завершена. Завершено задач: ${json.completed}`,'success');await loadTasks();}, el.syncByCategoryBtn, 'Синхронизируем...'));
 el.exportFilteredCsvBtn.addEventListener('click', ()=>{
   const params = new URLSearchParams({ q: el.q.value || '', status: el.fStatus.value || '', categoryId: el.fCategory.value || '' });
   window.open('/api/tasks/export/filtered.csv?' + params.toString(), '_blank');
