@@ -9,6 +9,12 @@ const router = express.Router();
 const dataDir = path.join(process.cwd(), 'data');
 const uploadsDir = path.join(process.cwd(), 'uploads', 'report-form');
 const submissionsPath = path.join(dataDir, 'report_form_submissions.json');
+const MAX_REPORT_PHOTOS = 5;
+const MAX_REPORT_PHOTO_SIZE = 10 * 1024 * 1024;
+const REPORT_FORM_RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
+const REPORT_FORM_RATE_LIMIT_MAX = 10;
+const ALLOWED_PHOTO_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.heic', '.heif']);
+const submitRateBuckets = new Map();
 
 const legacyConfigPath = path.join(dataDir, 'report_form_config.json');
 
@@ -24,9 +30,12 @@ fs.mkdirSync(uploadsDir, { recursive: true });
 
 const upload = multer({
   storage: multer.diskStorage({ destination: (_r,_f,cb)=>cb(null,uploadsDir), filename: (_r,f,cb)=>cb(null, `${Date.now()}_${Math.random().toString(36).slice(2)}${path.extname(f.originalname||'')}`) }),
-  limits: { fileSize: 10 * 1024 * 1024, files: 5 },
+  limits: { fileSize: MAX_REPORT_PHOTO_SIZE, files: MAX_REPORT_PHOTOS },
   fileFilter: (_req, file, cb) => {
-    if (!String(file.mimetype || '').startsWith('image/')) return cb(new Error('Можно загружать только изображения'));
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    if (!String(file.mimetype || '').startsWith('image/') || !ALLOWED_PHOTO_EXTENSIONS.has(ext)) {
+      return cb(new Error('Можно загружать только изображения JPG, PNG, WEBP, GIF или HEIC'));
+    }
     cb(null, true);
   }
 });
@@ -34,6 +43,35 @@ const upload = multer({
 function readJson(file, fallback){ try { return JSON.parse(fs.readFileSync(file,'utf8')); } catch { return fallback; } }
 function writeJson(file, value){ fs.mkdirSync(path.dirname(file), {recursive:true}); fs.writeFileSync(file, JSON.stringify(value,null,2)); }
 function getSubmissions(){ return readJson(submissionsPath, []); }
+
+function cleanupUploadedFiles(files = []) {
+  files.forEach((file) => {
+    if (!file?.path) return;
+    fs.rm(file.path, { force: true }, () => {});
+  });
+}
+
+function rateLimitKey(req) {
+  return String(req.headers['x-forwarded-for'] || req.ip || req.socket?.remoteAddress || 'unknown').split(',')[0].trim() || 'unknown';
+}
+
+function publicSubmitRateLimit(req, res, next) {
+  const now = Date.now();
+  const key = rateLimitKey(req);
+  const current = submitRateBuckets.get(key);
+  if (!current || current.resetAt <= now) {
+    submitRateBuckets.set(key, { count: 1, resetAt: now + REPORT_FORM_RATE_LIMIT_WINDOW_MS });
+    return next();
+  }
+  current.count += 1;
+  if (current.count > REPORT_FORM_RATE_LIMIT_MAX) {
+    const retryAfter = Math.max(1, Math.ceil((current.resetAt - now) / 1000));
+    res.setHeader('Retry-After', String(retryAfter));
+    return res.status(429).json({ error: 'Слишком много попыток отправки. Подождите несколько минут и попробуйте снова.' });
+  }
+  return next();
+}
+
 
 async function loadConfig() {
   if (await reportFormDb.isReady()) {
@@ -58,15 +96,21 @@ router.get('/public/report-form/config', async (_req,res)=>{
     res.status(500).json({ error: 'Ошибка загрузки конфигурации' });
   }
 });
-router.post('/public/report-form/submit', (req,res,next)=>{
+router.post('/public/report-form/submit', publicSubmitRateLimit, (req,res,next)=>{
   upload.array('photos',5)(req,res,(err)=>{
-    if (err) return res.status(400).json({ error: err.message || 'Ошибка загрузки файлов' });
+    if (err) {
+      cleanupUploadedFiles(req.files || []);
+      return res.status(400).json({ error: err.message || 'Ошибка загрузки файлов' });
+    }
     return next();
   });
 }, async (req,res)=>{
   const { city = '', fio, machineNumber, category, description, online } = req.body || {};
   const photos = (req.files || []).map(f => `/uploads/report-form/${path.basename(f.path)}`);
-  if (!fio || !machineNumber || !category || !online) return res.status(400).json({ error:'Заполните обязательные поля' });
+  if (!fio || !machineNumber || !category || !online) {
+    cleanupUploadedFiles(req.files || []);
+    return res.status(400).json({ error:'Заполните обязательные поля' });
+  }
   if (!photos.length) return res.status(400).json({ error:'Минимум 1 фото обязательно' });
     const config = await loadConfig();
   const formListsSnapshot = {

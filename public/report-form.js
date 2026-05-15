@@ -3,6 +3,9 @@ const API_BASE = ''; // legacy var
 
 const CONFIG_ENDPOINTS = ['/api/public/report-form/config'];
 const SUBMIT_ENDPOINTS = ['/api/public/report-form/submit'];
+const MAX_REPORT_PHOTOS = 5;
+const MAX_REPORT_PHOTO_SIZE = 10 * 1024 * 1024;
+const REPORT_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'image/heif'];
 
 const rf = document.getElementById('rf');
 const msg = document.getElementById('msg');
@@ -84,13 +87,31 @@ async function init() {
     }
 }
 
+function validatePhotos(fileList) {
+    const files = [...fileList];
+    if (files.length > MAX_REPORT_PHOTOS) {
+        return { valid: false, files: files.slice(0, MAX_REPORT_PHOTOS), message: `✗ Можно прикрепить не больше ${MAX_REPORT_PHOTOS} фото` };
+    }
+    const invalidType = files.find(file => !REPORT_PHOTO_TYPES.includes(file.type));
+    if (invalidType) {
+        return { valid: false, files, message: `✗ ${invalidType.name}: можно загружать только изображения JPG, PNG, WEBP, GIF или HEIC` };
+    }
+    const oversized = files.find(file => file.size > MAX_REPORT_PHOTO_SIZE);
+    if (oversized) {
+        return { valid: false, files, message: `✗ ${oversized.name}: фото больше 10 МБ` };
+    }
+    return { valid: true, files, message: '' };
+}
+
 photos.addEventListener('change', () => {
-    const fileList = [...photos.files].slice(0, 5);
+    const validation = validatePhotos(photos.files);
+    const fileList = validation.files;
     if (fileList.length) {
         fileName.textContent = `${fileList.length} файл(ов): ${fileList.map(f => f.name).join(', ')}`;
     } else {
         fileName.textContent = 'Файлы не выбраны';
     }
+    if (!validation.valid) setMessage(validation.message, 'error');
 });
 
 function showToast(text){
@@ -115,7 +136,8 @@ async function submitReportForm(e) {
 
     const selectedFio = fioSelect.value.trim();
     const online = document.querySelector('input[name="online"]:checked');
-    const files = [...photos.files].slice(0, 5);
+    const photoValidation = validatePhotos(photos.files);
+    const files = photoValidation.files;
     const machineNumber = machine.value.trim();
     const categoryValue = category.value;
 
@@ -136,6 +158,11 @@ async function submitReportForm(e) {
 
     if (!files.length) {
         setMessage('✗ Нужно прикрепить минимум 1 фото', 'error');
+        return;
+    }
+
+    if (!photoValidation.valid) {
+        setMessage(photoValidation.message, 'error');
         return;
     }
 

@@ -239,15 +239,15 @@
 
 ## Ближайшие 10 задач
 
-Статус на 2026-05-15: Iteration 4.2 выполнена. Следующая пачка — `Этап 5 / Итерация 5.1 — Public form hardening`.
+Статус на 2026-05-15: начата `Этап 5 / Итерация 5.1 — Public form hardening`.
 
-1. [x] Унифицировать таблицы и cards на мобильных экранах через общий `finance-mobile-table` паттерн.
-2. [x] Добавить loading state для mutating controls red-list/consumables через `AppRuntime.withApiAction`.
-3. [x] Добавить optimistic UI только там, где есть rollback (status/indicator быстрые изменения откатываются при ошибке).
-4. [x] Добавить contract tests для CRUD routes финансово-кадрового блока.
-5. [x] Добавить audit для финансовых/кадровых изменений в compensations, consumables и red-list.
-6. [x] Добавить CSV export tests для compensations, consumables и red-list.
-7. [x] Привести ошибки изменяемых frontend-действий к единому `AppRuntime.withApiAction` формату.
-8. [x] Добавить URL-state для red-list фильтров.
-9. [x] Обновить user-facing тексты ошибок для not-found сценариев mutating API.
-10. [x] Расширить smoke-tests для red-list URL-state/loading state.
+1. [x] Добавить rate limit на public submit.
+2. [x] Проверить ограничения upload types/size на backend.
+3. [x] Добавить user-friendly ошибки upload validation.
+4. [ ] Добавить статусы заявки: new/in_progress/done/rejected.
+5. [ ] Добавить audit для изменения статуса заявки.
+6. [ ] Добавить фильтр по статусу в админке.
+7. [ ] Добавить bulk export с учетом фильтров.
+8. [ ] Добавить smoke-test public form upload states.
+9. [x] Добавить contract tests для submit/config/export.
+10. [ ] Документировать lifecycle заявки.
