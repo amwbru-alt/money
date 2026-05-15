@@ -36,7 +36,7 @@ function renderShell(){
       <div class="schedule-stat"><div class="schedule-stat-label">Без слота в первый день</div><div class="schedule-stat-value" data-stat="off">—</div><div class="schedule-stat-note">выходной / нет графика</div></div>
     </section>
     <div class="schedule-mobile-summary" id="scheduleMobileSummary">Загрузка...</div>
-    <div class="skeleton-wrap" id="scheduleSkeleton"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+    <div class="skeleton-wrap" id="scheduleSkeleton" hidden><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
     <div class="schedule-mobile-list" id="scheduleMobileList"></div>
     <section class="schedule-main">
       <div class="schedule-card">
@@ -86,13 +86,18 @@ function renderShell(){
   document.getElementById('saveStatus').addEventListener('click', saveWorkingStatus);
 }
 
+function setScheduleSkeletonVisible(visible){
+  const skeleton = document.getElementById('scheduleSkeleton');
+  if (skeleton) skeleton.hidden = !visible;
+}
+
 async function loadSchedule(){
   const role = document.getElementById('scheduleRole').value;
   const start = document.getElementById('scheduleStart').value || mondayOf(todayIso());
   const error = document.getElementById('scheduleError');
   error.classList.remove('show'); error.textContent = '';
   document.getElementById('scheduleTable').innerHTML = '<tr><td class="schedule-empty">Загрузка расписания...</td></tr>';
-  const sk = document.getElementById('scheduleSkeleton'); if (sk) sk.style.display = 'block';
+  setScheduleSkeletonVisible(true);
   try{
     const zoneStart = todayIso();
     const zoneDays = daysUntilWeekEnd(zoneStart);
@@ -104,7 +109,7 @@ async function loadSchedule(){
     error.classList.add('show');
     document.getElementById('scheduleTable').innerHTML = '<tr><td class="schedule-empty">Не удалось загрузить данные</td></tr>';
     document.getElementById('zonesPanel').innerHTML = '<div class="schedule-empty">Нет данных по зонам</div>';
-    const sk = document.getElementById('scheduleSkeleton'); if (sk) sk.style.display = 'none';
+    setScheduleSkeletonVisible(false);
   }
 }
 
@@ -153,10 +158,9 @@ function renderData(){
 function renderMobileCards(data, performers){
   const list = document.getElementById('scheduleMobileList');
   const summary = document.getElementById('scheduleMobileSummary');
-  const skeleton = document.getElementById('scheduleSkeleton');
   if (!list || !summary) return;
   summary.textContent = `${formatDay(data.dates[0])} — ${formatDay(data.dates[data.dates.length-1])} · ${roleLabel(data.roleType)} · ${performers.length} чел.`;
-  if (skeleton) skeleton.style.display = 'none';
+  setScheduleSkeletonVisible(false);
   list.innerHTML = performers.map((person)=>`<div class="schedule-mobile-card"><div class="schedule-mobile-name">${escapeHtml(person.fullname)}</div>${data.dates.map((date)=>{const slots=person.days[date]||[];const label=slots.length?slots.map((slot)=>`${slot.zone} ${slot.timeRange||''}`.trim()).join(', '):'Выходной';return `<div class="schedule-mobile-day"><span>${escapeHtml(dayName(date))} ${escapeHtml(formatDay(date))}</span><span>${escapeHtml(label)}</span></div>`;}).join('')}</div>`).join('') || '<div class="schedule-empty">По фильтру никого не найдено</div>';
 }
 

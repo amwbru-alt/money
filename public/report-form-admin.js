@@ -302,6 +302,6 @@ loadCfg().then(loadRows).catch((e)=>{
   toggleConfigError(message);
   showToast(message, true);
   const retryBtn = document.getElementById('retryLoad');
-  if (retryBtn) retryBtn.style.display = 'inline-flex';
+  if (retryBtn) retryBtn.hidden = false;
 });
 
