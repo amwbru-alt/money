@@ -17,10 +17,10 @@
 
 ## Basic Auth policy
 
-- Basic Auth предназначен только для API-запросов к `/api/*` и не используется для HTML-страниц.
+- Basic Auth предназначен только для API-запросов к `/api/*`, обрабатывается API middleware и не используется для HTML-страниц.
 - По умолчанию совместимость сохранена: `BASIC_AUTH_ENABLED` считается включённым, если значение не равно `false`.
 - Чтобы отключить Basic Auth полностью, задайте `BASIC_AUTH_ENABLED=false` и используйте cookie-login для пользователей.
-- При включённом Basic Auth всё равно действуют module permissions, `csvExport`, `deleteRecords` и запрет mutating-действий для ролей без права изменения данных.
+- При включённом Basic Auth всё равно действуют module permissions, `csvExport`, `deleteRecords` и запрет mutating-действий для ролей без права изменения данных; cookie page-auth не должен блокировать API Basic Auth до этого middleware.
 
 ## CSP migration notes
 

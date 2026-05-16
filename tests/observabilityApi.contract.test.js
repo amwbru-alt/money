@@ -51,6 +51,11 @@ async function request(baseUrl, route, options = {}) {
     res = await request(baseUrl, '/ready');
     assert.strictEqual(res.status, 200);
     assert.strictEqual(res.data.ready, true);
+
+    res = await request(baseUrl, '/health', { headers: { 'X-Request-Id': 'x'.repeat(200) } });
+    assert.strictEqual(res.status, 200);
+    assert.notStrictEqual(res.headers.get('x-request-id'), 'x'.repeat(200));
+    assert.match(res.headers.get('x-request-id'), /^[a-f0-9]{24}$/);
   } finally {
     server.close();
   }

@@ -239,15 +239,15 @@
 
 ## Ближайшие 10 задач
 
-Статус на 2026-05-16: продолжен `Этап 7 — Observability hardening`.
+Статус на 2026-05-16: продолжен `Этап 6/7 — Auth и observability follow-up`.
 
-1. [x] Сделать filesystem health-check read-only, без создания отсутствующих директорий.
-2. [x] Убрать абсолютные filesystem paths из публичного health payload.
-3. [x] Убрать `cwd` и список tried env paths из публичного health payload.
-4. [x] Сделать migrations health-check read-only, без `CREATE TABLE` из `/health`.
-5. [x] Явно показывать missing `schema_migrations` как degraded state.
-6. [x] Добавить unit-test на read-only/sanitized health service.
-7. [x] Сохранить contract-test для `/health` и `/ready`.
-8. [x] Подключить health service test в общий `npm test`.
-9. [x] Исправить basename в CSV parse duration logs для Windows/Unix путей.
-10. [x] Обновить operations runbook по read-only/sanitized health checks.
+1. [x] Пропускать `/api/*` через page-auth, чтобы API middleware мог обработать cookie/Basic Auth единообразно.
+2. [x] Исправить Basic Auth detection для mounted `/api` router через `originalUrl`.
+3. [x] Добавить positive contract-test для включённого Basic Auth на `/api/red-list/meta`.
+4. [x] Сохранить negative contract-test для отключённого Basic Auth.
+5. [x] Проверить, что неверные Basic credentials получают 401.
+6. [x] Ограничить входящий `X-Request-Id` безопасным форматом и длиной.
+7. [x] Генерировать новый request id вместо небезопасного/слишком длинного входящего значения.
+8. [x] Добавить contract-test на request id sanitization.
+9. [x] Подключить Basic Auth contract-test в общий `npm test`.
+10. [x] Обновить Basic Auth policy в security checklist.

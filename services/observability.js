@@ -27,8 +27,14 @@ function logStructured(level, message, fields = {}) {
   return console.log(line);
 }
 
+function sanitizeRequestId(value) {
+  const normalized = String(value || '').trim();
+  if (!/^[A-Za-z0-9._:-]{1,128}$/.test(normalized)) return '';
+  return normalized;
+}
+
 function requestIdMiddleware(req, res, next) {
-  const incoming = String(req.headers['x-request-id'] || '').trim();
+  const incoming = sanitizeRequestId(req.headers['x-request-id']);
   req.requestId = incoming || createRequestId();
   res.setHeader('X-Request-Id', req.requestId);
   const startedAt = process.hrtime.bigint();
@@ -89,6 +95,7 @@ async function timeAsyncOperation(name, fn, fields = {}) {
 
 module.exports = {
   createRequestId,
+  sanitizeRequestId,
   logStructured,
   requestIdMiddleware,
   recordLoginFailure,

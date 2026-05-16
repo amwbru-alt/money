@@ -197,6 +197,7 @@ async function requirePageAuth(req, res, next) {
     const openPaths = ['/login', '/api/login'];
     if (req.path.startsWith('/api/public/report-form')) return next();
     if (openPaths.includes(req.path) || isPublicReportFormAsset(req.path)) return next();
+    if (req.path.startsWith('/api/')) return next();
     try {
         const user = await getSessionUser(req);
         if (setRequestUser(req, user)) {
@@ -221,7 +222,7 @@ async function requirePageAuth(req, res, next) {
 
 async function getValidBasicAuthUser(req) {
     const header = req.headers.authorization || '';
-    if (!BASIC_AUTH_ENABLED || !req.path.startsWith('/api/')) return null;
+    if (!BASIC_AUTH_ENABLED || !String(req.originalUrl || req.url || '').startsWith('/api/')) return null;
     if (!header.startsWith('Basic ')) return null;
 
     const encoded = header.slice(6);
