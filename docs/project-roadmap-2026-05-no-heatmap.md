@@ -239,15 +239,15 @@
 
 ## Ближайшие 10 задач
 
-Статус на 2026-05-16: продолжен `Этап 4.1 — Salary API helper consolidation`.
+Статус на 2026-05-16: продолжен `Этап 1.2 — Shared menu API helper consolidation`.
 
-1. [x] Подключить `apiClient` к странице salary до `salary-api.js`.
-2. [x] Перевести salary upload с прямого `fetch` на `apiClient.json`.
-3. [x] Использовать расширенную поддержку `FormData` в общем `apiClient` для salary upload.
-4. [x] Добавить увеличенный timeout для salary upload через общий helper.
-5. [x] Сохранить публичный интерфейс `window.SalaryApi.uploadSalaryFile`.
-6. [x] Сохранить fallback обработки `success:false` в `salary-api.js`.
-7. [x] Обернуть расчет зарплаты в `AppRuntime.withApiAction`.
-8. [x] Убрать ручное переключение текста кнопки расчета в `salary.js`.
-9. [x] Расширить salary smoke-test проверками `apiClient` и отсутствия прямого `fetch`.
-10. [x] Расширить salary smoke-test проверками loading state через `withApiAction`.
+1. [x] Перевести desktop shared menu `/api/me` на общий `apiClient`.
+2. [x] Перевести desktop shared menu logout на общий `apiClient`.
+3. [x] Перевести mobile shared menu `/api/me` на общий `apiClient`.
+4. [x] Перевести mobile shared menu logout на общий `apiClient`.
+5. [x] Убрать прямой `fetch` из `shared-menu.js`.
+6. [x] Убрать прямой `fetch` из `shared-mobile-menu.js`.
+7. [x] Подключить `apiClient` до shared menu на tasks/schedule/red-list/consumables/admin pages.
+8. [x] Подключить `apiClient` до shared menu на engineers page.
+9. [x] Добавить smoke-test порядка подключения shared menu assets.
+10. [x] Подключить shared menu smoke-test в общий `npm test`.

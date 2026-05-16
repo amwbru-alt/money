@@ -21,6 +21,9 @@
   const ITEMS = MENU_GROUPS.flatMap((group) => group.items);
 
   function go(path){ if(path) window.location.href=path; }
+  const apiJson = (url, options = {}) => window.apiClient.json(url, options);
+  const getCurrentUser = () => apiJson('/api/me').catch(() => ({ user: null }));
+  const logout = () => apiJson('/api/logout', { method: 'POST' }).catch(() => ({}));
 
   function currentPage(){
     const dataPage = document.body?.dataset?.page;
@@ -120,13 +123,12 @@
       if (btn.dataset.sharedMobileBound) return;
       btn.dataset.sharedMobileBound = '1';
       btn.addEventListener('click', async () => {
-        await fetch('/api/logout', { method: 'POST' }).catch(() => {});
+        await logout();
         window.location.href = '/login';
       });
     });
 
-    fetch('/api/me')
-      .then((response) => response.ok ? response.json() : { user: null })
+    getCurrentUser()
       .then(({ user }) => {
         if (!user) return;
         document.querySelectorAll('[data-mobile-user-login]').forEach((el) => { el.textContent = user.login || 'Пользователь'; });

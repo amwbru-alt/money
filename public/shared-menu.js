@@ -1,5 +1,8 @@
 (function(){
   function go(path){ window.location.href = path; }
+  const apiJson = (url, options = {}) => window.apiClient.json(url, options);
+  const getCurrentUser = () => apiJson('/api/me').catch(() => ({ user: null }));
+  const logout = () => apiJson('/api/logout', { method: 'POST' }).catch(() => ({}));
   function renderUserTopBar(user){
     let bar=document.getElementById('sharedUserTopBar');
     if(!bar){
@@ -10,7 +13,7 @@
     }
     bar.innerHTML=`<span><b>${user?.login||'—'}</b> · ${user?.role||'—'}</span><button type="button" id="sharedTopLogoutBtn" class="shared-logout-btn-pill">Выйти</button>`;
     document.getElementById('sharedTopLogoutBtn')?.addEventListener('click', async()=>{
-      await fetch('/api/logout',{method:'POST'}).catch(()=>{});
+      await logout();
       window.location.href='/login';
     });
   }
@@ -48,13 +51,13 @@
     document.getElementById('navConsumablesDesktop')?.addEventListener('click',()=>go('/consumables'));
     document.getElementById('navSettingsDesktop')?.addEventListener('click',()=>go('/settings'));
     document.getElementById('navFormAdminDesktop')?.addEventListener('click',()=>go('/report-form-admin'));
-    fetch('/api/me').then(r=>r.json()).then(({user})=>{
+    getCurrentUser().then(({user})=>{
       const el=document.getElementById('sharedUserLogin');
       if(el&&user) el.textContent=`${user.login} (${user.role || '—'})`;
       if(user) renderUserTopBar(user);
     }).catch(()=>{});
     document.getElementById('sharedLogoutBtn')?.addEventListener('click', async()=>{
-      await fetch('/api/logout',{method:'POST'}).catch(()=>{});
+      await logout();
       window.location.href='/login';
     });
   }
