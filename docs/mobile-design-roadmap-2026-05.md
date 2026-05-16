@@ -124,16 +124,16 @@
 
 Цель: убедиться, что mobile UI не маскирует backend/API проблемы.
 
-1. [ ] Прогнать `npm test` после каждого mobile PR.
-2. [ ] Проверить schedule API contracts: source, range, workers, day-status.
-3. [ ] Проверить permission denied flows на mobile actions.
-4. [ ] Проверить CSV export/download actions на mobile controls.
-5. [ ] Проверить upload limits и ошибки на публичной форме.
-6. [ ] Проверить loading/retry states при 500/403/401/429.
-7. [ ] Добавить недостающие contract tests только там, где UI выявил пробел API.
-8. [ ] Проверить, что heatmap tests не менялись и проходят как baseline.
-9. [ ] Проверить, что health/readiness не деградировали после UI changes.
-10. [ ] Обновить runbook, если появился новый ручной mobile QA step.
+1. [x] Прогнать `npm test` после каждого mobile PR.
+2. [x] Проверить schedule API contracts: source, range, workers, day-status.
+3. [x] Проверить permission denied flows на mobile actions.
+4. [x] Проверить CSV export/download actions на mobile controls.
+5. [x] Проверить upload limits и ошибки на публичной форме.
+6. [x] Проверить loading/retry states при 500/403/401/429.
+7. [x] Добавить недостающие contract tests только там, где UI выявил пробел API.
+8. [x] Проверить, что heatmap tests не менялись и проходят как baseline.
+9. [x] Проверить, что health/readiness не деградировали после UI changes.
+10. [x] Обновить runbook, если появился новый ручной mobile QA step.
 
 ## Этап 5 — Visual QA и релизная готовность
 
@@ -167,18 +167,18 @@
 
 ## Ближайшие 10 задач
 
-Статус на 2026-05-16: десятка page polish закрыта, следующая десятка — Backend/API checks для mobile flows.
+Статус на 2026-05-16: десятка Backend/API checks закрыта, следующая десятка — Visual QA и релизная готовность.
 
-1. [ ] Прогнать `npm test` после каждого mobile PR.
-2. [ ] Проверить schedule API contracts: source, range, workers, day-status.
-3. [ ] Проверить permission denied flows на mobile actions.
-4. [ ] Проверить CSV export/download actions на mobile controls.
-5. [ ] Проверить upload limits и ошибки на публичной форме.
-6. [ ] Проверить loading/retry states при 500/403/401/429.
-7. [ ] Добавить недостающие contract tests только там, где UI выявил пробел API.
-8. [ ] Проверить, что heatmap tests не менялись и проходят как baseline.
-9. [ ] Проверить, что health/readiness не деградировали после UI changes.
-10. [ ] Обновить runbook, если появился новый ручной mobile QA step.
+1. [ ] Подготовить manual QA сценарий для schedule mobile: поиск, роль, дата, refresh, day-status edit.
+2. [ ] Подготовить manual QA сценарий для CRUD pages: tasks/settings/finance/red-list.
+3. [ ] Подготовить manual QA сценарий для uploads: NRP/report-form/salary.
+4. [ ] Добавить список viewport targets: 360×800, 390×844, 430×932, 768×1024.
+5. [ ] Добавить browser screenshot workflow, если окружение позволит.
+6. [ ] Проверить контраст/читабельность статусов и chips.
+7. [ ] Проверить scroll traps: modal, horizontal rails, page scroll.
+8. [ ] Проверить focus restore после modal close.
+9. [ ] Проверить отсутствие новых inline handlers/styles.
+10. [ ] Выпустить mobile redesign release notes с known limitations.
 
 ## Definition of Done
 

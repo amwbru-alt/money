@@ -11,6 +11,17 @@
 - [x] Query state survives refresh/back navigation.
 - [x] Retry action exists for network-backed lists.
 
+## 2026-05-16 Backend/API checks for mobile flows
+
+- Schedule mobile controls are backed by contract coverage for source/range/workers/day-status endpoints and CSV source diagnostics.
+- Mobile permission-denied states are covered for module guards, upload access, CSRF blocking, Basic Auth policy and 401/403 handling.
+- CSV/export controls are covered for tasks, NRP, salary template/download, report-form admin, red-list, consumables and compensations.
+- Public report-form upload limits are covered for file type, max photo count/size and 429 rate limit with `Retry-After`.
+- UI retry/error mapping keeps explicit handling for 401, 403 and 500 states; 429 is covered by the public form API contract.
+- Heatmap files remain baseline-only during this roadmap; heatmap tests stay in `npm test`.
+- Health/readiness checks stay in the mobile PR gate through `tests/healthService.test.js` and `tests/observabilityApi.contract.test.js`.
+- `tests/mobileBackendChecks.test.js` ties these backend/API gates to the mobile roadmap and operations runbook.
+
 ## 2026-05-16 Mobile pages polish batch
 
 - `tasks` now uses shared mobile cards, filter grid, action panels and lighter import actions for the category/import/filter flow.
