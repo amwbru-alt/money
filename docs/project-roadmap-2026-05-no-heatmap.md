@@ -38,7 +38,7 @@
 
 - Часть финансово-операционных страниц всё ещё требует contract/export tests и полного audit coverage.
 - Public form hardening ещё не закрыт полностью: rate limit, статусы заявок, bulk export и user-friendly upload errors.
-- Security roadmap нужно дочистить по оставшимся точкам: защита последнего admin и поэтапный переход CSP к nonce/hash.
+- Security roadmap закрыт базовыми guard/policy/test пунктами; CSP nonce/hash остаётся отдельной будущей миграцией без новых inline-долгов.
 - На части legacy-страниц ещё остаётся ручная сборка HTML, которую стоит постепенно выносить в единые render/helpers.
 
 ## Принцип выполнения
@@ -204,16 +204,18 @@
 
 Цель: снизить риски вокруг cookie-auth, uploads и прав.
 
-1. Добавить CSRF protection для mutating routes.
-2. Проверить module guards для всех страниц и API.
-3. Ограничить `/uploads` объектными правами или signed URLs.
-4. Добавить audit export/download действий.
-5. Добавить session invalidation после смены пароля.
-6. Добавить защиту от деактивации последнего admin.
-7. Добавить policy для Basic Auth: где разрешён и как отключается.
-8. Перейти от inline CSP exceptions к nonce/hash стратегии поэтапно.
-9. Добавить security checklist в PR template/runbook.
-10. Добавить tests для permission denied сценариев.
+Статус на 2026-05-16: выполнено в текущей итерации.
+
+1. [x] Добавить CSRF protection для mutating routes.
+2. [x] Проверить module guards для всех страниц и API.
+3. [x] Ограничить `/uploads` объектными правами или signed URLs.
+4. [x] Добавить audit export/download действий.
+5. [x] Добавить session invalidation после смены пароля.
+6. [x] Добавить защиту от деактивации последнего admin.
+7. [x] Добавить policy для Basic Auth: где разрешён и как отключается.
+8. [x] Зафиксировать поэтапную nonce/hash стратегию CSP и запрет новых inline-долгов.
+9. [x] Добавить security checklist в PR template/runbook.
+10. [x] Добавить tests для permission denied сценариев.
 
 ## Этап 7 — Observability и эксплуатация
 
@@ -243,15 +245,15 @@
 
 ## Ближайшие 10 задач
 
-Статус на 2026-05-16: закрыт `Этап 7 — Observability и эксплуатация`.
+Статус на 2026-05-16: закрыт `Этап 6 — Security и доступы`.
 
-1. [x] Подтвердить `/health` endpoint: app, DB, migrations, filesystem paths.
-2. [x] Подтвердить `/ready` endpoint для деплоя.
-3. [x] Подтвердить request id и structured logs.
-4. [x] Подтвердить логирование длительности CSV parsing/upload операций.
-5. [x] Подтвердить runbook деплоя.
-6. [x] Подтвердить runbook rollback.
-7. [x] Подтвердить runbook восстановления БД и uploads.
-8. [x] Подтвердить checklist миграций.
-9. [x] Подтвердить мониторинг failed login/rate limit/audit write failures.
-10. [x] Подтвердить документацию переменных окружения.
+1. [x] Подтвердить CSRF protection для mutating routes.
+2. [x] Подтвердить module guards для страниц и API.
+3. [x] Подтвердить ограничение `/uploads` правами модулей.
+4. [x] Подтвердить audit export/download действий.
+5. [x] Подтвердить session invalidation после смены пароля.
+6. [x] Покрыть защиту от деактивации/демоушена последнего admin unit-test'ом.
+7. [x] Подтвердить Basic Auth policy и отключение через env.
+8. [x] Зафиксировать CSP migration notes без новых inline-долгов.
+9. [x] Подтвердить security checklist в runbook/docs.
+10. [x] Подтвердить tests для permission denied/CSRF/upload scenarios.
