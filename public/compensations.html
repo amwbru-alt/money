@@ -135,8 +135,8 @@
   <div id="resultsContainer"></div>
 </template>
 
+<script src="/apiClient.js"></script>
 <script src="/ui-utils.js"></script>
-<script src="/frontend-api.js"></script>
 <script>
   const REASONS = ['NRP', 'Почасовая оплата', 'Чеки', 'Стажировка', 'Аренда', 'Переклейка', 'Модульный ремонт', 'QR', 'Добавление ПБ', 'Воблер'];
   const SPECIALIZATIONS = ['Мувер МСК', 'Инженер МСК', 'Инженер IOT', 'Курьер'];
@@ -145,6 +145,8 @@
   function money(value) { return Number(value || 0).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + ' ₽'; }
   function formatDate(date) { return date ? date.split('-').reverse().join('.') : '—'; }
   function escapeHtml(str) { return String(str || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m])); }
+  const apiJson = (url, options = {}) => AppRuntime.apiJson(url, options);
+  const withApiAction = (action, options = {}) => AppRuntime.withApiAction(action, options);
 
   const mountedHosts = new WeakSet();
   let activeCompRoot = null;
@@ -217,7 +219,7 @@
     const list = root.querySelector('#existingList');
     const datalist = root.querySelector('#peopleList');
     if (q.length < 2) { box.classList.remove('show'); list.innerHTML = ''; datalist.innerHTML = ''; return; }
-    const people = await AppApi.getJson(`/api/compensations/people?q=${encodeURIComponent(q)}`);
+    const people = await apiJson(`/api/compensations/people?q=${encodeURIComponent(q)}`);
     datalist.innerHTML = people.map(p => `<option value="${escapeHtml(p.fio)}"></option>`).join('');
     if (!people.length) { box.classList.remove('show'); list.innerHTML = ''; return; }
     list.innerHTML = people.map(p => `<div class="existing-item" data-fio="${escapeHtml(p.fio)}" data-spec="${escapeHtml(p.specialization)}"><span><strong>${escapeHtml(p.fio)}</strong><br><small>${escapeHtml(p.specialization)}</small></span><span><strong>${money(p.totalAmount)}</strong><br><small>всего</small></span></div>`).join('');
@@ -231,27 +233,21 @@
 
   async function saveCompensation(event, root) {
     event.preventDefault();
-    const btn = root.querySelector('#saveBtn');
-    btn.disabled = true;
+    const payload = {
+      date: root.querySelector('#date').value,
+      fio: root.querySelector('#fio').value,
+      amount: root.querySelector('#amount').value,
+      reason: root.querySelector('#reason').value,
+      specialization: root.querySelector('#specialization').value
+    };
     try {
-      const payload = {
-        date: root.querySelector('#date').value,
-        fio: root.querySelector('#fio').value,
-        amount: root.querySelector('#amount').value,
-        reason: root.querySelector('#reason').value,
-        specialization: root.querySelector('#specialization').value
-      };
-      const result = await AppApi.request('/api/compensations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-      const data = result.data || {};
-      if (!result.ok || !data.success) throw new Error(data.error || 'Ошибка сохранения');
+      await withApiAction(() => apiJson('/api/compensations', { method: 'POST', body: payload }), { button: root.querySelector('#saveBtn'), loadingText: 'Сохраняем...' });
       root.querySelector('#amount').value = '';
       closeCompModal(root);
       showMessage(root, 'Компенсация сохранена', 'success');
-      loadStats(null, root);
+      await loadStats(null, root);
     } catch (error) {
       showMessage(root, error.message, 'error');
-    } finally {
-      btn.disabled = false;
     }
   }
 
@@ -274,7 +270,7 @@
     const results = root.querySelector('#resultsContainer');
     results.innerHTML = '<div class="comp-card">⏳ Загружаем статистику...</div>';
     try {
-      const data = await AppApi.getJson(`/api/compensations/stats?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+      const data = await withApiAction(() => apiJson(`/api/compensations/stats?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`), { button: event?.submitter || root.querySelector('#statsBtn'), loadingText: 'Загружаем...' });
       if (!data.success) throw new Error(data.error || 'Ошибка загрузки');
       renderStats(root, data);
       renderResults(root, data);

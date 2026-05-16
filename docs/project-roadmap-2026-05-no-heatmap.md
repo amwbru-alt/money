@@ -239,15 +239,15 @@
 
 ## Ближайшие 10 задач
 
-Статус на 2026-05-16: продолжен `Этап 4.2 — CSV export UX для финансово-операционных страниц`.
+Статус на 2026-05-16: продолжен `Этап 4.2 — Compensations frontend API helper consolidation`.
 
-1. [x] Добавить frontend CSV export action для red-list.
-2. [x] Добавить reset action для red-list фильтров.
-3. [x] Экспортировать red-list CSV с учетом поиска `q`.
-4. [x] Экспортировать red-list CSV с учетом specialization-фильтра.
-5. [x] Экспортировать red-list CSV с учетом indicator-фильтра.
-6. [x] Экспортировать consumables CSV с учетом поиска `q`.
-7. [x] Экспортировать consumables CSV с учетом status-фильтра.
-8. [x] Сохранить URL-state red-list после reset/export сценариев.
-9. [x] Расширить red-list smoke-test проверками CSV export/reset без inline handlers.
-10. [x] Расширить consumables smoke-test проверками filtered CSV export.
+1. [x] Подключить `apiClient` на странице compensations.
+2. [x] Перевести compensations people lookup на `AppRuntime.apiJson`.
+3. [x] Перевести compensations stats loading на `AppRuntime.apiJson`.
+4. [x] Перевести создание компенсации на `AppRuntime.apiJson`.
+5. [x] Использовать `AppRuntime.withApiAction` для сохранения компенсации.
+6. [x] Использовать `AppRuntime.withApiAction` для загрузки статистики.
+7. [x] Добавить loading state для кнопки сохранения компенсации.
+8. [x] Добавить loading state для кнопки получения статистики.
+9. [x] Убрать зависимость compensations от legacy `frontend-api.js`.
+10. [x] Расширить compensations smoke-test проверками общего helper и loading states.
