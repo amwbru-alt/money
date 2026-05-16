@@ -15,7 +15,16 @@ assert.ok(roadmap.includes('sticky week rail'));
 assert.ok(roadmap.includes('360×800'));
 assert.ok(roadmap.includes('npm test'));
 assert.ok(roadmap.includes('Heatmap-файлы не изменены'));
+assert.ok(roadmap.includes('Как работать с этой картой'));
+assert.ok(roadmap.includes('Карта этапов и ожидаемые результаты'));
+assert.ok(roadmap.includes('Этап 0 — Инвентаризация и подготовка'));
+assert.ok(roadmap.includes('Этап 6 — Пост-релизная стабилизация'));
+assert.ok(roadmap.includes('Критерий перехода дальше'));
+assert.ok(roadmap.includes('post-release') || roadmap.includes('Пост-релизная'));
 assert.ok(closedRoadmap.includes('docs/mobile-design-roadmap-2026-05.md'));
+
+const stageHeadings = roadmap.match(/^## Этап \d+ — /gm) || [];
+assert.strictEqual(stageHeadings.length, 7);
 
 const nearestTasks = roadmap.slice(roadmap.indexOf('## Ближайшие 10 задач'));
 const openTasks = nearestTasks.split('\n').filter((line) => /^\d+\. \[ \]/.test(line.trim()));
