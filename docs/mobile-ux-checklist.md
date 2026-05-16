@@ -11,6 +11,22 @@
 - [x] Query state survives refresh/back navigation.
 - [x] Retry action exists for network-backed lists.
 
+## 2026-05-16 schedule mobile polish
+
+- Schedule week rail is interactive: day chips are buttons with active/today states and scroll matching performer day cards into view.
+- Performer cards now have compact/expanded modes with nearest-shift summary and one-tap full-week reveal.
+- Mobile schedule controls use a sticky action panel; day-status buttons are full-width touch targets in mobile cards.
+- Mobile empty/error states distinguish loading failure, no performers, no slots and missing zone data without relying on the desktop table.
+- Schedule day and slot cards expose `aria-label`, `aria-selected` and `aria-describedby` where appropriate.
+- Browser screenshot was not generated in this container because no renderer dependency is installed; use the viewport targets below in an environment with Chromium/Playwright.
+
+### Schedule viewport targets
+
+- 360×800: week rail scroll, compact performer card, day-status edit buttons.
+- 390×844: sticky actions panel, selected/today day markers, error/empty states.
+- 430×932: expanded performer week, slot badges and overlap badge readability.
+- 768×1024: tablet handoff from mobile cards to desktop table remains readable.
+
 ## 2026-05-16 frontend hardening closure
 
 - Tasks: delegated table actions, loading/error/empty rows, `aria-live` status messages, retry row, modal `Esc` close and focus return are covered by smoke tests.

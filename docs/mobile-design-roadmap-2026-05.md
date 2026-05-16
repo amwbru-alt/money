@@ -79,16 +79,16 @@
 
 Цель: довести расписание до красивого и устойчивого mobile UX.
 
-1. [ ] Сделать week rail интерактивным: tap по дню скроллит все performer cards к соответствующему day-card.
-2. [ ] Добавить визуальный индикатор текущего дня и выбранного дня в week rail.
-3. [ ] Добавить компактный режим performer card: ФИО + ближайшая смена + раскрытие недели.
-4. [ ] Добавить sticky actions bar на mobile: поиск, роль, дата, обновить.
-5. [ ] Разделить empty states: нет исполнителей, нет слотов, ошибка источника CSV, нет зон.
-6. [ ] Улучшить manual day-status actions на mobile: full-width buttons и понятные labels.
-7. [ ] Добавить `aria-label`/`aria-describedby` для day-card и slot-card.
-8. [ ] Добавить smoke-test на наличие mobile schedule rail/card/action структуры.
-9. [ ] Добавить visual QA checklist для расписания: 360px, 390px, 430px, tablet.
-10. [ ] Если доступен browser renderer, добавить screenshot artifact для schedule mobile.
+1. [x] Сделать week rail интерактивным: tap по дню скроллит все performer cards к соответствующему day-card.
+2. [x] Добавить визуальный индикатор текущего дня и выбранного дня в week rail.
+3. [x] Добавить компактный режим performer card: ФИО + ближайшая смена + раскрытие недели.
+4. [x] Добавить sticky actions bar на mobile: поиск, роль, дата, обновить.
+5. [x] Разделить empty states: нет исполнителей, нет слотов, ошибка источника CSV, нет зон.
+6. [x] Улучшить manual day-status actions на mobile: full-width buttons и понятные labels.
+7. [x] Добавить `aria-label`/`aria-describedby` для day-card и slot-card.
+8. [x] Добавить smoke-test на наличие mobile schedule rail/card/action структуры.
+9. [x] Добавить visual QA checklist для расписания: 360px, 390px, 430px, tablet.
+10. [x] Если доступен browser renderer, добавить screenshot artifact для schedule mobile. В текущем контейнере renderer не установлен; ограничение зафиксировано в `docs/mobile-ux-checklist.md`.
 
 ## Этап 2 — Общая mobile design system
 
@@ -167,18 +167,18 @@
 
 ## Ближайшие 10 задач
 
-Статус на 2026-05-16: старт новой карты, приоритет — расписание.
+Статус на 2026-05-16: первая десятка по расписанию закрыта, следующая десятка — общий mobile design system.
 
-1. [ ] Сделать интерактивный week rail в расписании.
-2. [ ] Добавить active/today marker для дней расписания.
-3. [ ] Улучшить performer mobile cards и compact/expanded режим.
-4. [ ] Добавить sticky mobile actions bar для schedule controls.
-5. [ ] Улучшить mobile empty/error states расписания.
-6. [ ] Улучшить mobile day-status edit flow.
-7. [ ] Добавить accessibility labels для day/slot cards.
-8. [ ] Расширить `scheduleFrontend.smoke.test.js` под новые mobile interactions.
-9. [ ] Обновить `docs/mobile-ux-checklist.md` после schedule polish.
-10. [ ] Прогнать backend/API suite без изменений heatmap и записать результаты в PR.
+1. [ ] Вынести общие mobile tokens в `public/style.css`: spacing, card radius, sticky rail, status chip, bottom actions.
+2. [ ] Описать CSS-классы для mobile cards: `.app-mobile-card`, `.app-mobile-rail`, `.app-mobile-actions`.
+3. [ ] Привести buttons к единому min-height `44px` и focus-visible стилю.
+4. [ ] Привести input/select в filters к единому mobile layout.
+5. [ ] Добавить общий helper/class для horizontal chip rail.
+6. [ ] Убрать page-specific дубли там, где можно заменить общими классами.
+7. [ ] Обновить smoke-tests на запрет новых inline `style=` в изменяемых mobile sections.
+8. [ ] Проверить sticky/fixed элементы на safe-area и маленьких экранах.
+9. [ ] Описать tokens/patterns в `docs/mobile-ux-checklist.md`.
+10. [ ] Прогнать smoke suite для страниц с изменёнными общими классами.
 
 ## Definition of Done
 

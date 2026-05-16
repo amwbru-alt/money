@@ -1,5 +1,5 @@
 const app = document.getElementById('scheduleApp');
-const state = { data: null, loading: false, pendingStatus: null, csvSource: null };
+const state = { data: null, loading: false, pendingStatus: null, csvSource: null, selectedDate: null, expandedWorkers: new Set() };
 
 async function apiJson(url, options = {}) {
   const method = options.method || 'GET';
@@ -37,10 +37,10 @@ function renderShell(){
         </div>
       </div>
     </section>
-    <section class="schedule-controls">
-      <div class="schedule-field"><label>Поиск ФИО</label><input id="scheduleSearch" placeholder="Введите имя исполнителя"></div>
-      <div class="schedule-field"><label>Тип слотов</label><select id="scheduleRole"><option value="engineer" ${initialState.role === 'engineer' ? 'selected' : ''}>Муверы/инженеры</option><option value="courier" ${initialState.role === 'courier' ? 'selected' : ''}>Курьеры</option></select></div>
-      <div class="schedule-field"><label>Начало периода</label><input id="scheduleStart" type="date" value="${initialState.start}"></div>
+    <section class="schedule-controls schedule-mobile-actions" aria-label="Фильтры и действия расписания">
+      <div class="schedule-field"><label for="scheduleSearch">Поиск ФИО</label><input id="scheduleSearch" placeholder="Введите имя исполнителя"></div>
+      <div class="schedule-field"><label for="scheduleRole">Тип слотов</label><select id="scheduleRole"><option value="engineer" ${initialState.role === 'engineer' ? 'selected' : ''}>Муверы/инженеры</option><option value="courier" ${initialState.role === 'courier' ? 'selected' : ''}>Курьеры</option></select></div>
+      <div class="schedule-field"><label for="scheduleStart">Начало периода</label><input id="scheduleStart" type="date" value="${initialState.start}"></div>
       <button class="schedule-btn" id="scheduleRefresh" type="button">Обновить</button>
       <button class="schedule-btn" id="openWorkerModal" type="button">Добавить работника</button>
     </section>
@@ -52,14 +52,14 @@ function renderShell(){
     </section>
     <div class="schedule-source" id="scheduleSourceStatus" role="status" aria-live="polite">Источник CSV: проверяем...</div>
     <button class="schedule-source-retry" id="scheduleSourceRefresh" type="button" hidden>Повторить загрузку источника</button>
-    <div class="schedule-mobile-summary" id="scheduleMobileSummary">Загрузка...</div>
-    <div class="schedule-mobile-week" id="scheduleMobileWeek" aria-label="Дни недели"></div>
+    <div class="schedule-mobile-summary" id="scheduleMobileSummary" role="status" aria-live="polite">Загрузка...</div>
+    <div class="schedule-mobile-week" id="scheduleMobileWeek" aria-label="Дни недели" role="tablist"></div>
     <div class="skeleton-wrap" id="scheduleSkeleton" hidden><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
-    <div class="schedule-mobile-list" id="scheduleMobileList"></div>
+    <div class="schedule-mobile-list" id="scheduleMobileList" aria-live="polite"></div>
     <section class="schedule-main">
       <div class="schedule-card">
         <div class="schedule-card-head"><div><h2>Недельная сетка</h2><div class="schedule-muted" id="scheduleCaption">Загрузка...</div></div></div>
-        <div class="schedule-error" id="scheduleError"></div>
+        <div class="schedule-error" id="scheduleError" role="alert"></div>
         <div class="schedule-table-scroll"><table class="schedule-table" id="scheduleTable"></table></div>
       </div>
       <aside class="schedule-card">
@@ -71,9 +71,9 @@ function renderShell(){
       <div class="schedule-modal">
         <div class="schedule-modal-head"><h3>Добавить работника</h3><button class="schedule-close" id="closeWorkerModal" type="button">✕</button></div>
         <div class="schedule-modal-grid">
-          <div class="schedule-field"><label>ФИО</label><input id="workerFullname" placeholder="Например: Иванов Иван Иванович"></div>
-          <div class="schedule-field"><label>Тип</label><select id="workerRole"><option value="engineer">Муверы/инженеры</option><option value="courier">Курьеры</option></select></div>
-          <div class="schedule-modal-message" id="workerModalMessage"></div>
+          <div class="schedule-field"><label for="workerFullname">ФИО</label><input id="workerFullname" placeholder="Например: Иванов Иван Иванович"></div>
+          <div class="schedule-field"><label for="workerRole">Тип</label><select id="workerRole"><option value="engineer">Муверы/инженеры</option><option value="courier">Курьеры</option></select></div>
+          <div class="schedule-modal-message" id="workerModalMessage" role="status" aria-live="polite"></div>
           <button class="schedule-btn" id="saveWorker" type="button">Сохранить</button>
         </div>
       </div>
@@ -83,10 +83,10 @@ function renderShell(){
         <div class="schedule-modal-head"><h3>Рабочий день</h3><button class="schedule-close" id="closeStatusModal" type="button">✕</button></div>
         <div class="schedule-modal-grid">
           <div class="schedule-muted" id="statusModalContext"></div>
-          <div class="schedule-field"><label>Начало</label><input id="statusStartTime" type="time" value="09:00"></div>
-          <div class="schedule-field"><label>Окончание</label><input id="statusEndTime" type="time" value="21:00"></div>
-          <div class="schedule-field"><label>Локация</label><select id="statusZone"></select></div>
-          <div class="schedule-modal-message" id="statusModalMessage"></div>
+          <div class="schedule-field"><label for="statusStartTime">Начало</label><input id="statusStartTime" type="time" value="09:00"></div>
+          <div class="schedule-field"><label for="statusEndTime">Окончание</label><input id="statusEndTime" type="time" value="21:00"></div>
+          <div class="schedule-field"><label for="statusZone">Локация</label><select id="statusZone"></select></div>
+          <div class="schedule-modal-message" id="statusModalMessage" role="status" aria-live="polite"></div>
           <button class="schedule-btn" id="saveStatus" type="button">Сохранить рабочий день</button>
         </div>
       </div>
@@ -113,7 +113,7 @@ function setScheduleSkeletonVisible(visible){
 function formatCsvSource(source){
   if (!source) return 'Источник CSV: не определен';
   const fileName = source.file?.name || 'файл не найден';
-  const labels = { local: 'локальный файл', remote: 'удаленный файл', cache: 'кэш', fallback: 'fallback bookings.csv' };
+  const labels = { local: 'локальный файл', remote: 'удаленный файл', cache: 'кэш', fallback: 'fallback bookings.csv', loading: 'загрузка', unknown: 'неизвестно' };
   const updated = source.file?.mtime ? ` · обновлен ${new Date(source.file.mtime).toLocaleString('ru-RU')}` : '';
   const error = source.error ? ` · ошибка источника: ${source.error}` : '';
   return `Источник CSV: ${labels[source.source] || source.source} · ${fileName}${updated}${error}`;
@@ -127,6 +127,13 @@ function updateSourceStatus(source){
   if (retry) retry.hidden = !(source?.error || source?.source === 'fallback' || source?.source === 'cache');
 }
 
+function setMobileState({ summary, message, className = 'schedule-empty' } = {}){
+  const mobileSummary = document.getElementById('scheduleMobileSummary');
+  const mobileList = document.getElementById('scheduleMobileList');
+  if (mobileSummary && summary) mobileSummary.textContent = summary;
+  if (mobileList && message) mobileList.innerHTML = `<div class="${className}">${escapeHtml(message)}</div>`;
+}
+
 async function loadSchedule(){
   const role = document.getElementById('scheduleRole').value;
   const start = document.getElementById('scheduleStart').value || mondayOf(todayIso());
@@ -137,12 +144,14 @@ async function loadSchedule(){
   error.classList.remove('show'); error.textContent = '';
   updateSourceStatus({ source: 'loading', file: { name: 'загрузка...' } });
   document.getElementById('scheduleTable').innerHTML = '<tr><td class="schedule-empty">Загрузка расписания...</td></tr>';
+  setMobileState({ summary: 'Загрузка расписания...', message: 'Загрузка мобильных карточек...' });
   setScheduleSkeletonVisible(true);
   try{
     const zoneStart = todayIso();
     const zoneDays = daysUntilWeekEnd(zoneStart);
     const data = await apiJson(`/api/bookings/schedule/range?roleType=${encodeURIComponent(role)}&start=${encodeURIComponent(start)}&days=7&zonesStart=${encodeURIComponent(zoneStart)}&zonesDays=${zoneDays}`);
     state.data = data;
+    state.selectedDate = data.dates.includes(state.selectedDate) ? state.selectedDate : data.dates[0];
     updateSourceStatus(data.csvSource);
     renderData();
   }catch(err){
@@ -152,12 +161,12 @@ async function loadSchedule(){
     document.getElementById('zonesPanel').innerHTML = '<div class="schedule-empty">Нет данных по зонам</div>';
     const source = err?.data?.csvSource || state.csvSource || { source: 'unknown', error: err.message || 'Не удалось загрузить расписание' };
     updateSourceStatus(source);
+    setMobileState({ summary: 'Ошибка загрузки расписания', message: source.error || err.message || 'Проверьте источник CSV и повторите загрузку.', className: 'schedule-empty schedule-mobile-error' });
     setScheduleSkeletonVisible(false);
   } finally {
     if (sourceRetry) sourceRetry.disabled = false;
   }
 }
-
 
 function collectOverlapZones(data, performers){
   const counter = new Map();
@@ -189,10 +198,9 @@ function renderData(){
 
   const overlaps = collectOverlapZones(data, performers);
   renderScheduleTable(data, performers, overlaps);
-  renderMobileCards(data, performers);
+  renderMobileCards(data, performers, overlaps);
   renderZones(data);
 }
-
 
 function buildScheduleTableHtml(data, performers, overlaps){
   const head = `<tr><th>ФИО</th>${data.dates.map((date)=>`<th><span class="schedule-day-head"><span class="schedule-day-name">${escapeHtml(dayName(date))}</span><span class="schedule-day-date">${escapeHtml(formatDay(date))}</span></span></th>`).join('')}</tr>`;
@@ -203,32 +211,133 @@ function buildScheduleTableHtml(data, performers, overlaps){
   return head + (rows || `<tr><td colspan="8" class="schedule-empty">По фильтру никого не найдено</td></tr>`);
 }
 
-function attachDayStatusHandlers(){
-  document.querySelectorAll('[data-status-worker]').forEach((btn)=>btn.addEventListener('click',()=>saveDayStatus(btn)));
+function attachDayStatusHandlers(root = document){
+  root.querySelectorAll('[data-status-worker]').forEach((btn)=>btn.addEventListener('click',()=>saveDayStatus(btn)));
+}
+
+function attachMobileHandlers(){
+  const week = document.getElementById('scheduleMobileWeek');
+  const list = document.getElementById('scheduleMobileList');
+  week?.querySelectorAll('[data-schedule-day-target]').forEach((btn)=>btn.addEventListener('click',()=>selectMobileDate(btn.dataset.scheduleDayTarget)));
+  list?.querySelectorAll('[data-worker-toggle]').forEach((btn)=>btn.addEventListener('click',()=>toggleMobileWorker(btn.dataset.workerToggle)));
+  if (list) attachDayStatusHandlers(list);
 }
 
 function renderScheduleTable(data, performers, overlaps){
-  document.getElementById('scheduleTable').innerHTML = buildScheduleTableHtml(data, performers, overlaps);
-  attachDayStatusHandlers();
+  const table = document.getElementById('scheduleTable');
+  table.innerHTML = buildScheduleTableHtml(data, performers, overlaps);
+  attachDayStatusHandlers(table);
 }
 
-function renderMobileCards(data, performers){
+function isToday(date){
+  return date === todayIso();
+}
+
+function selectMobileDate(date){
+  state.selectedDate = date;
+  renderData();
+  requestAnimationFrame(()=>{
+    document.querySelectorAll(`[data-mobile-date="${date}"]`).forEach((day)=>day.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'start' }));
+  });
+}
+
+function toggleMobileWorker(workerId){
+  if (state.expandedWorkers.has(workerId)) state.expandedWorkers.delete(workerId);
+  else state.expandedWorkers.add(workerId);
+  renderData();
+}
+
+function getNearestShift(person, dates){
+  for (const date of dates) {
+    const slots = person.days?.[date] || [];
+    if (slots.length) return `${formatDay(date)} · ${slots[0].timeRange || 'время —'} · ${slots[0].zone || 'зона не указана'}`;
+    const status = person.dayStatuses?.[date];
+    if (status?.status === 'working') return `${formatDay(date)} · ${status.timeRange || 'время не указано'} · ${status.zoneName || 'локация не указана'}`;
+  }
+  return 'На неделе только выходные или нет слотов';
+}
+
+function renderMobileWeek(data){
+  return data.dates.map((date)=>{
+    const active = date === state.selectedDate;
+    const today = isToday(date);
+    const classes = ['schedule-mobile-week-day'];
+    if (active) classes.push('is-active');
+    if (today) classes.push('is-today');
+    const labelParts = [dayName(date), formatDay(date)];
+    if (today) labelParts.push('сегодня');
+    if (active) labelParts.push('выбран');
+    return `<button class="${classes.join(' ')}" type="button" role="tab" aria-selected="${active ? 'true' : 'false'}" aria-label="${escapeHtml(labelParts.join(', '))}" data-schedule-day-target="${date}"><span class="schedule-mobile-week-name">${escapeHtml(dayName(date))}</span><span class="schedule-mobile-week-date">${escapeHtml(formatDay(date))}</span>${today ? '<span class="schedule-mobile-week-marker">Сегодня</span>' : ''}</button>`;
+  }).join('');
+}
+
+function renderMobileCards(data, performers, overlaps){
   const list = document.getElementById('scheduleMobileList');
   const summary = document.getElementById('scheduleMobileSummary');
   const week = document.getElementById('scheduleMobileWeek');
   if (!list || !summary || !week) return;
-  summary.textContent = `${formatDay(data.dates[0])} — ${formatDay(data.dates[data.dates.length-1])} · ${roleLabel(data.roleType)} · ${performers.length} чел.`;
-  week.innerHTML = data.dates.map((date)=>`<span class="schedule-mobile-week-day"><span class="schedule-mobile-week-name">${escapeHtml(dayName(date))}</span><span class="schedule-mobile-week-date">${escapeHtml(formatDay(date))}</span></span>`).join('');
+  const totalSlots = performers.reduce((sum, person)=>sum + data.dates.reduce((inner, date)=>inner + (person.days?.[date] || []).length, 0), 0);
+  summary.textContent = `${formatDay(data.dates[0])} — ${formatDay(data.dates[data.dates.length-1])} · ${roleLabel(data.roleType)} · ${performers.length} чел. · ${totalSlots} слотов`;
+  week.innerHTML = renderMobileWeek(data);
   setScheduleSkeletonVisible(false);
-  list.innerHTML = performers.map((person)=>`<article class="schedule-mobile-card"><div class="schedule-mobile-person"><div class="schedule-mobile-name">${escapeHtml(person.fullname)}</div><div class="schedule-mobile-meta">${escapeHtml(person.role || roleLabel(data.roleType))} · ${person.workingDays}/7</div></div><div class="schedule-mobile-days">${data.dates.map((date)=>renderMobileDay(person, date)).join('')}</div></article>`).join('') || '<div class="schedule-empty">По фильтру никого не найдено</div>';
+  if (!performers.length) {
+    list.innerHTML = '<div class="schedule-empty schedule-mobile-empty">По фильтру никого не найдено. Очистите поиск или смените тип слотов.</div>';
+    attachMobileHandlers();
+    return;
+  }
+  if (!totalSlots) {
+    list.innerHTML = `<div class="schedule-empty schedule-mobile-empty">За выбранную неделю нет слотов. Можно отмечать рабочие дни вручную.</div>${performers.map((person)=>renderMobileCard(data, person, overlaps)).join('')}`;
+    attachMobileHandlers();
+    return;
+  }
+  list.innerHTML = performers.map((person)=>renderMobileCard(data, person, overlaps)).join('');
+  attachMobileHandlers();
 }
 
-function renderMobileDay(person, date){
+function renderMobileCard(data, person, overlaps){
+  const workerId = String(person.id ?? person.fullname);
+  const expanded = state.expandedWorkers.has(workerId);
+  const selectedDate = state.selectedDate || data.dates[0];
+  const visibleDates = expanded ? data.dates : [selectedDate];
+  const toggleLabel = expanded ? 'Свернуть неделю' : 'Показать всю неделю';
+  return `<article class="schedule-mobile-card${expanded ? ' is-expanded' : ' is-compact'}">
+    <div class="schedule-mobile-person">
+      <div><div class="schedule-mobile-name">${escapeHtml(person.fullname)}</div><div class="schedule-mobile-nearest">${escapeHtml(getNearestShift(person, data.dates))}</div></div>
+      <div class="schedule-mobile-meta">${escapeHtml(person.role || roleLabel(data.roleType))} · ${person.workingDays}/7</div>
+    </div>
+    <button class="schedule-mobile-toggle" type="button" data-worker-toggle="${escapeHtml(workerId)}" aria-expanded="${expanded ? 'true' : 'false'}">${toggleLabel}</button>
+    <div class="schedule-mobile-days">${visibleDates.map((date)=>renderMobileDay(person, date, overlaps)).join('')}</div>
+  </article>`;
+}
+
+function buildStatusAttrs(person, date, dayStatus){
+  return `data-status-worker="${person.id}" data-status-name="${escapeHtml(person.fullname)}" data-status-date="${date}" data-status-start="${escapeHtml(dayStatus.startTime || '')}" data-status-end="${escapeHtml(dayStatus.endTime || '')}" data-status-zone-id="${escapeHtml(dayStatus.zoneId || '')}" data-status-zone-name="${escapeHtml(dayStatus.zoneName || '')}"`;
+}
+
+function renderManualActions(person, date, dayStatus, status){
+  const canEdit = Number.isInteger(Number(person.id));
+  if (!canEdit) return '';
+  const statusAttrs = buildStatusAttrs(person, date, dayStatus);
+  return status === 'working'
+    ? `<span class="manual-actions"><button class="manual-toggle" type="button" ${statusAttrs} data-status-next="working" data-status-action="edit">Изменить</button><button class="manual-toggle" type="button" ${statusAttrs} data-status-next="off">Сделать выходным</button></span>`
+    : `<span class="manual-actions"><button class="manual-toggle" type="button" ${statusAttrs} data-status-next="working">Сделать рабочим</button></span>`;
+}
+
+function renderMobileDay(person, date, overlaps = new Set()){
   const slots = person.days[date] || [];
+  const dayStatus = person.dayStatuses?.[date] || { status: 'off', label: 'Выходной', timeRange: '', zoneName: '' };
+  const status = dayStatus.status === 'working' ? 'working' : 'off';
+  const describedBy = `mobile-day-${person.id}-${date}`.replace(/[^a-zA-Z0-9_-]/g, '-');
+  const label = `${person.fullname}, ${dayName(date)} ${formatDay(date)}, ${slots.length ? `${slots.length} слотов` : status === 'working' ? 'рабочий день без слота' : 'выходной'}`;
   const content = slots.length
-    ? slots.map((slot)=>`<div class="schedule-mobile-slot"><div class="schedule-mobile-slot-time">${escapeHtml(slot.timeRange || 'время —')}</div><div class="schedule-mobile-slot-zone">${escapeHtml(slot.zone || 'зона не указана')}</div></div>`).join('')
-    : '<div class="schedule-mobile-off">Выходной</div>';
-  return `<section class="schedule-mobile-day${slots.length ? '' : ' is-off'}"><div class="schedule-mobile-day-head"><span class="schedule-mobile-day-name">${escapeHtml(dayName(date))}</span><span class="schedule-mobile-day-date">${escapeHtml(formatDay(date))}</span></div>${content}</section>`;
+    ? slots.map((slot, index)=>{
+      const visualState = getSlotVisualState(slot.status);
+      const overlapKey = `${date}::${(slot.zone || '').trim().toLowerCase()}`;
+      const overlapClass = overlaps.has(overlapKey) ? ' slot-overlap' : '';
+      return `<div class="schedule-mobile-slot ${visualState.cardClass}${overlapClass}" role="group" aria-label="Слот ${index + 1}: ${escapeHtml(slot.timeRange || 'время не указано')}, ${escapeHtml(slot.zone || 'зона не указана')}"><div class="schedule-mobile-slot-time">${escapeHtml(slot.timeRange || 'время —')}</div><div class="schedule-mobile-slot-zone">${escapeHtml(slot.zone || 'зона не указана')}</div><div class="schedule-mobile-slot-status">${escapeHtml(visualState.label)}</div>${overlaps.has(overlapKey) ? '<div class="slot-overlap-badge">Совпадение полигона</div>' : ''}</div>`;
+    }).join('')
+    : `<div class="schedule-mobile-off">${status === 'working' ? 'Рабочий день' : 'Выходной'}${status === 'working' ? `<span>${escapeHtml(dayStatus.timeRange || 'время не указано')}</span><span>${escapeHtml(dayStatus.zoneName || 'локация не указана')}</span>` : ''}</div>${renderManualActions(person, date, dayStatus, status)}`;
+  return `<section class="schedule-mobile-day${slots.length ? '' : ' is-off'}${date === state.selectedDate ? ' is-selected' : ''}${isToday(date) ? ' is-today' : ''}" data-mobile-date="${date}" aria-label="${escapeHtml(label)}" aria-describedby="${describedBy}"><div class="schedule-mobile-day-head" id="${describedBy}"><span class="schedule-mobile-day-name">${escapeHtml(dayName(date))}</span><span class="schedule-mobile-day-date">${escapeHtml(formatDay(date))}</span></div>${content}</section>`;
 }
 
 function renderDayCell(person, date, overlaps = new Set()){
@@ -237,23 +346,23 @@ function renderDayCell(person, date, overlaps = new Set()){
   const dayStatus = person.dayStatuses?.[date] || { status: 'off', label: 'Выходной', timeRange: '', zoneName: '' };
   const status = dayStatus.status === 'working' ? 'working' : 'off';
   const label = status === 'working' ? 'Рабочий' : 'Выходной';
-  const canEdit = Number.isInteger(Number(person.id));
   const details = status === 'working' ? `<span class="manual-details"><span>${escapeHtml(dayStatus.timeRange || 'время не указано')}</span><span>${escapeHtml(dayStatus.zoneName || 'локация не указана')}</span></span>` : '';
-  const statusAttrs = `data-status-worker="${person.id}" data-status-name="${escapeHtml(person.fullname)}" data-status-date="${date}" data-status-start="${escapeHtml(dayStatus.startTime || '')}" data-status-end="${escapeHtml(dayStatus.endTime || '')}" data-status-zone-id="${escapeHtml(dayStatus.zoneId || '')}" data-status-zone-name="${escapeHtml(dayStatus.zoneName || '')}"`;
-  const actions = canEdit ? (status === 'working'
-    ? `<span class="manual-actions"><button class="manual-toggle" type="button" ${statusAttrs} data-status-next="working" data-status-action="edit">Изменить</button><button class="manual-toggle" type="button" ${statusAttrs} data-status-next="off">Сделать выходным</button></span>`
-    : `<span class="manual-actions"><button class="manual-toggle" type="button" ${statusAttrs} data-status-next="working">Сделать рабочим</button></span>`) : '';
+  const actions = renderManualActions(person, date, dayStatus, status);
   return `<td><div class="manual-cell ${status}"><span>${label}</span>${details}${actions}</div></td>`;
 }
 
 function renderZones(data){
-  document.getElementById('zonesPanel').innerHTML = data.stats.zones.map((day)=>`
+  const zonesPanel = document.getElementById('zonesPanel');
+  if (!data.stats.zones.length) {
+    zonesPanel.innerHTML = '<div class="schedule-empty">Нет данных по зонам для выбранного периода</div>';
+    return;
+  }
+  zonesPanel.innerHTML = data.stats.zones.map((day)=>`
     <div class="zone-day">
       <div class="zone-day-head"><div class="zone-day-title">${escapeHtml(dayName(day.date))}, ${escapeHtml(formatDay(day.date))}</div><div class="zone-day-count">${day.busy}/${day.total} занято</div></div>
       <div class="zone-list">${day.free.slice(0,10).map((zone)=>`<span class="zone-pill">${escapeHtml(zone)}</span>`).join('') || '<span class="zone-pill">Все зоны заняты</span>'}${day.free.length > 10 ? `<span class="zone-pill">+${day.free.length - 10}</span>` : ''}</div>
     </div>`).join('');
 }
-
 
 function openWorkerModal(){
   document.getElementById('workerFullname').value = '';

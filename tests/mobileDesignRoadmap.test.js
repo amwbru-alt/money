@@ -32,12 +32,12 @@ const stageSections = roadmap.split(/(?=^## Этап \d+ — )/m).slice(1);
 for (const section of stageSections) {
   const stageTitle = section.split('\n')[0];
   const stageBody = section.split(/(?=^## )/m)[0];
-  const stageTasks = stageBody.split('\n').filter((line) => /^\d+\. \[ \]/.test(line.trim()));
-  assert.strictEqual(stageTasks.length, 10, `${stageTitle} should contain exactly 10 open tasks`);
+  const stageTasks = stageBody.split('\n').filter((line) => /^\d+\. \[[ x]\]/.test(line.trim()));
+  assert.strictEqual(stageTasks.length, 10, `${stageTitle} should contain exactly 10 checklist tasks`);
 }
 
 const nearestTasks = roadmap.slice(roadmap.indexOf('## Ближайшие 10 задач'));
-const openTasks = nearestTasks.split('\n').filter((line) => /^\d+\. \[ \]/.test(line.trim()));
-assert.strictEqual(openTasks.length, 10);
+const checklistTasks = nearestTasks.split('\n').filter((line) => /^\d+\. \[[ x]\]/.test(line.trim()));
+assert.strictEqual(checklistTasks.length, 10);
 
 console.log('mobileDesignRoadmap.test.js passed');
