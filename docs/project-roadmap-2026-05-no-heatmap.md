@@ -239,15 +239,15 @@
 
 ## Ближайшие 10 задач
 
-Статус на 2026-05-16: продолжен `Этап 1.2 — Shared menu API helper consolidation`.
+Статус на 2026-05-16: продолжен `Этап 1.2 — NRP frontend API helper consolidation`.
 
-1. [x] Перевести desktop shared menu `/api/me` на общий `apiClient`.
-2. [x] Перевести desktop shared menu logout на общий `apiClient`.
-3. [x] Перевести mobile shared menu `/api/me` на общий `apiClient`.
-4. [x] Перевести mobile shared menu logout на общий `apiClient`.
-5. [x] Убрать прямой `fetch` из `shared-menu.js`.
-6. [x] Убрать прямой `fetch` из `shared-mobile-menu.js`.
-7. [x] Подключить `apiClient` до shared menu на tasks/schedule/red-list/consumables/admin pages.
-8. [x] Подключить `apiClient` до shared menu на engineers page.
-9. [x] Добавить smoke-test порядка подключения shared menu assets.
-10. [x] Подключить shared menu smoke-test в общий `npm test`.
+1. [x] Перевести загрузку `/api/me` в NRP на `apiJson`/`apiClient`.
+2. [x] Перевести историю NRP на `apiJson`/`apiClient`.
+3. [x] Перевести preview CSV upload NRP на `apiJson` с `FormData`.
+4. [x] Перевести подтверждение CSV upload NRP на `apiJson` с `FormData`.
+5. [x] Перевести `sync-master` NRP на `apiJson`.
+6. [x] Перевести delete NRP записи с `AppApi.request` на `apiJson`.
+7. [x] Перевести repair toggle NRP с прямого `fetch` на общий `updateNrpRecord`.
+8. [x] Убрать зависимость NRP-страницы от legacy `frontend-api.js`.
+9. [x] Добавить smoke-проверки, что NRP больше не использует прямой `fetch`/`AppApi`.
+10. [x] Зафиксировать наличие `apiClient` на NRP-странице в smoke-test.

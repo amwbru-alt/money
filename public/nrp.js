@@ -124,7 +124,7 @@ function isUnprocessed(record) {
 
 async function loadNrpUserContext() {
     try {
-        const me = await AppApi.getJson('/api/me');
+        const me = await apiJson('/api/me');
         nrpUserContext.role = me?.user?.role || '';
         if (nrpUserContext.role !== 'admin') return;
         const settings = await apiJson('/api/settings/users');
@@ -459,7 +459,7 @@ async function handleArchive(e) {
 async function handleHistory(e) {
     const display = eventDisplay(e);
     await withNrpAction(async () => {
-        const data = await AppApi.getJson(`/api/nrp/${encodeURIComponent(display)}/history`);
+        const data = await apiJson(`/api/nrp/${encodeURIComponent(display)}/history`);
         const lines = (data.logs || []).slice(0, 10).map((log) => `${new Date(log.createdAt).toLocaleString('ru-RU')} — ${log.createdBy || '—'} — ${log.action}`);
         AppUI.notify(lines.length ? lines.join(' • ') : 'История пуста', lines.length ? 'info' : 'warning', 7000);
     });
@@ -481,9 +481,7 @@ async function previewNrpUpload(inputId) {
     const form = new FormData();
     form.append('file', file);
     try {
-        const response = await fetch('/api/nrp/upload/preview', { method: 'POST', body: form });
-        const json = await response.json();
-        if (!response.ok) throw new Error(json.error || `Ошибка проверки: ${response.status}`);
+        const json = await apiJson('/api/nrp/upload/preview', { method: 'POST', body: form });
         uploadPreviewReady = !!json.success;
         previewEl.classList.toggle('error', !json.success);
         const columns = (json.columns || []).join(', ') || 'не распознаны';
@@ -509,9 +507,7 @@ async function uploadNrpWithInput(inputId) {
 
     const doneLoading = AppUI.setLoading(document.getElementById(inputId === 'nrpFileDesktop' ? 'uploadCreateBtn' : 'uploadBtnMobile'), 'Идет импорт...');
     try {
-        const response = await fetch('/api/nrp/upload', { method: 'POST', body: form });
-        if (!response.ok) throw new Error(`Ошибка загрузки: ${response.status}`);
-        const json = await response.json();
+        const json = await apiJson('/api/nrp/upload', { method: 'POST', body: form });
         const info = `В файле: ${json.uploaded || 0}, добавлено новых: ${json.added || 0}, пропущено дублей: ${json.skippedDuplicates || 0}, всего: ${json.total || 0}`;
         const infoEl = document.getElementById(inputId === 'nrpFileDesktop' ? 'uploadInfoDesktop' : 'uploadInfo');
         if (infoEl) infoEl.textContent = info;
@@ -534,9 +530,7 @@ function uploadNrpDesktop() { uploadNrpWithInput('nrpFileDesktop'); }
 
 async function syncFromMaster() {
     try {
-        const response = await fetch('/api/nrp/sync-master', { method: 'POST' });
-        const json = await response.json();
-        if (!response.ok) throw new Error(json.error || 'Ошибка синхронизации');
+        const json = await apiJson('/api/nrp/sync-master', { method: 'POST' });
         AppUI.notify(`Синхронизация завершена. Обновлено: ${json.updated}, пропущено: ${json.skipped}`, 'success');
         await renderTables();
     } catch (error) {
@@ -728,7 +722,7 @@ async function toggleArchive(displayNumber, value) {
 }
 
 async function deleteRow(displayNumber) {
-    await AppApi.request(`/api/nrp/${encodeURIComponent(displayNumber)}`, { method: 'DELETE' });
+    await apiJson(`/api/nrp/${encodeURIComponent(displayNumber)}`, { method: 'DELETE' });
     await renderTables();
 }
 
@@ -773,11 +767,7 @@ loadNrpUserContext().finally(() => renderTables());
 async function onRepairClick(e) {
     const displayNumber = decodeURIComponent(e.currentTarget.getAttribute('data-display') || '');
     const value = e.currentTarget.getAttribute('data-repair') !== '1';
-    await fetch(`/api/nrp/${encodeURIComponent(displayNumber)}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ processingStatus: value ? 'repair' : 'new', reason: value ? 'Закрылось на ремонт' : '' })
-    });
+    await updateNrpRecord(displayNumber, { processingStatus: value ? 'repair' : 'new', reason: value ? 'Закрылось на ремонт' : '' });
     await renderTables();
 }
 

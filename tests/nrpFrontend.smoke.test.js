@@ -26,6 +26,13 @@ assert.ok(js.includes('await apiJson(`/api/nrp/${encodeURIComponent(displayNumbe
 assert.ok(js.includes('window.AppRuntime?.apiJson'));
 assert.ok(js.includes('withApiAction'));
 assert.ok(js.includes('loadNrpUserContext'));
+assert.ok(html.includes('/apiClient.js'));
+assert.ok(!html.includes('/frontend-api.js'));
+assert.ok(!js.includes('fetch('));
+assert.ok(!js.includes('AppApi.getJson'));
+assert.ok(!js.includes('AppApi.request'));
+assert.ok(js.includes("const me = await apiJson('/api/me');"));
+assert.ok(js.includes("const json = await apiJson('/api/nrp/upload/preview', { method: 'POST', body: form });"));
 assert.ok(js.includes('editCreatedBy'));
 assert.ok(js.includes('function canEditCreatedBy(role)'));
 assert.ok(js.includes("return role === 'admin'"));
