@@ -239,15 +239,15 @@
 
 ## Ближайшие 10 задач
 
-Статус на 2026-05-16: продолжен `Этап 6/7 — Auth и observability follow-up`.
+Статус на 2026-05-16: продолжен `Этап 4.2 — CSV export UX для финансово-операционных страниц`.
 
-1. [x] Пропускать `/api/*` через page-auth, чтобы API middleware мог обработать cookie/Basic Auth единообразно.
-2. [x] Исправить Basic Auth detection для mounted `/api` router через `originalUrl`.
-3. [x] Добавить positive contract-test для включённого Basic Auth на `/api/red-list/meta`.
-4. [x] Сохранить negative contract-test для отключённого Basic Auth.
-5. [x] Проверить, что неверные Basic credentials получают 401.
-6. [x] Ограничить входящий `X-Request-Id` безопасным форматом и длиной.
-7. [x] Генерировать новый request id вместо небезопасного/слишком длинного входящего значения.
-8. [x] Добавить contract-test на request id sanitization.
-9. [x] Подключить Basic Auth contract-test в общий `npm test`.
-10. [x] Обновить Basic Auth policy в security checklist.
+1. [x] Добавить frontend CSV export action для red-list.
+2. [x] Добавить reset action для red-list фильтров.
+3. [x] Экспортировать red-list CSV с учетом поиска `q`.
+4. [x] Экспортировать red-list CSV с учетом specialization-фильтра.
+5. [x] Экспортировать red-list CSV с учетом indicator-фильтра.
+6. [x] Экспортировать consumables CSV с учетом поиска `q`.
+7. [x] Экспортировать consumables CSV с учетом status-фильтра.
+8. [x] Сохранить URL-state red-list после reset/export сценариев.
+9. [x] Расширить red-list smoke-test проверками CSV export/reset без inline handlers.
+10. [x] Расширить consumables smoke-test проверками filtered CSV export.

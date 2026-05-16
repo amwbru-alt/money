@@ -23,7 +23,7 @@
 
 <template id="redTemplate">
   <div class="red-card"><div class="red-header"><div class="red-title-wrap"><h2>Красный список исполнителей</h2><button class="red-plus" data-open-modal type="button">+</button></div><span class="red-muted">Категория меняется прямо в таблице</span></div></div>
-  <div class="red-card"><h3>Фильтры и поиск</h3><div class="red-filter"><input data-q placeholder="Поиск по ФИО или причине"><select data-filter-spec></select><select data-filter-indicator></select></div></div>
+  <div class="red-card"><h3>Фильтры и поиск</h3><div class="red-filter"><input data-q placeholder="Поиск по ФИО или причине"><select data-filter-spec></select><select data-filter-indicator></select></div><div class="task-toolbar app-toolbar-spaced"><button class="red-btn" data-export type="button">CSV по фильтрам</button><button class="red-btn" data-reset type="button">Сбросить фильтры</button></div></div>
   <div class="red-card"><div class="red-status" data-table-status role="status" aria-live="polite"></div><button class="red-btn red-retry is-hidden" data-retry type="button">Повторить загрузку</button><table class="red-table finance-mobile-table" data-table></table></div>
   <div class="red-modal-overlay" data-modal-overlay>
     <div class="red-modal" role="dialog" aria-modal="true" aria-label="Форма красного списка">
@@ -85,6 +85,8 @@ function mountPage(host){
       message: host.querySelector('[data-message]'),
       save: host.querySelector('[data-save]'),
       retry: host.querySelector('[data-retry]'),
+      export: host.querySelector('[data-export]'),
+      reset: host.querySelector('[data-reset]'),
       tableStatus: host.querySelector('[data-table-status]')
     }
   };
@@ -99,6 +101,8 @@ function mountPage(host){
   ctx.els.overlay.addEventListener('click', (e) => { if(e.target === ctx.els.overlay) closeModal(ctx); });
   ctx.els.save.addEventListener('click', () => saveRecord(ctx));
   ctx.els.retry.addEventListener('click', () => loadRecords(ctx));
+  ctx.els.export.addEventListener('click', () => exportRedListCsv(ctx));
+  ctx.els.reset.addEventListener('click', () => resetRedListFilters(ctx));
   ctx.els.table.addEventListener('change', (event) => {
     const select = event.target.closest('[data-live-indicator]');
     if(select) updateIndicator(ctx, Number(select.dataset.liveIndicator), select.value, select);
@@ -144,6 +148,27 @@ async function loadRecords(ctx){
     setHidden(ctx.els.retry, false);
     setTableStatus(ctx, error.message || 'Ошибка загрузки красного списка', 'error');
   }
+}
+
+function redListExportUrl(ctx){
+  const params = new URLSearchParams();
+  const query = ctx.els.q.value.trim();
+  if(query) params.set('q', query);
+  if(ctx.els.filterSpec.value) params.set('specialization', ctx.els.filterSpec.value);
+  if(ctx.els.filterIndicator.value) params.set('indicator', ctx.els.filterIndicator.value);
+  const suffix = params.toString();
+  return `/api/red-list/export.csv${suffix ? `?${suffix}` : ''}`;
+}
+
+function exportRedListCsv(ctx){
+  window.location.href = redListExportUrl(ctx);
+}
+
+function resetRedListFilters(ctx){
+  ctx.els.q.value = '';
+  ctx.els.filterSpec.value = '';
+  ctx.els.filterIndicator.value = '';
+  render(ctx);
 }
 
 function filteredRecords(ctx){

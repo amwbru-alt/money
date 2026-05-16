@@ -143,7 +143,7 @@ function layoutHost(host){
   ctx.els.status.innerHTML = statusOptions('issued');
   host.querySelector('[data-open-modal]').addEventListener('click', (event) => openModal(ctx, event.currentTarget));
   host.querySelector('[data-close-modal]').addEventListener('click', () => closeModal(ctx));
-  host.querySelector('[data-export]').addEventListener('click', () => window.location.href = '/api/consumables/export.csv');
+  host.querySelector('[data-export]').addEventListener('click', () => exportConsumablesCsv(ctx));
   ctx.els.overlay.addEventListener('click', (e) => { if(e.target === ctx.els.overlay) closeModal(ctx); });
   ctx.els.save.addEventListener('click', () => saveRecord(ctx));
   ctx.els.table.addEventListener('change', (event) => {
@@ -185,6 +185,19 @@ async function loadRows(ctx){
     if (ctx.els.tableStatus) ctx.els.tableStatus.textContent = 'Ошибка загрузки расходников.';
     AppUI.notify('Ошибка загрузки расходников','error');
   }
+}
+
+function consumablesExportUrl(ctx){
+  const params = new URLSearchParams();
+  const query = ctx.els.q.value.trim();
+  if(query) params.set('q', query);
+  if(ctx.els.statusFilter.value) params.set('status', ctx.els.statusFilter.value);
+  const suffix = params.toString();
+  return `/api/consumables/export.csv${suffix ? `?${suffix}` : ''}`;
+}
+
+function exportConsumablesCsv(ctx){
+  window.location.href = consumablesExportUrl(ctx);
 }
 
 function filteredRows(ctx){
