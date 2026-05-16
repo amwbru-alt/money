@@ -1,6 +1,6 @@
 # Дорожная карта проекта без изменений тепловой карты
 
-Обновлено: 2026-05-15
+Обновлено: 2026-05-16
 
 ## Границы документа
 
@@ -31,13 +31,15 @@
 - Для нескольких страниц заменены inline/legacy handlers на `addEventListener` и делегирование.
 - Для settings добавлены loading-состояния и отдельный smoke-test.
 - Workshifts source logic вынесена из маршрута в сервис.
+- Добавлены `/health` и `/ready`, request id, structured logs и operation duration для upload/CSV flows.
+- Добавлены runbook деплоя/rollback, operations runbook, migration checklist и документация переменных окружения.
 
 ### Главные оставшиеся риски
 
-- NRP всё ещё нуждается в усилении целостности данных и защите от параллельных перезаписей.
-- На части legacy-страниц ещё много ручной сборки HTML и слабых contract tests.
-- API возвращают ошибки в разных форматах, из-за чего UI вынужден по-разному нормализовать ошибки.
-- Нет единого operational health-check и runbook для восстановления после неудачной миграции/деплоя.
+- Часть финансово-операционных страниц всё ещё требует contract/export tests и полного audit coverage.
+- Public form hardening ещё не закрыт полностью: rate limit, статусы заявок, bulk export и user-friendly upload errors.
+- Security roadmap нужно дочистить по оставшимся точкам: защита последнего admin и поэтапный переход CSP к nonce/hash.
+- На части legacy-страниц ещё остаётся ручная сборка HTML, которую стоит постепенно выносить в единые render/helpers.
 
 ## Принцип выполнения
 
@@ -217,16 +219,18 @@
 
 Цель: сделать проблемы видимыми до обращения пользователей.
 
-1. Добавить `/health` endpoint: app, DB, migrations, filesystem paths.
-2. Добавить `/ready` endpoint для деплоя.
-3. Ввести request id и structured logs.
-4. Добавить логирование длительности CSV parsing/upload операций.
-5. Добавить runbook деплоя.
-6. Добавить runbook rollback.
-7. Добавить runbook восстановления БД и uploads.
-8. Добавить checklist миграций.
-9. Добавить мониторинг failed login/rate limit/audit write failures.
-10. Документировать переменные окружения.
+Статус на 2026-05-16: выполнено в текущей итерации.
+
+1. [x] Добавить `/health` endpoint: app, DB, migrations, filesystem paths.
+2. [x] Добавить `/ready` endpoint для деплоя.
+3. [x] Ввести request id и structured logs.
+4. [x] Добавить логирование длительности CSV parsing/upload операций.
+5. [x] Добавить runbook деплоя.
+6. [x] Добавить runbook rollback.
+7. [x] Добавить runbook восстановления БД и uploads.
+8. [x] Добавить checklist миграций.
+9. [x] Добавить мониторинг failed login/rate limit/audit write failures.
+10. [x] Документировать переменные окружения.
 
 ## Definition of Done для каждой итерации
 
@@ -239,15 +243,15 @@
 
 ## Ближайшие 10 задач
 
-Статус на 2026-05-16: продолжен `Этап 1.2 — legacy frontend-api cleanup`.
+Статус на 2026-05-16: закрыт `Этап 7 — Observability и эксплуатация`.
 
-1. [x] Убрать legacy `frontend-api.js` со страницы tasks.
-2. [x] Убедиться, что tasks использует `AppRuntime.apiJson` из `ui-utils.js`.
-3. [x] Обновить smoke-test tasks на запрет `frontend-api.js`.
-4. [x] Убрать legacy `frontend-api.js` со страницы consumables.
-5. [x] Убедиться, что consumables использует `AppRuntime.apiJson` из `ui-utils.js`.
-6. [x] Обновить smoke-test consumables на запрет `frontend-api.js`.
-7. [x] Убрать legacy `frontend-api.js` со страницы red-list.
-8. [x] Убедиться, что red-list использует `AppRuntime.apiJson` из `ui-utils.js`.
-9. [x] Обновить smoke-test red-list на запрет `frontend-api.js`.
-10. [x] Сохранить порядок загрузки `apiClient` до shared menu и `ui-utils` на изменённых страницах.
+1. [x] Подтвердить `/health` endpoint: app, DB, migrations, filesystem paths.
+2. [x] Подтвердить `/ready` endpoint для деплоя.
+3. [x] Подтвердить request id и structured logs.
+4. [x] Подтвердить логирование длительности CSV parsing/upload операций.
+5. [x] Подтвердить runbook деплоя.
+6. [x] Подтвердить runbook rollback.
+7. [x] Подтвердить runbook восстановления БД и uploads.
+8. [x] Подтвердить checklist миграций.
+9. [x] Подтвердить мониторинг failed login/rate limit/audit write failures.
+10. [x] Подтвердить документацию переменных окружения.
