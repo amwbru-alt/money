@@ -58,14 +58,14 @@
 </div>
 
 <template id="consumablesTemplate">
-  <div class="task-card"><div class="task-header"><div class="task-title-wrap"><h2>Расходники</h2><button class="task-plus" data-open-modal type="button">+</button></div><button class="task-btn" data-export type="button">CSV выгрузка</button></div></div>
-  <div class="task-card"><div class="legend"><span class="legend-item"><span class="status-dot-round status-issued"></span>Выдано</span><span class="legend-item"><span class="status-dot-round status-not-returned"></span>Не вернул</span></div></div>
-  <div class="task-card"><h3>Фильтры и поиск</h3><div class="task-filter"><input data-q placeholder="Поиск по ФИО или расходнику"><select data-status-filter></select><select data-sort><option value="new">Сначала новые</option><option value="old">Сначала старые</option><option value="fio">По ФИО</option></select></div><div class="task-toolbar app-toolbar-spaced"><button class="task-btn" data-reset type="button">Сбросить фильтры</button><button class="task-btn" data-retry type="button">Повторить загрузку</button></div></div>
-  <div class="task-card"><div class="task-info" data-table-status role="status" aria-live="polite"></div><table class="task-table finance-mobile-table" data-table></table></div>
+  <div class="task-card app-mobile-card"><div class="task-header"><div class="task-title-wrap"><h2>Расходники</h2><button class="task-plus" data-open-modal type="button">+</button></div><button class="task-btn app-mobile-action" data-export type="button">CSV выгрузка</button></div></div>
+  <div class="task-card app-mobile-card"><div class="legend"><span class="legend-item"><span class="status-dot-round status-issued"></span>Выдано</span><span class="legend-item"><span class="status-dot-round status-not-returned"></span>Не вернул</span></div></div>
+  <div class="task-card app-mobile-card"><h3>Фильтры и поиск</h3><div class="task-filter app-mobile-filter-grid"><input data-q placeholder="Поиск по ФИО или расходнику"><select data-status-filter></select><select data-sort><option value="new">Сначала новые</option><option value="old">Сначала старые</option><option value="fio">По ФИО</option></select></div><div class="task-toolbar app-toolbar-spaced app-mobile-actions"><button class="task-btn app-mobile-action" data-reset type="button">Сбросить фильтры</button><button class="task-btn app-mobile-action" data-retry type="button">Повторить загрузку</button></div></div>
+  <div class="task-card app-mobile-card"><div class="task-info" data-table-status role="status" aria-live="polite"></div><table class="task-table finance-mobile-table" data-table></table></div>
   <div class="task-modal-overlay" data-modal-overlay>
     <div class="task-modal">
       <div class="task-modal-head"><h3 data-modal-title>Добавить расходник</h3><button class="task-close" data-close-modal type="button">✕</button></div>
-      <div class="task-grid">
+      <div class="task-grid app-mobile-filter-grid">
         <input data-fio placeholder="ФИО">
         <input data-quantity type="number" min="0" step="0.01" placeholder="Количество">
         <input data-item placeholder="Что выдано" class="app-grid-full">
@@ -217,7 +217,7 @@ function render(ctx){
   const rows = filteredRows(ctx);
   ctx.els.table.innerHTML = '<thead><tr><th></th><th>ФИО</th><th>Количество</th><th>Что выдано</th><th>Статус</th><th>Дата</th><th></th></tr></thead><tbody>' + rows.map(row => {
     const meta = statusMeta(row.status);
-    return `<tr><td data-label="Статус"><span class="status-dot-round ${meta.className}" title="${escapeHtml(meta.label)}"></span></td><td data-label="ФИО"><strong>${escapeHtml(row.fio)}</strong></td><td data-label="Количество">${escapeHtml(row.quantity)}</td><td data-label="Что выдано">${escapeHtml(row.itemName)}</td><td data-label="Статус"><select class="status-select" data-status-id="${row.id}">${statusOptions(row.status)}</select></td><td data-label="Дата">${escapeHtml(formatDate(row.createdAt))}</td><td data-label="Действия" data-actions><button class="edit-btn" data-edit="${row.id}" title="Редактировать">✎</button> <button class="delete-btn" data-delete="${row.id}" title="Удалить">🗑</button></td></tr>`;
+    return `<tr><td data-label="Статус"><span class="status-dot-round ${meta.className}" title="${escapeHtml(meta.label)}"></span></td><td data-label="ФИО"><strong>${escapeHtml(row.fio)}</strong></td><td data-label="Количество">${escapeHtml(row.quantity)}</td><td data-label="Что выдано">${escapeHtml(row.itemName)}</td><td data-label="Статус"><select class="status-select app-mobile-select" data-status-id="${row.id}">${statusOptions(row.status)}</select></td><td data-label="Дата">${escapeHtml(formatDate(row.createdAt))}</td><td data-label="Действия" data-actions><button class="edit-btn" data-edit="${row.id}" title="Редактировать">✎</button> <button class="delete-btn" data-delete="${row.id}" title="Удалить">🗑</button></td></tr>`;
   }).join('') + '</tbody>';
   if(!rows.length) {
     ctx.els.table.querySelector('tbody').innerHTML = '<tr class="finance-empty-row"><td colspan="7">Нет данных</td></tr>';

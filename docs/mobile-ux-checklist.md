@@ -11,6 +11,16 @@
 - [x] Query state survives refresh/back navigation.
 - [x] Retry action exists for network-backed lists.
 
+## 2026-05-16 Mobile pages polish batch
+
+- `tasks` now uses shared mobile cards, filter grid, action panels and lighter import actions for the category/import/filter flow.
+- `settings` user/zone/salary forms and cards now consume shared card/filter/action patterns while keeping table-card mobile fallback.
+- `nrp` action menu, tabs, upload/edit cards and pagination controls now share mobile card/action/chip patterns.
+- `salary` upload cards, CSV type controls, calculate actions and rate badges now use shared card/action/filter/chip rail classes.
+- `compensations`, `consumables` and `red-list` finance flows now reuse shared mobile cards, filters, actions and select touch targets.
+- `report-form` and `report-form-admin` now reuse shared mobile card/filter/action patterns for file input, validation/success states, filters and pagination/config controls.
+- `tests/mobilePagesPolish.test.js` covers the page → pattern mapping for the full 10-item page-polish batch.
+
 ## 2026-05-16 Shared mobile design system
 
 - Common tokens live in `public/style.css`: mobile spacing, card radius, action height, sticky top offset and bottom safe-area gap.

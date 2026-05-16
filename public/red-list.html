@@ -22,13 +22,13 @@
 </div>
 
 <template id="redTemplate">
-  <div class="red-card"><div class="red-header"><div class="red-title-wrap"><h2>Красный список исполнителей</h2><button class="red-plus" data-open-modal type="button">+</button></div><span class="red-muted">Категория меняется прямо в таблице</span></div></div>
-  <div class="red-card"><h3>Фильтры и поиск</h3><div class="red-filter"><input data-q placeholder="Поиск по ФИО или причине"><select data-filter-spec></select><select data-filter-indicator></select></div><div class="task-toolbar app-toolbar-spaced"><button class="red-btn" data-export type="button">CSV по фильтрам</button><button class="red-btn" data-reset type="button">Сбросить фильтры</button></div></div>
-  <div class="red-card"><div class="red-status" data-table-status role="status" aria-live="polite"></div><button class="red-btn red-retry is-hidden" data-retry type="button">Повторить загрузку</button><table class="red-table finance-mobile-table" data-table></table></div>
+  <div class="red-card app-mobile-card"><div class="red-header"><div class="red-title-wrap"><h2>Красный список исполнителей</h2><button class="red-plus" data-open-modal type="button">+</button></div><span class="red-muted">Категория меняется прямо в таблице</span></div></div>
+  <div class="red-card app-mobile-card"><h3>Фильтры и поиск</h3><div class="red-filter app-mobile-filter-grid"><input data-q placeholder="Поиск по ФИО или причине"><select data-filter-spec></select><select data-filter-indicator></select></div><div class="task-toolbar app-toolbar-spaced app-mobile-actions"><button class="red-btn app-mobile-action" data-export type="button">CSV по фильтрам</button><button class="red-btn app-mobile-action" data-reset type="button">Сбросить фильтры</button></div></div>
+  <div class="red-card app-mobile-card"><div class="red-status" data-table-status role="status" aria-live="polite"></div><button class="red-btn red-retry is-hidden" data-retry type="button">Повторить загрузку</button><table class="red-table finance-mobile-table" data-table></table></div>
   <div class="red-modal-overlay" data-modal-overlay>
     <div class="red-modal" role="dialog" aria-modal="true" aria-label="Форма красного списка">
       <div class="red-modal-head"><h3 data-modal-title>Добавить исполнителя</h3><button class="red-close" data-close-modal type="button">✕</button></div>
-      <div class="red-grid">
+      <div class="red-grid app-mobile-filter-grid">
         <input data-fio placeholder="ФИО">
         <select data-specialization></select>
         <select data-indicator class="red-indicator-field"></select>
@@ -186,7 +186,7 @@ function render(ctx){
   const emptyRow = '<tr class="finance-empty-row"><td colspan="6">Нет записей по выбранным фильтрам</td></tr>';
   ctx.els.table.innerHTML = '<thead><tr><th></th><th>ФИО</th><th>Специализация</th><th>Причина</th><th>Категория</th><th></th></tr></thead><tbody>' + (rows.length ? rows.map(item => {
     const meta = indicatorMeta(item.indicator);
-    return `<tr data-row-id="${item.id}"><td data-label="Индикатор"><span class="indicator-dot ${meta.className}" title="${escapeHtml(meta.label)}"></span></td><td data-label="ФИО"><strong>${escapeHtml(item.fio)}</strong></td><td data-label="Специализация">${escapeHtml(item.specialization)}</td><td data-label="Причина">${escapeHtml(item.reason)}</td><td data-label="Категория"><select class="indicator-select" data-live-indicator="${item.id}">${optionList(INDICATORS, item.indicator)}</select></td><td data-label="Действия" data-actions><button class="edit-btn" data-edit="${item.id}" title="Редактировать">✎</button> <button class="delete-btn" data-delete="${item.id}" title="Удалить">🗑</button></td></tr>`;
+    return `<tr data-row-id="${item.id}"><td data-label="Индикатор"><span class="indicator-dot ${meta.className}" title="${escapeHtml(meta.label)}"></span></td><td data-label="ФИО"><strong>${escapeHtml(item.fio)}</strong></td><td data-label="Специализация">${escapeHtml(item.specialization)}</td><td data-label="Причина">${escapeHtml(item.reason)}</td><td data-label="Категория"><select class="indicator-select app-mobile-select" data-live-indicator="${item.id}">${optionList(INDICATORS, item.indicator)}</select></td><td data-label="Действия" data-actions><button class="edit-btn" data-edit="${item.id}" title="Редактировать">✎</button> <button class="delete-btn" data-delete="${item.id}" title="Удалить">🗑</button></td></tr>`;
   }).join('') : emptyRow) + '</tbody>';
   setTableStatus(ctx, rows.length ? `Показано записей: ${rows.length}` : 'Нет записей по выбранным фильтрам', 'success');
 }

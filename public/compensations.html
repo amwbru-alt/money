@@ -121,14 +121,14 @@
       </div>
     </form>
   </div>
-  <div class="comp-card">
+  <div class="comp-card app-mobile-card">
     <div class="comp-card-title">📅 Статистика по дням</div>
-    <form class="comp-form" id="statsForm">
+    <form class="comp-form app-mobile-filter-grid" id="statsForm">
       <div class="field span-3"><label>С даты</label><input type="date" id="dateFrom" required></div>
       <div class="field span-3"><label>По дату</label><input type="date" id="dateTo" required></div>
-      <button class="btn-primary span-2" id="statsBtn" type="submit">Получить статистику</button>
-      <button class="btn-secondary span-2" id="todayBtn" type="button">Сегодня</button>
-      <button class="btn-secondary span-2" id="downloadCsvBtn" type="button">Скачать CSV</button>
+      <button class="btn-primary app-mobile-action span-2" id="statsBtn" type="submit">Получить статистику</button>
+      <button class="btn-secondary app-mobile-action span-2" id="todayBtn" type="button">Сегодня</button>
+      <button class="btn-secondary app-mobile-action span-2" id="downloadCsvBtn" type="button">Скачать CSV</button>
     </form>
   </div>
   <div id="statsContainer"></div>
@@ -268,7 +268,7 @@
     const from = root.querySelector('#dateFrom').value;
     const to = root.querySelector('#dateTo').value;
     const results = root.querySelector('#resultsContainer');
-    results.innerHTML = '<div class="comp-card">⏳ Загружаем статистику...</div>';
+    results.innerHTML = '<div class="comp-card app-mobile-card">⏳ Загружаем статистику...</div>';
     try {
       const data = await withApiAction(() => apiJson(`/api/compensations/stats?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`), { button: event?.submitter || root.querySelector('#statsBtn'), loadingText: 'Загружаем...' });
       if (!data.success) throw new Error(data.error || 'Ошибка загрузки');
@@ -280,11 +280,11 @@
   }
 
   function renderStats(root, data) {
-    root.querySelector('#statsContainer').innerHTML = `<div class="stats-salary">
-      <div class="stat-salary-card"><div class="stat-salary-value">${money(data.stats.totalAmount)}</div><div class="stat-salary-label">Общая сумма</div></div>
-      <div class="stat-salary-card"><div class="stat-salary-value">${data.stats.totalRecords}</div><div class="stat-salary-label">Начислений</div></div>
-      <div class="stat-salary-card"><div class="stat-salary-value">${data.stats.totalEmployees}</div><div class="stat-salary-label">Сотрудников</div></div>
-      <div class="stat-salary-card"><div class="stat-salary-value">${data.stats.totalDays}</div><div class="stat-salary-label">Дней</div></div>
+    root.querySelector('#statsContainer').innerHTML = `<div class="stats-salary app-mobile-chip-rail">
+      <div class="stat-salary-card app-mobile-card"><div class="stat-salary-value">${money(data.stats.totalAmount)}</div><div class="stat-salary-label">Общая сумма</div></div>
+      <div class="stat-salary-card app-mobile-card"><div class="stat-salary-value">${data.stats.totalRecords}</div><div class="stat-salary-label">Начислений</div></div>
+      <div class="stat-salary-card app-mobile-card"><div class="stat-salary-value">${data.stats.totalEmployees}</div><div class="stat-salary-label">Сотрудников</div></div>
+      <div class="stat-salary-card app-mobile-card"><div class="stat-salary-value">${data.stats.totalDays}</div><div class="stat-salary-label">Дней</div></div>
     </div>`;
   }
 

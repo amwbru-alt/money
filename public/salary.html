@@ -105,7 +105,7 @@
 
     <!-- Mobile Content -->
     <div class="salary-container">
-        <div class="upload-card">
+        <div class="upload-card app-mobile-card">
             <div class="upload-area" id="uploadAreaMobile">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
@@ -114,7 +114,7 @@
                 <small>Файл с выполненными операциями</small>
                 <input type="file" id="fileInputMobile" class="salary-file-input" accept=".csv">
             </div>
-            <div class="settings-bar">
+            <div class="settings-bar app-mobile-actions app-mobile-filter-grid">
                 <label>Тип файла:</label>
                 <select id="fileTypeMobile" class="file-type-select">
                     <option value="courier">Курьеры (Загрузка/Выгрузка)</option>
@@ -123,9 +123,9 @@
                 </select>
                 <label>Интервал (мин):</label>
                 <input type="number" id="intervalMobile" value="30" min="1" max="120">
-                <button class="btn-calculate" id="calculateBtnMobile" disabled>Рассчитать</button>
+                <button class="btn-calculate app-mobile-action" id="calculateBtnMobile" disabled>Рассчитать</button>
             </div>
-            <div class="rate-info">
+            <div class="rate-info app-mobile-chip-rail">
                 <div class="rate-item"><div class="rate-dot engineering"></div><span>ИНЖ: 600₽</span></div>
                 <div class="rate-item"><div class="rate-dot mover"></div><span>МУВ (полевые): 200₽</span></div>
                 <div class="rate-item"><div class="rate-dot courier"></div><span>КУРЬЕР (Загрузка/Выгрузка): 85₽</span></div>
@@ -151,7 +151,7 @@
             </div>
 
             <div class="salary-container">
-                <div class="upload-card">
+                <div class="upload-card app-mobile-card">
                     <div class="upload-area" id="uploadAreaDesktop">
                         <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
@@ -160,7 +160,7 @@
                         <small>Файл с выполненными операциями</small>
                         <input type="file" id="fileInputDesktop" class="salary-file-input" accept=".csv">
                     </div>
-                    <div class="settings-bar">
+                    <div class="settings-bar app-mobile-actions app-mobile-filter-grid">
                         <label>Тип файла:</label>
                         <select id="fileTypeDesktop" class="file-type-select">
                             <option value="courier">Курьеры (Загрузка/Выгрузка)</option>
@@ -169,9 +169,9 @@
                         </select>
                         <label>Интервал (мин):</label>
                         <input type="number" id="intervalDesktop" value="30" min="1" max="120">
-                        <button class="btn-calculate" id="calculateBtnDesktop" disabled>Рассчитать</button>
+                        <button class="btn-calculate app-mobile-action" id="calculateBtnDesktop" disabled>Рассчитать</button>
                     </div>
-                    <div class="rate-info">
+                    <div class="rate-info app-mobile-chip-rail">
                         <div class="rate-item"><div class="rate-dot engineering"></div><span>ИНЖ: 600₽</span></div>
                         <div class="rate-item"><div class="rate-dot mover"></div><span>МУВ (полевые): 200₽</span></div>
                         <div class="rate-item"><div class="rate-dot courier"></div><span>КУРЬЕР (Загрузка/Выгрузка): 85₽</span></div>

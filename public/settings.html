@@ -52,27 +52,27 @@
           </div>
         </div>
 
-        <section class="settings-card">
+        <section class="settings-card app-mobile-card">
           <h2>Сменить мой пароль</h2>
-          <form class="settings-grid" id="changePasswordForm">
+          <form class="settings-grid app-mobile-filter-grid" id="changePasswordForm">
             <div class="settings-field"><label>Текущий пароль</label><input id="currentPassword" type="password" required autocomplete="current-password"></div>
             <div class="settings-field"><label>Новый пароль</label><input id="myNewPassword" type="password" required autocomplete="new-password"></div>
-            <button class="settings-btn" type="submit">Сменить пароль</button>
+            <button class="settings-btn app-mobile-action" type="submit">Сменить пароль</button>
           </form>
         </section>
 
-        <section class="settings-card">
+        <section class="settings-card app-mobile-card">
           <h2>Добавить пользователя</h2>
-          <form class="settings-grid" id="createUserForm">
+          <form class="settings-grid app-mobile-filter-grid" id="createUserForm">
             <div class="settings-field"><label>Логин</label><input id="newLogin" required autocomplete="off"></div>
             <div class="settings-field"><label>Пароль</label><input id="newPassword" type="password" required autocomplete="new-password"></div>
             <div class="settings-field"><label>Роль</label><select id="newRole"></select></div>
-            <button class="settings-btn" type="submit">Добавить</button>
+            <button class="settings-btn app-mobile-action" type="submit">Добавить</button>
           </form>
           <div class="settings-message" id="settingsMessage" role="status" aria-live="polite"></div>
         </section>
 
-        <section class="settings-card">
+        <section class="settings-card app-mobile-card">
           <h2>Пользователи</h2>
           <div class="settings-table-wrap">
             <table class="settings-table users-settings-table">
@@ -82,9 +82,9 @@
           </div>
         </section>
 
-        <section class="settings-card">
+        <section class="settings-card app-mobile-card">
           <h2>Настройки зарплаты</h2>
-          <form class="settings-grid" id="salarySettingsForm">
+          <form class="settings-grid app-mobile-filter-grid" id="salarySettingsForm">
             <div class="settings-field"><label>Курьер ₽</label><input id="courierRate" type="number" min="0" step="1"></div>
             <div class="settings-field"><label>Инженер ₽</label><input id="engineeringRate" type="number" min="0" step="1"></div>
             <div class="settings-field"><label>Мувер ₽</label><input id="moverRate" type="number" min="0" step="1"></div>
@@ -92,22 +92,22 @@
             <div class="settings-field"><label>Фикс МУВ ₽</label><input id="moverFixedPay" type="number" min="0" step="1"></div>
             <div class="settings-field"><label>Фикс от операций</label><input id="moverFixedMin" type="number" min="0" step="1"></div>
             <div class="settings-field"><label>Фикс до операций</label><input id="moverFixedMax" type="number" min="0" step="1"></div>
-            <button class="settings-btn" type="submit">Сохранить ставки</button>
+            <button class="settings-btn app-mobile-action" type="submit">Сохранить ставки</button>
           </form>
         </section>
 
-        <section class="settings-card">
+        <section class="settings-card app-mobile-card">
           <div class="settings-card-head">
             <div>
               <h2>Зоны расписания</h2>
               <div class="settings-subtitle">Зоны хранятся в базе, используются в слотах и расписании. Удаление доступно только администратору.</div>
             </div>
           </div>
-          <form class="settings-grid" id="zoneForm">
+          <form class="settings-grid app-mobile-filter-grid" id="zoneForm">
             <div class="settings-field"><label>Название зоны</label><input id="zoneName" placeholder="Например: МУВ_МСК Новая зона" required></div>
             <div class="settings-field"><label>Тип зоны (добавление)</label><select id="zoneRole"><option value="engineer">Муверы/инженеры</option><option value="courier">Курьеры</option></select></div>
             <div class="settings-field"><label>Показать зоны</label><select id="zoneFilterRole"><option value="all">Все зоны</option><option value="courier">Только курьерские</option><option value="engineer">Только муверы/инженеры</option></select></div>
-            <button class="settings-btn" type="submit">Добавить зону</button>
+            <button class="settings-btn app-mobile-action" type="submit">Добавить зону</button>
           </form>
           <div class="settings-message" id="zonesMessage" role="status" aria-live="polite"></div>
           <div class="settings-table-wrap">
@@ -118,7 +118,7 @@
           </div>
         </section>
 
-        <section class="settings-card">
+        <section class="settings-card app-mobile-card">
           <h2>Аудит действий</h2>
           <div class="settings-table-wrap">
             <table class="settings-table audit-settings-table">

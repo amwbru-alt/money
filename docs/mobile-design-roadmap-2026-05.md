@@ -109,16 +109,16 @@
 
 Цель: пройти основные страницы и привести их к единому уровню.
 
-1. [ ] `tasks`: улучшить mobile filters/action panel и сделать import block менее тяжёлым.
-2. [ ] `settings`: добавить mobile cards для users/zones вместо широкой таблицы.
-3. [ ] `nrp`: проверить mobile action menu, pagination, upload modal и source badges.
-4. [ ] `salary`: проверить upload/results cards и подсказки по CSV.
-5. [ ] `compensations`: улучшить period picker и CSV action на mobile.
-6. [ ] `consumables`: проверить modal form, status select и delete action на 360px.
-7. [ ] `red-list`: улучшить filters rail и indicator select touch area.
-8. [ ] `report-form`: проверить file input, validation messages и success state.
-9. [ ] `report-form-admin`: улучшить filters/pagination/status controls на mobile.
-10. [ ] Добавить smoke coverage для каждой страницы, где менялся mobile layout.
+1. [x] `tasks`: улучшить mobile filters/action panel и сделать import block менее тяжёлым.
+2. [x] `settings`: добавить mobile cards для users/zones вместо широкой таблицы.
+3. [x] `nrp`: проверить mobile action menu, pagination, upload modal и source badges.
+4. [x] `salary`: проверить upload/results cards и подсказки по CSV.
+5. [x] `compensations`: улучшить period picker и CSV action на mobile.
+6. [x] `consumables`: проверить modal form, status select и delete action на 360px.
+7. [x] `red-list`: улучшить filters rail и indicator select touch area.
+8. [x] `report-form`: проверить file input, validation messages и success state.
+9. [x] `report-form-admin`: улучшить filters/pagination/status controls на mobile.
+10. [x] Добавить smoke coverage для каждой страницы, где менялся mobile layout.
 
 ## Этап 4 — Backend/API checks для mobile flows
 
@@ -167,18 +167,18 @@
 
 ## Ближайшие 10 задач
 
-Статус на 2026-05-16: десятка design system закрыта, следующая десятка — перенос CRUD/upload/finance страниц на общие mobile patterns.
+Статус на 2026-05-16: десятка page polish закрыта, следующая десятка — Backend/API checks для mobile flows.
 
-1. [ ] `tasks`: улучшить mobile filters/action panel и сделать import block менее тяжёлым.
-2. [ ] `settings`: добавить mobile cards для users/zones вместо широкой таблицы.
-3. [ ] `nrp`: проверить mobile action menu, pagination, upload modal и source badges.
-4. [ ] `salary`: проверить upload/results cards и подсказки по CSV.
-5. [ ] `compensations`: улучшить period picker и CSV action на mobile.
-6. [ ] `consumables`: проверить modal form, status select и delete action на 360px.
-7. [ ] `red-list`: улучшить filters rail и indicator select touch area.
-8. [ ] `report-form`: проверить file input, validation messages и success state.
-9. [ ] `report-form-admin`: улучшить filters/pagination/status controls на mobile.
-10. [ ] Добавить smoke coverage для каждой страницы, где менялся mobile layout.
+1. [ ] Прогнать `npm test` после каждого mobile PR.
+2. [ ] Проверить schedule API contracts: source, range, workers, day-status.
+3. [ ] Проверить permission denied flows на mobile actions.
+4. [ ] Проверить CSV export/download actions на mobile controls.
+5. [ ] Проверить upload limits и ошибки на публичной форме.
+6. [ ] Проверить loading/retry states при 500/403/401/429.
+7. [ ] Добавить недостающие contract tests только там, где UI выявил пробел API.
+8. [ ] Проверить, что heatmap tests не менялись и проходят как baseline.
+9. [ ] Проверить, что health/readiness не деградировали после UI changes.
+10. [ ] Обновить runbook, если появился новый ручной mobile QA step.
 
 ## Definition of Done
 
