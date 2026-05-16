@@ -272,6 +272,7 @@ router.get('/download', async (req, res) => {
 
     const records = rows.map(mapRecord);
     const employees = buildEmployeeCategorySummary(records);
+    await logAudit({ entityType: 'compensation', entityId: 'download', action: 'export_csv', createdBy: auditUser(req), after: { from, to, records: records.length, employees: employees.length } });
     const csv = buildCompensationsCsv(employees);
     const suffix = from === to ? from : `${from}_${to}`;
 

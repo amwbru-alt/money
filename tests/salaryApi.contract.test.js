@@ -1,5 +1,16 @@
 const assert = require('assert');
 const express = require('express');
+const path = require('path');
+
+const auditServicePath = path.resolve(__dirname, '../services/auditService.js');
+const auditLogs = [];
+require.cache[auditServicePath] = {
+  id: auditServicePath,
+  filename: auditServicePath,
+  loaded: true,
+  exports: { logAudit: async (record) => { auditLogs.push(record); return true; } }
+};
+
 const salaryRouter = require('../routes/salary');
 
 function listen(app) {
@@ -26,6 +37,7 @@ function listen(app) {
     response = await fetch(`${baseUrl}/api/salary/template.csv`);
     assert.strictEqual(response.status, 200);
     assert.match(await response.text(), /ФИО исполнителя/);
+    assert.ok(auditLogs.some((log) => log.entityType === 'salary' && log.action === 'template_download'));
 
     assert.strictEqual(salaryRouter.MAX_SALARY_UPLOAD_SIZE, 20 * 1024 * 1024);
   } finally {

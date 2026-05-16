@@ -252,6 +252,8 @@ router.get('/export.csv', async (req, res) => {
       params
     );
 
+    await logAudit({ entityType: 'consumable', entityId: 'export.csv', action: 'export_csv', createdBy: auditUser(req), after: { filters: req.query, count: rows.length } });
+
     const csv = buildCsv(
       ['ФИО', 'Количество', 'Что выдано', 'Статус', 'Дата выдачи'],
       rows.map((row) => [

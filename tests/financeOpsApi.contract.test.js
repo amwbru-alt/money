@@ -158,6 +158,7 @@ async function request(baseUrl, route, options = {}) {
     assert.strictEqual(res.status, 200);
     assert.match(res.data, /ФИО;Количество;Что выдано;Статус;Дата выдачи/);
     assert.match(res.headers.get('content-disposition'), /consumables\.csv/);
+    assert.ok(auditLogs.some((log) => log.entityType === 'consumable' && log.action === 'export_csv'));
 
     res = await request(baseUrl, '/api/consumables', { method: 'POST', body: { fio: 'Новый', itemName: 'Ключ', quantity: '1,5', status: 'issued' } });
     assert.strictEqual(res.status, 200);
@@ -173,6 +174,7 @@ async function request(baseUrl, route, options = {}) {
     assert.strictEqual(res.status, 200);
     assert.match(res.data, /ФИО;Специализация;Причина;Категория/);
     assert.match(res.headers.get('content-disposition'), /red-list\.csv/);
+    assert.ok(auditLogs.some((log) => log.entityType === 'red_list' && log.action === 'export_csv'));
 
     res = await request(baseUrl, '/api/red-list', { method: 'POST', body: { fio: 'Опасный', reason: 'Грубость', specialization: 'Курьер', indicator: 'critical' } });
     assert.strictEqual(res.status, 200);
@@ -188,6 +190,7 @@ async function request(baseUrl, route, options = {}) {
     assert.strictEqual(res.status, 200);
     assert.match(res.data, /ФИО;Роль;NRP/);
     assert.match(res.headers.get('content-disposition'), /compensations_2026-05-15\.csv/);
+    assert.ok(auditLogs.some((log) => log.entityType === 'compensation' && log.action === 'export_csv'));
 
     res = await request(baseUrl, '/api/compensations', { method: 'POST', body: { date: '2026-05-15', fio: 'Компенсация', reason: 'Чеки', specialization: 'Курьер', amount: '250,25' } });
     assert.strictEqual(res.status, 200);

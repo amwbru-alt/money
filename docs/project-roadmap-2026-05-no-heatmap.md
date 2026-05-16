@@ -239,15 +239,15 @@
 
 ## Ближайшие 10 задач
 
-Статус на 2026-05-16: `Этап 5 / Итерация 5.1 — Public form hardening` выполнена.
+Статус на 2026-05-16: начат `Этап 6 — Security и доступы`.
 
-1. [x] Добавить rate limit на public submit.
-2. [x] Проверить ограничения upload types/size на backend.
-3. [x] Добавить user-friendly ошибки upload validation.
-4. [x] Добавить статусы заявки: new/in_progress/done/rejected.
-5. [x] Добавить audit для изменения статуса заявки.
-6. [x] Добавить фильтр по статусу в админке.
-7. [x] Добавить bulk export с учетом фильтров.
-8. [x] Добавить smoke-test public form upload states.
-9. [x] Добавить contract tests для submit/config/export.
-10. [x] Документировать lifecycle заявки.
+1. [ ] Добавить CSRF protection для mutating routes.
+2. [ ] Проверить module guards для всех страниц и API.
+3. [ ] Ограничить `/uploads` объектными правами или signed URLs.
+4. [x] Добавить audit export/download действий.
+5. [ ] Добавить session invalidation после смены пароля.
+6. [ ] Добавить защиту от деактивации последнего admin.
+7. [ ] Добавить policy для Basic Auth: где разрешён и как отключается.
+8. [ ] Перейти от inline CSP exceptions к nonce/hash стратегии поэтапно.
+9. [ ] Добавить security checklist в PR template/runbook.
+10. [ ] Добавить tests для permission denied сценариев.

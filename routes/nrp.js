@@ -314,6 +314,7 @@ router.get('/download', async (req, res) => {
     try {
         const requestTab = String(req.query.tab || 'all').trim();
         const filtered = await nrpRepository.listForExport({ tab: requestTab, query: req.query.q || req.query.search });
+        await logAudit({ entityType: 'nrp', entityId: 'download', action: 'export_csv', createdBy: currentLogin(req), after: { tab: requestTab, query: req.query.q || req.query.search || '', count: filtered.length } });
         const csv = toCsv(filtered);
         const suffix = new Date().toISOString().slice(0, 10);
         const tabName = ({ all: 'all', tracker: 'tracker', pending_tracker: 'pending_tracker', observed: 'observed', important: 'important', archived: 'archived', unprocessed: 'new' }[requestTab] || 'tracker');

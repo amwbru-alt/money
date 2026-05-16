@@ -83,6 +83,7 @@ async function requestText(baseUrl, route, options = {}) {
     assert.strictEqual(csv.status, 200);
     assert.match(csv.text, /date;status;city;fio;machine_number;category/);
     assert.match(csv.text, /Иван Иванов/);
+    assert.ok(auditLogs.some((log) => log.entityType === 'report_form_submission' && log.action === 'export_csv'));
 
     res = await request(baseUrl, '/api/report-form/statuses');
     assert.strictEqual(res.status, 200);

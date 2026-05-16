@@ -25,7 +25,7 @@ const upload = multer({
 });
 
 
-router.get('/template.csv', (req, res) => {
+router.get('/template.csv', async (req, res) => {
     const csv = csvTemplate(
         ['ID задачи', 'ID исполнителя', 'ФИО исполнителя', 'ID слота', 'ID локации', 'Название', 'ID вендинга', 'Тип задачи', 'План', 'Факт', 'Регион', 'Дата создания', 'Дата назначения', 'Итоговый статус', 'Дата итогового статуса', 'Резолюция'],
         [{
@@ -48,6 +48,7 @@ router.get('/template.csv', (req, res) => {
         }],
         { delimiter: ',' }
     );
+    await logAudit({ entityType: 'salary', entityId: 'template.csv', action: 'template_download', createdBy: req.authUser?.login || '', after: { fileName: 'salary_template.csv' } });
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', 'attachment; filename="salary_template.csv"');
     res.send(csv);
@@ -191,9 +192,10 @@ router.post('/upload', upload.single('file'), async (req, res) => {
     }
 });
 
-router.get('/download/:filename', (req, res) => {
+router.get('/download/:filename', async (req, res) => {
     const filepath = path.join(__dirname, '../uploads', req.params.filename);
     if (fs.existsSync(filepath)) {
+        await logAudit({ entityType: 'salary', entityId: req.params.filename, action: 'download', createdBy: req.authUser?.login || '', after: { fileName: req.params.filename } });
         res.download(filepath);
     } else {
         res.status(404).send('Файл не найден');

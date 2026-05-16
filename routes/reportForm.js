@@ -274,6 +274,7 @@ router.get('/report-form/export.csv', async (req,res)=>{
   const { status } = statusFilter;
   let rows = (await reportFormDb.isReady()) ? await reportFormDb.listSubmissions({ includeDeleted, status }) : getSubmissions();
   if (status) rows = rows.filter((row) => normalizeSubmissionStatus(row.status) === status);
+  await logAudit({ entityType: 'report_form_submission', entityId: 'export.csv', action: 'export_csv', createdBy: auditUser(req), after: { includeDeleted, status, count: rows.length } });
   const csv = buildCsv(
     ['date','status','city','fio','machine_number','category','online','description','photos','fio_options_snapshot','category_options_snapshot'],
     rows.map(r=>[
