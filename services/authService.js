@@ -10,8 +10,8 @@ const ROLES = ['admin', 'manager', 'viewer'];
 const PERMISSIONS = MODULES.map((module) => module.key);
 const ROLE_PERMISSIONS = {
   admin: Object.fromEntries(PERMISSIONS.map((permission) => [permission, true])),
-  manager: { slots: true, heatmap: true, nrp: true, salary: true, compensations: true, consumables: true, csvExport: true, deleteRecords: false },
-  viewer: { slots: true, heatmap: true, nrp: true, salary: true, compensations: true, consumables: true, csvExport: false, deleteRecords: false }
+  manager: { slots: true, heatmap: true, nrp: true, salary: true, compensations: true, consumables: true, redList: true, csvExport: true, deleteRecords: false },
+  viewer: { slots: true, heatmap: true, nrp: true, salary: true, compensations: true, consumables: true, redList: true, csvExport: false, deleteRecords: false }
 };
 
 let authTablePromise = null;
@@ -127,6 +127,7 @@ async function ensureAuthTable() {
         permissions_json JSON NULL,
         is_active TINYINT(1) NOT NULL DEFAULT 1,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        session_version INT NOT NULL DEFAULT 1,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         INDEX idx_app_users_login_active (login, is_active),
         INDEX idx_app_users_role (role)
@@ -139,6 +140,10 @@ async function ensureAuthTable() {
       const [permissionColumns] = await pool.query("SHOW COLUMNS FROM app_users LIKE 'permissions_json'");
       if (!permissionColumns.length) {
         await pool.query("ALTER TABLE app_users ADD COLUMN permissions_json JSON NULL AFTER role");
+      }
+      const [sessionVersionColumns] = await pool.query("SHOW COLUMNS FROM app_users LIKE 'session_version'");
+      if (!sessionVersionColumns.length) {
+        await pool.query("ALTER TABLE app_users ADD COLUMN session_version INT NOT NULL DEFAULT 1 AFTER is_active");
       }
     })().catch((error) => {
       authTablePromise = null;
@@ -181,7 +186,8 @@ function rowToSafeUser(row) {
     login: row.login,
     role: normalizeRole(row.role),
     permissions: normalizePermissions(row.role, row.permissions_json),
-    isActive: Boolean(row.is_active)
+    isActive: Boolean(row.is_active),
+    sessionVersion: Number(row.session_version || 1)
   };
 }
 
@@ -192,7 +198,7 @@ async function findActiveUser(login) {
   try {
     const pool = await ensureAuthTable();
     const [rows] = await pool.query(
-      'SELECT id, login, role, permissions_json, is_active FROM app_users WHERE login = ? AND is_active = 1 LIMIT 1',
+      'SELECT id, login, role, permissions_json, is_active, session_version FROM app_users WHERE login = ? AND is_active = 1 LIMIT 1',
       [normalizedLogin]
     );
 
@@ -214,7 +220,7 @@ async function verifyCredentials(login, password) {
   try {
     const pool = await ensureAuthTable();
     const [rows] = await pool.query(
-      'SELECT id, login, role, permissions_json, is_active, password_hash, password_salt FROM app_users WHERE login = ? AND is_active = 1 LIMIT 1',
+      'SELECT id, login, role, permissions_json, is_active, session_version, password_hash, password_salt FROM app_users WHERE login = ? AND is_active = 1 LIMIT 1',
       [normalizedLogin]
     );
 
@@ -233,7 +239,7 @@ async function verifyCredentials(login, password) {
 
 async function listUsers() {
   const pool = await ensureAuthTable();
-  const [rows] = await pool.query('SELECT id, login, role, permissions_json, is_active FROM app_users ORDER BY login ASC');
+  const [rows] = await pool.query('SELECT id, login, role, permissions_json, is_active, session_version FROM app_users ORDER BY login ASC');
   return rows.map(rowToSafeUser);
 }
 
@@ -259,7 +265,7 @@ async function updateUser(id, { password, role, isActive, permissions }, actorUs
   if (!Number.isInteger(userId) || userId <= 0) throw new Error('Некорректный пользователь');
 
   const pool = await ensureAuthTable();
-  const [currentRows] = await pool.query('SELECT id, login, role, permissions_json, is_active FROM app_users WHERE id = ? LIMIT 1', [userId]);
+  const [currentRows] = await pool.query('SELECT id, login, role, permissions_json, is_active, session_version FROM app_users WHERE id = ? LIMIT 1', [userId]);
   if (!currentRows.length) throw new Error('Пользователь не найден');
   const currentUser = rowToSafeUser(currentRows[0]);
 
@@ -298,7 +304,7 @@ async function updateUser(id, { password, role, isActive, permissions }, actorUs
   values.push(userId);
   await pool.query(`UPDATE app_users SET ${updates.join(', ')} WHERE id = ?`, values);
 
-  const [rows] = await pool.query('SELECT id, login, role, permissions_json, is_active FROM app_users WHERE id = ? LIMIT 1', [userId]);
+  const [rows] = await pool.query('SELECT id, login, role, permissions_json, is_active, session_version FROM app_users WHERE id = ? LIMIT 1', [userId]);
   if (!rows.length) throw new Error('Пользователь не найден');
   return rowToSafeUser(rows[0]);
 }
@@ -314,7 +320,7 @@ async function changeOwnPassword(userId, currentPassword, newPassword) {
   const { hash: currentHash } = hashPassword(normalizePassword(currentPassword), row.password_salt);
   if (!safeEqualHex(currentHash, row.password_hash)) throw new Error('Текущий пароль неверный');
   const { salt, hash } = hashPassword(normalizedNewPassword);
-  await pool.query('UPDATE app_users SET password_hash = ?, password_salt = ? WHERE id = ?', [hash, salt, userId]);
+  await pool.query('UPDATE app_users SET password_hash = ?, password_salt = ?, session_version = session_version + 1 WHERE id = ?', [hash, salt, userId]);
   return true;
 }
 

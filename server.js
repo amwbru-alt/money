@@ -20,6 +20,7 @@ const AUTH_TOKEN_TTL_MS = Number(process.env.AUTH_TOKEN_TTL_MS || 12 * 60 * 60 *
 const LOGIN_RATE_LIMIT_WINDOW_MS = Number(process.env.LOGIN_RATE_LIMIT_WINDOW_MS || 15 * 60 * 1000);
 const LOGIN_RATE_LIMIT_MAX = Number(process.env.LOGIN_RATE_LIMIT_MAX || 5);
 const SECURE_COOKIES = IS_PRODUCTION || process.env.SECURE_COOKIES === 'true';
+const BASIC_AUTH_ENABLED = process.env.BASIC_AUTH_ENABLED !== 'false';
 const loginAttempts = new Map();
 
 if (!AUTH_SECRET) {
@@ -30,8 +31,10 @@ if (!AUTH_SECRET) {
 
 
 
-function signAuth(login) {
-    const payload = Buffer.from(JSON.stringify({ login, ts: Date.now() })).toString('base64url');
+function signAuth(user) {
+    const login = typeof user === 'string' ? user : user?.login;
+    const sessionVersion = typeof user === 'string' ? 1 : Number(user?.sessionVersion || 1);
+    const payload = Buffer.from(JSON.stringify({ login, ts: Date.now(), sv: sessionVersion })).toString('base64url');
     const sig = crypto.createHmac('sha256', AUTH_SECRET).update(payload).digest('base64url');
     return `${payload}.${sig}`;
 }
@@ -44,7 +47,10 @@ async function verifyAuthToken(token) {
     try {
         const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
         if (!parsed.ts || Date.now() - Number(parsed.ts) > AUTH_TOKEN_TTL_MS) return null;
-        return await findActiveUser(parsed.login);
+        const user = await findActiveUser(parsed.login);
+        if (!user) return null;
+        if (parsed.sv && Number(parsed.sv) !== Number(user.sessionVersion || 1)) return null;
+        return user;
     } catch (e) {
         return null;
     }
@@ -132,18 +138,47 @@ async function hasSessionAuth(req) {
 
 
 function moduleForPath(pathname) {
+    if (pathname.startsWith('/uploads/report-form')) return 'reportForms';
     if (pathname.startsWith('/api/nrp') || pathname === '/nrp' || pathname === '/nrp.html') return 'nrp';
     if (pathname.startsWith('/api/heatmap') || pathname === '/heatmap' || pathname === '/heatmap.html') return 'heatmap';
     if (pathname.startsWith('/api/bookings') || pathname === '/' || pathname === '/index.html' || pathname === '/schedule' || pathname === '/schedule.html') return 'slots';
     if (pathname.startsWith('/api/salary') || pathname === '/salary' || pathname === '/salary.html') return 'salary';
     if (pathname.startsWith('/api/compensations') || pathname === '/compensations' || pathname === '/compensations.html') return 'compensations';
     if (pathname.startsWith('/api/consumables') || pathname === '/consumables' || pathname === '/consumables.html') return 'consumables';
+    if (pathname.startsWith('/api/red-list') || pathname === '/red-list' || pathname === '/red-list.html') return 'redList';
     if (pathname.startsWith('/api/report-form') || pathname === '/report-form-admin' || pathname === '/report-form-admin.html') return 'reportForms';
     return '';
 }
 
 function isCsvExportPath(pathname) {
     return /download|export/.test(pathname) || pathname.endsWith('.csv');
+}
+
+function isTrustedRequestOrigin(req) {
+    const origin = req.headers.origin;
+    const referer = req.headers.referer;
+    const expectedHost = req.headers.host;
+    const allowed = new Set([
+        `http://${expectedHost}`,
+        `https://${expectedHost}`,
+        `https://${DOMAIN}`,
+        `https://${DOMAIN}:${PORT}`,
+        `http://${DOMAIN}`,
+        `http://${DOMAIN}:${PORT}`
+    ]);
+    const value = origin || referer;
+    if (!value) return true;
+    try {
+        const parsed = new URL(value);
+        return allowed.has(`${parsed.protocol}//${parsed.host}`);
+    } catch (e) {
+        return false;
+    }
+}
+
+function sendAccessDenied(req, res, message, status = 403) {
+    if (req.path.startsWith('/api/')) return res.status(status).json({ error: message });
+    return res.status(status).send(message);
 }
 
 function isPublicReportFormAsset(pathname) {
@@ -163,23 +198,28 @@ async function requirePageAuth(req, res, next) {
     try {
         const user = await getSessionUser(req);
         if (setRequestUser(req, user)) {
+            if (req.path.startsWith('/uploads/')) return next();
             if (req.path === '/settings.html' && !canManageUsers(user)) {
-                return res.status(403).send('Недостаточно прав: нужны права администратора');
+                return sendAccessDenied(req, res, 'Недостаточно прав: нужны права администратора');
             }
             const moduleName = moduleForPath(req.path);
             if (moduleName && !canAccessModule(user, moduleName)) {
-                return res.status(403).send('Нет доступа к разделу');
+                return sendAccessDenied(req, res, 'Нет доступа к разделу');
             }
             return next();
         }
     } catch (error) {
         console.error('Auth check failed:', error.message);
     }
+    if (req.path.startsWith('/api/')) {
+        return res.status(401).json({ error: 'Требуется авторизация' });
+    }
     return res.redirect('/login');
 }
 
 async function getValidBasicAuthUser(req) {
     const header = req.headers.authorization || '';
+    if (!BASIC_AUTH_ENABLED || !req.path.startsWith('/api/')) return null;
     if (!header.startsWith('Basic ')) return null;
 
     const encoded = header.slice(6);
@@ -201,9 +241,14 @@ async function requireAuthForActions(req, res, next) {
     const isReadOnlyMethod = req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS';
 
     try {
-        const user = await getSessionUser(req) || await getValidBasicAuthUser(req);
+        const sessionUser = await getSessionUser(req);
+        const user = sessionUser || await getValidBasicAuthUser(req);
         if (!setRequestUser(req, user)) {
             return res.status(401).json({ error: 'Требуется авторизация для изменения данных' });
+        }
+        if (sessionUser && !isReadOnlyMethod && !isTrustedRequestOrigin(req)) {
+            await logAudit({ entityType: 'security', entityId: 'csrf', action: 'csrf_origin_blocked', createdBy: sessionUser.login, after: { path: req.path, origin: req.headers.origin || '', referer: req.headers.referer || '' } });
+            return res.status(403).json({ error: 'Запрос отклонён защитой CSRF' });
         }
         if (req.path === '/me/password') return next();
         const moduleName = moduleForPath(req.path);
@@ -229,13 +274,21 @@ async function requireAuthForActions(req, res, next) {
     return res.status(401).json({ error: 'Требуется авторизация для изменения данных' });
 }
 
+function requireUploadAccess(req, res, next) {
+    const moduleName = moduleForPath(`${req.baseUrl || ''}${req.path}`);
+    if (moduleName && !canAccessModule(req.authUser, moduleName)) {
+        return sendAccessDenied(req, res, 'Нет доступа к файлу');
+    }
+    return next();
+}
+
 async function requireAdminPage(req, res, next) {
     try {
         if (canManageUsers(req.authUser || await getSessionUser(req))) return next();
     } catch (error) {
         console.error('Admin page check failed:', error.message);
     }
-    return res.status(403).send('Недостаточно прав: нужны права администратора');
+    return sendAccessDenied(req, res, 'Недостаточно прав: нужны права администратора');
 }
 
 // Настройка путей
@@ -247,7 +300,7 @@ app.disable('x-powered-by');
 app.use(securityHeaders);
 app.use(express.json({ limit: '1mb' }));
 app.use(requirePageAuth);
-app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
+app.use('/uploads', requireUploadAccess, express.static(path.join(process.cwd(), 'uploads')));
 app.use(express.static('public'));
 app.use('/api', requireAuthForActions);
 
@@ -266,7 +319,7 @@ app.post('/api/login', async (req, res) => {
         }
         clearLoginFailures(req, login);
         await logAudit({ entityType: 'auth', entityId: user.id, action: 'login_success', createdBy: user.login, after: { ip: getClientIp(req) } });
-        res.setHeader('Set-Cookie', buildAuthCookie(encodeURIComponent(signAuth(user.login))));
+        res.setHeader('Set-Cookie', buildAuthCookie(encodeURIComponent(signAuth(user))));
         return res.json({ success: true, user });
     } catch (error) {
         console.error('Login failed:', error.message);
@@ -283,7 +336,9 @@ app.put('/api/me/password', async (req, res) => {
     try {
         if (!req.authUser) return res.status(401).json({ error: 'Требуется авторизация' });
         await changeOwnPassword(req.authUser.id, req.body?.currentPassword, req.body?.newPassword);
-        return res.json({ success: true });
+        res.setHeader('Set-Cookie', buildAuthCookie('', '; Max-Age=0'));
+        await logAudit({ entityType: 'auth', entityId: req.authUser.id, action: 'password_changed_session_invalidated', createdBy: req.authUser.login });
+        return res.json({ success: true, requireLogin: true });
     } catch (error) {
         return res.status(400).json({ error: error.message });
     }
@@ -405,4 +460,8 @@ async function startServer() {
     });
 }
 
-startServer();
+if (require.main === module) {
+    startServer();
+}
+
+module.exports = { app, startServer, signAuth, verifyAuthToken, moduleForPath, isTrustedRequestOrigin };

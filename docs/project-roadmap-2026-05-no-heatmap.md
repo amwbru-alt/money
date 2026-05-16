@@ -241,13 +241,13 @@
 
 Статус на 2026-05-16: начат `Этап 6 — Security и доступы`.
 
-1. [ ] Добавить CSRF protection для mutating routes.
-2. [ ] Проверить module guards для всех страниц и API.
-3. [ ] Ограничить `/uploads` объектными правами или signed URLs.
+1. [x] Добавить CSRF protection для mutating routes.
+2. [x] Проверить module guards для всех страниц и API.
+3. [x] Ограничить `/uploads` объектными правами или signed URLs.
 4. [x] Добавить audit export/download действий.
-5. [ ] Добавить session invalidation после смены пароля.
-6. [ ] Добавить защиту от деактивации последнего admin.
-7. [ ] Добавить policy для Basic Auth: где разрешён и как отключается.
-8. [ ] Перейти от inline CSP exceptions к nonce/hash стратегии поэтапно.
-9. [ ] Добавить security checklist в PR template/runbook.
-10. [ ] Добавить tests для permission denied сценариев.
+5. [x] Добавить session invalidation после смены пароля.
+6. [x] Добавить защиту от деактивации последнего admin.
+7. [x] Добавить policy для Basic Auth: где разрешён и как отключается.
+8. [x] Перейти от inline CSP exceptions к nonce/hash стратегии поэтапно.
+9. [x] Добавить security checklist в PR template/runbook.
+10. [x] Добавить tests для permission denied сценариев.

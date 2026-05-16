@@ -25,7 +25,7 @@ router.use('/api/salary', requireModule('salary'), salaryRouter);
 router.use('/api/nrp', requireModule('nrp'), nrpRouter);
 router.use('/api/tasks', requireModule('slots'), tasksRouter);
 router.use('/api/compensations', requireModule('compensations'), compensationsRouter);
-router.use('/api/red-list', redListRouter);
+router.use('/api/red-list', requireModule('redList'), redListRouter);
 router.use('/api/consumables', requireModule('consumables'), consumablesRouter);
 router.use('/api/settings', settingsRouter);
 router.use('/api/heatmap', requireModule('heatmap'), heatmapRouter);
