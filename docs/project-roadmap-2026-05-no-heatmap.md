@@ -36,7 +36,7 @@
 
 ### Главные оставшиеся риски
 
-- Часть финансово-операционных страниц всё ещё требует contract/export tests и полного audit coverage.
+- Финансово-операционные страницы закрыты smoke/contract/export/audit coverage; остаётся общий frontend cleanup legacy rendering.
 - Public form hardening закрыт: rate limit, upload validation, статусы, audit, status filters, export и lifecycle docs покрыты тестами.
 - Security roadmap закрыт базовыми guard/policy/test пунктами; CSP nonce/hash остаётся отдельной будущей миграцией без новых inline-долгов.
 - На части legacy-страниц ещё остаётся ручная сборка HTML, которую стоит постепенно выносить в единые render/helpers.
@@ -172,16 +172,18 @@
 
 ### Итерация 4.2 — Compensations/consumables/red-list
 
-1. Унифицировать таблицы и cards на мобильных экранах.
-2. Добавить smoke-tests для consumables и red-list с no-inline-handler проверками.
-3. Добавить loading state для всех mutating buttons.
-4. Добавить optimistic UI только там, где есть rollback.
-5. Добавить contract tests для CRUD routes.
-6. Добавить audit для всех финансовых/кадровых изменений.
-7. Добавить CSV export tests.
-8. Привести ошибки к единому frontend формату.
-9. Добавить URL-state для red-list фильтров.
-10. Обновить user-facing тексты ошибок.
+Статус на 2026-05-16: выполнено в текущей итерации.
+
+1. [x] Унифицировать таблицы и cards на мобильных экранах.
+2. [x] Добавить smoke-tests для consumables и red-list с no-inline-handler проверками.
+3. [x] Добавить loading state для всех mutating buttons.
+4. [x] Добавить optimistic UI только там, где есть rollback.
+5. [x] Добавить contract tests для CRUD routes.
+6. [x] Добавить audit для всех финансовых/кадровых изменений.
+7. [x] Добавить CSV export tests.
+8. [x] Привести ошибки к единому frontend формату.
+9. [x] Добавить URL-state для red-list фильтров.
+10. [x] Обновить user-facing тексты ошибок.
 
 ## Этап 5 — Публичная форма и админка заявок
 
@@ -247,15 +249,15 @@
 
 ## Ближайшие 10 задач
 
-Статус на 2026-05-16: закрыта `Итерация 5.1 — Public form hardening`.
+Статус на 2026-05-16: закрыта `Итерация 4.2 — Compensations/consumables/red-list`.
 
-1. [x] Подтвердить rate limit на public submit.
-2. [x] Подтвердить backend upload type/size restrictions.
-3. [x] Подтвердить user-friendly upload validation errors.
-4. [x] Подтвердить статусы заявки new/in_progress/done/rejected.
-5. [x] Подтвердить audit для изменения статуса заявки.
-6. [x] Подтвердить статусный фильтр в админке.
-7. [x] Подтвердить CSV export с учетом фильтров.
-8. [x] Подтвердить smoke-test public form upload states.
-9. [x] Добавить coverage-test связки submit/config/export/status lifecycle.
-10. [x] Подтвердить документацию lifecycle заявки.
+1. [x] Подтвердить mobile tables/cards для finance-страниц.
+2. [x] Подтвердить no-inline-handler smoke-tests для consumables/red-list.
+3. [x] Подтвердить loading state для mutating buttons.
+4. [x] Подтвердить rollback для optimistic status/indicator updates.
+5. [x] Подтвердить contract tests для CRUD routes.
+6. [x] Подтвердить audit для финансовых/кадровых изменений.
+7. [x] Подтвердить CSV export tests для compensations/consumables/red-list.
+8. [x] Подтвердить единый frontend API/error helper path.
+9. [x] Подтвердить URL-state для red-list filters.
+10. [x] Добавить coverage-test finance roadmap assertions.
