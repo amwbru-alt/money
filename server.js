@@ -188,6 +188,7 @@ function isPublicReportFormAsset(pathname) {
         '/report-form',
         '/report-form.html',
         '/report-form-api.js',
+        '/apiClient.js',
         '/report-form.js',
         '/style.css',
     ].includes(pathname);

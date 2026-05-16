@@ -239,15 +239,15 @@
 
 ## Ближайшие 10 задач
 
-Статус на 2026-05-16: продолжен `Этап 4.2 — Compensations frontend API helper consolidation`.
+Статус на 2026-05-16: продолжен `Этап 5.1 — Report form API helper consolidation`.
 
-1. [x] Подключить `apiClient` на странице compensations.
-2. [x] Перевести compensations people lookup на `AppRuntime.apiJson`.
-3. [x] Перевести compensations stats loading на `AppRuntime.apiJson`.
-4. [x] Перевести создание компенсации на `AppRuntime.apiJson`.
-5. [x] Использовать `AppRuntime.withApiAction` для сохранения компенсации.
-6. [x] Использовать `AppRuntime.withApiAction` для загрузки статистики.
-7. [x] Добавить loading state для кнопки сохранения компенсации.
-8. [x] Добавить loading state для кнопки получения статистики.
-9. [x] Убрать зависимость compensations от legacy `frontend-api.js`.
-10. [x] Расширить compensations smoke-test проверками общего helper и loading states.
+1. [x] Подключить `apiClient` к публичной форме до `report-form-api.js`.
+2. [x] Подключить `apiClient` к админке заявок до `report-form-api.js`.
+3. [x] Перевести `ReportFormApi.requestJson` на общий `apiClient.json`.
+4. [x] Сохранить формат `{ ok, status, data }` для существующего кода формы и админки.
+5. [x] Добавить нормализацию ошибок в `ReportFormApi` без прямого `fetch`.
+6. [x] Расширить `apiClient` поддержкой `FormData` upload без ручного `Content-Type`.
+7. [x] Расширить `apiClient` поддержкой string body и дополнительных fetch options.
+8. [x] Разрешить публичной форме загружать `/apiClient.js` без авторизации.
+9. [x] Расширить public form smoke-test проверками порядка скриптов и public asset allowlist.
+10. [x] Расширить admin form smoke-test проверками `apiClient` и отсутствия `fetch` в `report-form-api.js`.

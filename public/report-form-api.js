@@ -1,13 +1,22 @@
 (function initReportFormApi(global){
-  async function safeJson(response) {
-    const text = await response.text();
-    try { return text ? JSON.parse(text) : {}; } catch { return { raw: text }; }
+  function normalizeApiError(error) {
+    return {
+      ok: false,
+      status: Number(error?.status || 0),
+      data: error?.data || { error: error?.message || 'Ошибка запроса' }
+    };
   }
 
   async function requestJson(url, options = {}) {
-    const response = await fetch(url, options);
-    const data = await safeJson(response);
-    return { ok: response.ok, status: response.status, data };
+    if (!global.apiClient?.json) {
+      return { ok: false, status: 0, data: { error: 'API client is not loaded' } };
+    }
+    try {
+      const data = await global.apiClient.json(url, options);
+      return { ok: true, status: 200, data };
+    } catch (error) {
+      return normalizeApiError(error);
+    }
   }
 
   async function requestJsonWithFallback(urls, options = {}) {
@@ -21,8 +30,8 @@
   }
 
   global.ReportFormApi = {
-    safeJson,
     requestJson,
     requestJsonWithFallback,
+    normalizeApiError,
   };
 })(window);

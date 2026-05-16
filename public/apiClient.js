@@ -1,12 +1,16 @@
 window.apiClient = {
-  async json(url, { method = 'GET', body, timeout = 15000, headers = {} } = {}) {
+  async json(url, { method = 'GET', body, timeout = 15000, headers = {}, ...fetchOptions } = {}) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeout);
     try {
+      const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
+      const isStringBody = typeof body === 'string';
+      const requestHeaders = isFormData ? { ...headers } : { 'Content-Type': 'application/json', ...headers };
       const response = await fetch(url, {
+        ...fetchOptions,
         method,
-        headers: { 'Content-Type': 'application/json', ...headers },
-        body: body ? JSON.stringify(body) : undefined,
+        headers: requestHeaders,
+        body: body ? (isFormData || isStringBody ? body : JSON.stringify(body)) : undefined,
         signal: controller.signal
       });
       const data = await response.json().catch(() => ({}));

@@ -7,9 +7,12 @@ const js = fs.readFileSync('public/report-form.js', 'utf8');
 
 assert.ok(server.includes('function isPublicReportFormAsset'));
 assert.ok(server.includes("'/report-form-api.js'"));
+assert.ok(server.includes("'/apiClient.js'"));
 assert.ok(server.includes("'/report-form.js'"));
 assert.ok(server.includes("req.path.startsWith('/api/public/report-form')"));
 assert.ok(html.includes('id="retryConfig"'));
+assert.ok(html.includes('/apiClient.js'));
+assert.ok(html.indexOf('/apiClient.js') < html.indexOf('/report-form-api.js'));
 assert.ok(html.includes('aria-live="polite"'));
 assert.ok(js.includes('CONFIG_ENDPOINTS'));
 assert.ok(js.includes('MAX_REPORT_PHOTOS'));
