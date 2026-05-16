@@ -37,7 +37,7 @@
 ### Главные оставшиеся риски
 
 - Часть финансово-операционных страниц всё ещё требует contract/export tests и полного audit coverage.
-- Public form hardening ещё не закрыт полностью: rate limit, статусы заявок, bulk export и user-friendly upload errors.
+- Public form hardening закрыт: rate limit, upload validation, статусы, audit, status filters, export и lifecycle docs покрыты тестами.
 - Security roadmap закрыт базовыми guard/policy/test пунктами; CSP nonce/hash остаётся отдельной будущей миграцией без новых inline-долгов.
 - На части legacy-страниц ещё остаётся ручная сборка HTML, которую стоит постепенно выносить в единые render/helpers.
 
@@ -189,16 +189,18 @@
 
 ### Итерация 5.1 — Public form hardening
 
-1. Добавить rate limit на public submit.
-2. Проверить ограничения upload types/size на backend.
-3. Добавить user-friendly ошибки upload validation.
-4. Добавить статусы заявки: new/in_progress/done/rejected.
-5. Добавить audit для изменения статуса заявки.
-6. Добавить фильтр по статусу в админке.
-7. Добавить bulk export с учетом фильтров.
-8. Добавить smoke-test public form upload states.
-9. Добавить contract tests для submit/config/export.
-10. Документировать lifecycle заявки.
+Статус на 2026-05-16: выполнено в текущей итерации.
+
+1. [x] Добавить rate limit на public submit.
+2. [x] Проверить ограничения upload types/size на backend.
+3. [x] Добавить user-friendly ошибки upload validation.
+4. [x] Добавить статусы заявки: new/in_progress/done/rejected.
+5. [x] Добавить audit для изменения статуса заявки.
+6. [x] Добавить фильтр по статусу в админке.
+7. [x] Добавить bulk export с учетом фильтров.
+8. [x] Добавить smoke-test public form upload states.
+9. [x] Добавить contract tests для submit/config/export.
+10. [x] Документировать lifecycle заявки.
 
 ## Этап 6 — Security и доступы
 
@@ -245,15 +247,15 @@
 
 ## Ближайшие 10 задач
 
-Статус на 2026-05-16: закрыт `Этап 6 — Security и доступы`.
+Статус на 2026-05-16: закрыта `Итерация 5.1 — Public form hardening`.
 
-1. [x] Подтвердить CSRF protection для mutating routes.
-2. [x] Подтвердить module guards для страниц и API.
-3. [x] Подтвердить ограничение `/uploads` правами модулей.
-4. [x] Подтвердить audit export/download действий.
-5. [x] Подтвердить session invalidation после смены пароля.
-6. [x] Покрыть защиту от деактивации/демоушена последнего admin unit-test'ом.
-7. [x] Подтвердить Basic Auth policy и отключение через env.
-8. [x] Зафиксировать CSP migration notes без новых inline-долгов.
-9. [x] Подтвердить security checklist в runbook/docs.
-10. [x] Подтвердить tests для permission denied/CSRF/upload scenarios.
+1. [x] Подтвердить rate limit на public submit.
+2. [x] Подтвердить backend upload type/size restrictions.
+3. [x] Подтвердить user-friendly upload validation errors.
+4. [x] Подтвердить статусы заявки new/in_progress/done/rejected.
+5. [x] Подтвердить audit для изменения статуса заявки.
+6. [x] Подтвердить статусный фильтр в админке.
+7. [x] Подтвердить CSV export с учетом фильтров.
+8. [x] Подтвердить smoke-test public form upload states.
+9. [x] Добавить coverage-test связки submit/config/export/status lifecycle.
+10. [x] Подтвердить документацию lifecycle заявки.
