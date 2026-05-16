@@ -139,7 +139,7 @@
 
 Цель: сделать mobile redesign проверяемым перед релизом.
 
-1. [ ] Подготовить manual QA сценарий для schedule mobile: поиск, роль, дата, refresh, day-status edit.
+1. [x] Подготовить manual QA сценарий для schedule mobile: поиск, роль, дата, refresh, day-status edit (`docs/mobile-visual-qa.md`).
 2. [ ] Подготовить manual QA сценарий для CRUD pages: tasks/settings/finance/red-list.
 3. [ ] Подготовить manual QA сценарий для uploads: NRP/report-form/salary.
 4. [ ] Добавить список viewport targets: 360×800, 390×844, 430×932, 768×1024.
@@ -167,9 +167,9 @@
 
 ## Ближайшие 10 задач
 
-Статус на 2026-05-16: десятка Backend/API checks закрыта, следующая десятка — Visual QA и релизная готовность.
+Статус на 2026-05-16: Visual QA и релизная готовность начаты; schedule mobile manual QA сценарий зафиксирован в `docs/mobile-visual-qa.md`.
 
-1. [ ] Подготовить manual QA сценарий для schedule mobile: поиск, роль, дата, refresh, day-status edit.
+1. [x] Подготовить manual QA сценарий для schedule mobile: поиск, роль, дата, refresh, day-status edit (`docs/mobile-visual-qa.md`).
 2. [ ] Подготовить manual QA сценарий для CRUD pages: tasks/settings/finance/red-list.
 3. [ ] Подготовить manual QA сценарий для uploads: NRP/report-form/salary.
 4. [ ] Добавить список viewport targets: 360×800, 390×844, 430×932, 768×1024.

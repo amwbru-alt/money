@@ -11,6 +11,14 @@
 - [x] Query state survives refresh/back navigation.
 - [x] Retry action exists for network-backed lists.
 
+
+## 2026-05-16 Visual QA / release readiness
+
+- Schedule mobile manual QA lives in `docs/mobile-visual-qa.md` and covers search, role/zone changes, date rail selection, refresh, day-status edit and workers edit.
+- The schedule QA baseline requires the viewport set `360×800`, `390×844`, `430×932` and `768×1024`.
+- Evidence must include screenshots when a renderer is available, or an explicit renderer-unavailable note when it is not.
+- Defect reports should include viewport, role, URL and `X-Request-Id` for API-backed schedule actions.
+
 ## 2026-05-16 Backend/API checks for mobile flows
 
 - Schedule mobile controls are backed by contract coverage for source/range/workers/day-status endpoints and CSV source diagnostics.
