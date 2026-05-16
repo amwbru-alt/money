@@ -94,16 +94,16 @@
 
 Цель: унифицировать внешний вид и поведение по всему проекту.
 
-1. [ ] Вынести общие mobile tokens в `public/style.css`: spacing, card radius, sticky rail, status chip, bottom actions.
-2. [ ] Описать CSS-классы для mobile cards: `.app-mobile-card`, `.app-mobile-rail`, `.app-mobile-actions`.
-3. [ ] Привести buttons к единому min-height `44px` и focus-visible стилю.
-4. [ ] Привести input/select в filters к единому mobile layout.
-5. [ ] Добавить общий helper/class для horizontal chip rail.
-6. [ ] Убрать page-specific дубли там, где можно заменить общими классами.
-7. [ ] Обновить smoke-tests на запрет новых inline `style=` в изменяемых mobile sections.
-8. [ ] Обновить `docs/mobile-ux-checklist.md` как living checklist.
-9. [ ] Добавить таблицу соответствия: page → mobile pattern → test.
-10. [ ] Зафиксировать DoD для mobile PR: states, accessibility, screenshots/tests.
+1. [x] Вынести общие mobile tokens в `public/style.css`: spacing, card radius, sticky rail, status chip, bottom actions.
+2. [x] Описать CSS-классы для mobile cards: `.app-mobile-card`, `.app-mobile-rail`, `.app-mobile-actions`.
+3. [x] Привести buttons к единому min-height `44px` и focus-visible стилю.
+4. [x] Привести input/select в filters к единому mobile layout.
+5. [x] Добавить общий helper/class для horizontal chip rail.
+6. [x] Убрать page-specific дубли там, где можно заменить общими классами.
+7. [x] Обновить smoke-tests на запрет новых inline `style=` в изменяемых mobile sections.
+8. [x] Обновить `docs/mobile-ux-checklist.md` как living checklist.
+9. [x] Добавить таблицу соответствия: page → mobile pattern → test.
+10. [x] Зафиксировать DoD для mobile PR: states, accessibility, screenshots/tests.
 
 ## Этап 3 — Mobile pages polish
 
@@ -167,18 +167,18 @@
 
 ## Ближайшие 10 задач
 
-Статус на 2026-05-16: первая десятка по расписанию закрыта, следующая десятка — общий mobile design system.
+Статус на 2026-05-16: десятка design system закрыта, следующая десятка — перенос CRUD/upload/finance страниц на общие mobile patterns.
 
-1. [ ] Вынести общие mobile tokens в `public/style.css`: spacing, card radius, sticky rail, status chip, bottom actions.
-2. [ ] Описать CSS-классы для mobile cards: `.app-mobile-card`, `.app-mobile-rail`, `.app-mobile-actions`.
-3. [ ] Привести buttons к единому min-height `44px` и focus-visible стилю.
-4. [ ] Привести input/select в filters к единому mobile layout.
-5. [ ] Добавить общий helper/class для horizontal chip rail.
-6. [ ] Убрать page-specific дубли там, где можно заменить общими классами.
-7. [ ] Обновить smoke-tests на запрет новых inline `style=` в изменяемых mobile sections.
-8. [ ] Проверить sticky/fixed элементы на safe-area и маленьких экранах.
-9. [ ] Описать tokens/patterns в `docs/mobile-ux-checklist.md`.
-10. [ ] Прогнать smoke suite для страниц с изменёнными общими классами.
+1. [ ] `tasks`: улучшить mobile filters/action panel и сделать import block менее тяжёлым.
+2. [ ] `settings`: добавить mobile cards для users/zones вместо широкой таблицы.
+3. [ ] `nrp`: проверить mobile action menu, pagination, upload modal и source badges.
+4. [ ] `salary`: проверить upload/results cards и подсказки по CSV.
+5. [ ] `compensations`: улучшить period picker и CSV action на mobile.
+6. [ ] `consumables`: проверить modal form, status select и delete action на 360px.
+7. [ ] `red-list`: улучшить filters rail и indicator select touch area.
+8. [ ] `report-form`: проверить file input, validation messages и success state.
+9. [ ] `report-form-admin`: улучшить filters/pagination/status controls на mobile.
+10. [ ] Добавить smoke coverage для каждой страницы, где менялся mobile layout.
 
 ## Definition of Done
 

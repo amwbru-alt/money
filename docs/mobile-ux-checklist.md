@@ -11,6 +11,31 @@
 - [x] Query state survives refresh/back navigation.
 - [x] Retry action exists for network-backed lists.
 
+## 2026-05-16 Shared mobile design system
+
+- Common tokens live in `public/style.css`: mobile spacing, card radius, action height, sticky top offset and bottom safe-area gap.
+- Reusable classes are available for changed pages: `app-mobile-card`, `app-mobile-rail`, `app-mobile-chip-rail`, `app-mobile-actions`, `app-mobile-filter-grid`, `app-mobile-status-chip`, `app-mobile-sticky`, `app-mobile-bottom-actions`.
+- Buttons inside `app-mobile-actions` inherit the shared 44px minimum touch target; inputs/selects inside `app-mobile-filter-grid` use one mobile layout.
+- Horizontal rails use scroll snapping, hidden scrollbars and touch-friendly overflow behavior.
+- Sticky/fixed mobile patterns must use the safe-area tokens instead of hard-coded top/bottom offsets.
+- Schedule now consumes these shared classes so page-specific CSS can be reduced gradually without changing desktop behavior.
+- Smoke coverage blocks regressions for missing shared classes, inline `style=` in changed schedule mobile sections and missing design-system documentation.
+
+### Shared pattern coverage map
+
+| Page / flow | Shared pattern | Test |
+| --- | --- | --- |
+| `schedule` controls | `app-mobile-actions`, `app-mobile-filter-grid`, `app-mobile-sticky` | `tests/mobileDesignSystem.test.js`, `tests/scheduleFrontend.smoke.test.js` |
+| `schedule` week rail | `app-mobile-rail`, `app-mobile-chip-rail`, `app-mobile-chip` | `tests/mobileDesignSystem.test.js`, `tests/scheduleFrontend.smoke.test.js` |
+| `schedule` performer cards | `app-mobile-card`, `app-mobile-action`, `app-mobile-status-chip` | `tests/mobileDesignSystem.test.js`, `tests/scheduleFrontend.smoke.test.js` |
+
+### Mobile PR DoD
+
+- Keep the current roadmap batch to exactly 10 checklist items.
+- Reuse shared mobile classes before adding page-specific CSS.
+- Cover new mobile patterns with smoke/coverage tests.
+- Document manual viewport or screenshot status for perceptible UI changes.
+
 ## 2026-05-16 schedule mobile polish
 
 - Schedule week rail is interactive: day chips are buttons with active/today states and scroll matching performer day cards into view.

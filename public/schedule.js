@@ -37,7 +37,7 @@ function renderShell(){
         </div>
       </div>
     </section>
-    <section class="schedule-controls schedule-mobile-actions" aria-label="Фильтры и действия расписания">
+    <section class="schedule-controls schedule-mobile-actions app-mobile-actions app-mobile-filter-grid app-mobile-sticky" aria-label="Фильтры и действия расписания">
       <div class="schedule-field"><label for="scheduleSearch">Поиск ФИО</label><input id="scheduleSearch" placeholder="Введите имя исполнителя"></div>
       <div class="schedule-field"><label for="scheduleRole">Тип слотов</label><select id="scheduleRole"><option value="engineer" ${initialState.role === 'engineer' ? 'selected' : ''}>Муверы/инженеры</option><option value="courier" ${initialState.role === 'courier' ? 'selected' : ''}>Курьеры</option></select></div>
       <div class="schedule-field"><label for="scheduleStart">Начало периода</label><input id="scheduleStart" type="date" value="${initialState.start}"></div>
@@ -53,7 +53,7 @@ function renderShell(){
     <div class="schedule-source" id="scheduleSourceStatus" role="status" aria-live="polite">Источник CSV: проверяем...</div>
     <button class="schedule-source-retry" id="scheduleSourceRefresh" type="button" hidden>Повторить загрузку источника</button>
     <div class="schedule-mobile-summary" id="scheduleMobileSummary" role="status" aria-live="polite">Загрузка...</div>
-    <div class="schedule-mobile-week" id="scheduleMobileWeek" aria-label="Дни недели" role="tablist"></div>
+    <div class="schedule-mobile-week app-mobile-rail app-mobile-chip-rail" id="scheduleMobileWeek" aria-label="Дни недели" role="tablist"></div>
     <div class="skeleton-wrap" id="scheduleSkeleton" hidden><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
     <div class="schedule-mobile-list" id="scheduleMobileList" aria-live="polite"></div>
     <section class="schedule-main">
@@ -261,7 +261,7 @@ function renderMobileWeek(data){
   return data.dates.map((date)=>{
     const active = date === state.selectedDate;
     const today = isToday(date);
-    const classes = ['schedule-mobile-week-day'];
+    const classes = ['schedule-mobile-week-day', 'app-mobile-chip'];
     if (active) classes.push('is-active');
     if (today) classes.push('is-today');
     const labelParts = [dayName(date), formatDay(date)];
@@ -300,12 +300,12 @@ function renderMobileCard(data, person, overlaps){
   const selectedDate = state.selectedDate || data.dates[0];
   const visibleDates = expanded ? data.dates : [selectedDate];
   const toggleLabel = expanded ? 'Свернуть неделю' : 'Показать всю неделю';
-  return `<article class="schedule-mobile-card${expanded ? ' is-expanded' : ' is-compact'}">
+  return `<article class="schedule-mobile-card app-mobile-card${expanded ? ' is-expanded' : ' is-compact'}">
     <div class="schedule-mobile-person">
       <div><div class="schedule-mobile-name">${escapeHtml(person.fullname)}</div><div class="schedule-mobile-nearest">${escapeHtml(getNearestShift(person, data.dates))}</div></div>
       <div class="schedule-mobile-meta">${escapeHtml(person.role || roleLabel(data.roleType))} · ${person.workingDays}/7</div>
     </div>
-    <button class="schedule-mobile-toggle" type="button" data-worker-toggle="${escapeHtml(workerId)}" aria-expanded="${expanded ? 'true' : 'false'}">${toggleLabel}</button>
+    <button class="schedule-mobile-toggle app-mobile-action" type="button" data-worker-toggle="${escapeHtml(workerId)}" aria-expanded="${expanded ? 'true' : 'false'}">${toggleLabel}</button>
     <div class="schedule-mobile-days">${visibleDates.map((date)=>renderMobileDay(person, date, overlaps)).join('')}</div>
   </article>`;
 }
@@ -334,7 +334,7 @@ function renderMobileDay(person, date, overlaps = new Set()){
       const visualState = getSlotVisualState(slot.status);
       const overlapKey = `${date}::${(slot.zone || '').trim().toLowerCase()}`;
       const overlapClass = overlaps.has(overlapKey) ? ' slot-overlap' : '';
-      return `<div class="schedule-mobile-slot ${visualState.cardClass}${overlapClass}" role="group" aria-label="Слот ${index + 1}: ${escapeHtml(slot.timeRange || 'время не указано')}, ${escapeHtml(slot.zone || 'зона не указана')}"><div class="schedule-mobile-slot-time">${escapeHtml(slot.timeRange || 'время —')}</div><div class="schedule-mobile-slot-zone">${escapeHtml(slot.zone || 'зона не указана')}</div><div class="schedule-mobile-slot-status">${escapeHtml(visualState.label)}</div>${overlaps.has(overlapKey) ? '<div class="slot-overlap-badge">Совпадение полигона</div>' : ''}</div>`;
+      return `<div class="schedule-mobile-slot ${visualState.cardClass}${overlapClass}" role="group" aria-label="Слот ${index + 1}: ${escapeHtml(slot.timeRange || 'время не указано')}, ${escapeHtml(slot.zone || 'зона не указана')}"><div class="schedule-mobile-slot-time">${escapeHtml(slot.timeRange || 'время —')}</div><div class="schedule-mobile-slot-zone">${escapeHtml(slot.zone || 'зона не указана')}</div><div class="schedule-mobile-slot-status app-mobile-status-chip">${escapeHtml(visualState.label)}</div>${overlaps.has(overlapKey) ? '<div class="slot-overlap-badge">Совпадение полигона</div>' : ''}</div>`;
     }).join('')
     : `<div class="schedule-mobile-off">${status === 'working' ? 'Рабочий день' : 'Выходной'}${status === 'working' ? `<span>${escapeHtml(dayStatus.timeRange || 'время не указано')}</span><span>${escapeHtml(dayStatus.zoneName || 'локация не указана')}</span>` : ''}</div>${renderManualActions(person, date, dayStatus, status)}`;
   return `<section class="schedule-mobile-day${slots.length ? '' : ' is-off'}${date === state.selectedDate ? ' is-selected' : ''}${isToday(date) ? ' is-today' : ''}" data-mobile-date="${date}" aria-label="${escapeHtml(label)}" aria-describedby="${describedBy}"><div class="schedule-mobile-day-head" id="${describedBy}"><span class="schedule-mobile-day-name">${escapeHtml(dayName(date))}</span><span class="schedule-mobile-day-date">${escapeHtml(formatDay(date))}</span></div>${content}</section>`;
