@@ -239,7 +239,7 @@
 
 ## Ближайшие 10 задач
 
-Статус на 2026-05-15: начата `Этап 5 / Итерация 5.1 — Public form hardening`.
+Статус на 2026-05-16: `Этап 5 / Итерация 5.1 — Public form hardening` выполнена.
 
 1. [x] Добавить rate limit на public submit.
 2. [x] Проверить ограничения upload types/size на backend.
@@ -248,6 +248,6 @@
 5. [x] Добавить audit для изменения статуса заявки.
 6. [x] Добавить фильтр по статусу в админке.
 7. [x] Добавить bulk export с учетом фильтров.
-8. [ ] Добавить smoke-test public form upload states.
+8. [x] Добавить smoke-test public form upload states.
 9. [x] Добавить contract tests для submit/config/export.
-10. [ ] Документировать lifecycle заявки.
+10. [x] Документировать lifecycle заявки.
