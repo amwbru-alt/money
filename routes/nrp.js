@@ -16,6 +16,7 @@ const {
     syncNrpFromMasterJson,
     analyzeImportBuffer 
 } = require('../services/nrpService');
+const { timeAsyncOperation } = require('../services/observability');
 
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage() });
@@ -224,7 +225,7 @@ router.post('/:displayNumber/restore', async (req, res) => {
     }
 });
 
-router.post('/upload/preview', upload.single('file'), async (req, res) => {
+router.post('/upload/preview', upload.single('file'), async (req, res) => timeAsyncOperation('nrp.upload_preview', async () => {
     try {
         if (!req.file) return res.status(400).json({ error: 'Файл не загружен', errors: [{ row: 0, column: 'file', value: '', reason: 'Файл не загружен' }] });
         const importMeta = analyzeImportBuffer(req.file.buffer);
@@ -257,9 +258,9 @@ router.post('/upload/preview', upload.single('file'), async (req, res) => {
         console.error('❌ Error in POST /upload/preview:', error.message);
         sendNrpError(res, error, req.file?.originalname);
     }
-});
+}, { requestId: req.requestId, fileName: req.file?.originalname || '', bytes: req.file?.size || 0 }));
 
-router.post('/upload', upload.single('file'), async (req, res) => {
+router.post('/upload', upload.single('file'), async (req, res) => timeAsyncOperation('nrp.upload', async () => {
     try {
         if (!req.file) {
             return res.status(400).json({ error: 'Файл не загружен', errors: [{ row: 0, column: 'file', value: '', reason: 'Файл не загружен' }] });
@@ -301,7 +302,7 @@ router.post('/upload', upload.single('file'), async (req, res) => {
         console.error('❌ Error in POST /upload:', error.message);
         sendNrpError(res, error, req.file?.originalname);
     }
-});
+}, { requestId: req.requestId, fileName: req.file?.originalname || '', bytes: req.file?.size || 0 }));
 
 router.get('/template.csv', (req, res) => {
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');

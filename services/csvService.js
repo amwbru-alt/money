@@ -1,5 +1,6 @@
 const fs = require('fs');
 const { TextDecoder } = require('util');
+const { recordOperationDuration } = require('./observability');
 
 function decodeCsvBuffer(buffer) {
   if (!buffer || !buffer.length) return '';
@@ -66,11 +67,21 @@ function parseCsvText(text, { delimiter = null, headers = true } = {}) {
 }
 
 function parseCsvBuffer(buffer, options = {}) {
-  return parseCsvText(decodeCsvBuffer(buffer), options);
+  const startedAt = process.hrtime.bigint();
+  try {
+    return parseCsvText(decodeCsvBuffer(buffer), options);
+  } finally {
+    recordOperationDuration('csv.parse_buffer', startedAt, { bytes: buffer?.length || 0 });
+  }
 }
 
 function parseCsvFile(filePath, options = {}) {
-  return parseCsvBuffer(fs.readFileSync(filePath), options);
+  const startedAt = process.hrtime.bigint();
+  try {
+    return parseCsvBuffer(fs.readFileSync(filePath), options);
+  } finally {
+    recordOperationDuration('csv.parse_file', startedAt, { fileName: filePath ? String(filePath).split(/[\/]/).pop() : '' });
+  }
 }
 
 function csvEscape(value, delimiter = ';') {

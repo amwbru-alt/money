@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { getPool, isDevFallbackEnabled } = require('./db');
+const { recordAuditWriteFailure } = require('./observability');
 
 const AUDIT_FILE = path.join(__dirname, '../data/audit_logs.json');
 
@@ -98,6 +99,7 @@ async function logAudit({ entityType, entityId = '', action, createdBy = '', bef
     );
     return true;
   } catch (error) {
+    recordAuditWriteFailure();
     console.error('❌ Error writing audit log:', error.message);
     if (!isDevFallbackEnabled()) return false;
     const records = readAuditFile();

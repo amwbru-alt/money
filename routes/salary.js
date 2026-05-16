@@ -7,6 +7,7 @@ const { calculateSalary, generateSalaryReport } = require('../services/salaryCal
 const { getSalarySettings } = require('../services/salarySettings');
 const { logAudit } = require('../services/auditService');
 const { csvTemplate } = require('../services/csvService');
+const { timeAsyncOperation } = require('../services/observability');
 
 const router = express.Router();
 
@@ -54,7 +55,7 @@ router.get('/template.csv', async (req, res) => {
     res.send(csv);
 });
 
-router.post('/upload', upload.single('file'), async (req, res) => {
+router.post('/upload', upload.single('file'), async (req, res) => timeAsyncOperation('salary.upload', async () => {
     try {
         if (!req.file) throw new Error('Файл не загружен');
         
@@ -190,7 +191,7 @@ router.post('/upload', upload.single('file'), async (req, res) => {
         if (error.message !== 'Файл не загружен') console.error('Ошибка:', error);
         res.status(500).json({ success: false, error: error.message, errors: [{ row: 0, column: 'file', value: req.file?.originalname || '', reason: error.message }] });
     }
-});
+}, { requestId: req.requestId, fileName: req.file?.originalname || '', bytes: req.file?.size || 0 }));
 
 router.get('/download/:filename', async (req, res) => {
     const filepath = path.join(__dirname, '../uploads', req.params.filename);

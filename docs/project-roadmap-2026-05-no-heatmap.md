@@ -239,15 +239,15 @@
 
 ## Ближайшие 10 задач
 
-Статус на 2026-05-16: начат `Этап 6 — Security и доступы`.
+Статус на 2026-05-16: начат `Этап 7 — Observability и эксплуатация`.
 
-1. [x] Добавить CSRF protection для mutating routes.
-2. [x] Проверить module guards для всех страниц и API.
-3. [x] Ограничить `/uploads` объектными правами или signed URLs.
-4. [x] Добавить audit export/download действий.
-5. [x] Добавить session invalidation после смены пароля.
-6. [x] Добавить защиту от деактивации последнего admin.
-7. [x] Добавить policy для Basic Auth: где разрешён и как отключается.
-8. [x] Перейти от inline CSP exceptions к nonce/hash стратегии поэтапно.
-9. [x] Добавить security checklist в PR template/runbook.
-10. [x] Добавить tests для permission denied сценариев.
+1. [x] Добавить `/health` endpoint: app, DB, migrations, filesystem paths.
+2. [x] Добавить `/ready` endpoint для деплоя.
+3. [x] Ввести request id и structured logs.
+4. [x] Добавить логирование длительности CSV parsing/upload операций.
+5. [x] Добавить runbook деплоя.
+6. [x] Добавить runbook rollback.
+7. [x] Добавить runbook восстановления БД и uploads.
+8. [x] Добавить checklist миграций.
+9. [x] Добавить мониторинг failed login/rate limit/audit write failures.
+10. [x] Документировать переменные окружения.

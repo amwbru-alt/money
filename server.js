@@ -7,6 +7,8 @@ const crypto = require('crypto');
 const routes = require('./routes');
 const { initDb, hasConfig } = require('./services/db');
 const { logAudit } = require('./services/auditService');
+const { requestIdMiddleware, recordLoginFailure: recordFailedLoginMetric, recordLoginRateLimited } = require('./services/observability');
+const { sendHealth, sendReady } = require('./services/healthService');
 const { findActiveUser, verifyCredentials, seedAuthUsersFromConfig, changeOwnPassword, canManageUsers, canMutateData, canAccessModule, canExportCsv, canDeleteRecords } = require('./services/authService');
 
 const app = express();
@@ -297,8 +299,11 @@ app.locals.workshiftsDir = process.env.WORKSHIFTS_DIR || 'C:\\Users\\Админ�
 
 // Middleware
 app.disable('x-powered-by');
+app.use(requestIdMiddleware);
 app.use(securityHeaders);
 app.use(express.json({ limit: '1mb' }));
+app.get('/health', sendHealth);
+app.get('/ready', sendReady);
 app.use(requirePageAuth);
 app.use('/uploads', requireUploadAccess, express.static(path.join(process.cwd(), 'uploads')));
 app.use(express.static('public'));
@@ -308,13 +313,15 @@ app.post('/api/login', async (req, res) => {
     try {
         const { login, password } = req.body || {};
         if (isLoginRateLimited(req, login)) {
-            await logAudit({ entityType: 'auth', entityId: String(login || ''), action: 'login_rate_limited', createdBy: String(login || ''), after: { ip: getClientIp(req) } });
+            recordLoginRateLimited();
+            await logAudit({ entityType: 'auth', entityId: String(login || ''), action: 'login_rate_limited', createdBy: String(login || ''), after: { ip: getClientIp(req), requestId: req.requestId } });
             return res.status(429).json({ error: 'Слишком много попыток входа. Попробуйте позже.' });
         }
         const user = await verifyCredentials(login, password);
         if (!user) {
             recordLoginFailure(req, login);
-            await logAudit({ entityType: 'auth', entityId: String(login || ''), action: 'login_failed', createdBy: String(login || ''), after: { ip: getClientIp(req) } });
+            recordFailedLoginMetric();
+            await logAudit({ entityType: 'auth', entityId: String(login || ''), action: 'login_failed', createdBy: String(login || ''), after: { ip: getClientIp(req), requestId: req.requestId } });
             return res.status(401).json({ error: 'Неверные данные' });
         }
         clearLoginFailures(req, login);

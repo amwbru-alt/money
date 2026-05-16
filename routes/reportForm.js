@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
 const { buildCsv } = require('../services/csvService');
+const { timeAsyncOperation } = require('../services/observability');
 const { logAudit } = require('../services/auditService');
 const reportFormDb = require('../services/reportFormDb');
 
@@ -126,7 +127,7 @@ router.post('/public/report-form/submit', publicSubmitRateLimit, (req,res,next)=
     }
     return next();
   });
-}, async (req,res)=>{
+}, async (req,res)=>timeAsyncOperation('report_form.upload_submit', async () => {
   const { city = '', fio, machineNumber, category, description, online } = req.body || {};
   const photos = (req.files || []).map(f => `/uploads/report-form/${path.basename(f.path)}`);
   if (!fio || !machineNumber || !category || !online) {
@@ -150,7 +151,7 @@ router.post('/public/report-form/submit', publicSubmitRateLimit, (req,res,next)=
   }
 
   res.json({ success:true });
-});
+}, { requestId: req.requestId, files: (req.files || []).length, bytes: (req.files || []).reduce((sum, file) => sum + Number(file.size || 0), 0) }));
 
 router.get('/report-form/statuses', (_req, res) => {
   res.json({ statuses: SUBMISSION_STATUSES.map((value) => ({ value, label: statusLabel(value) })) });
