@@ -7,7 +7,7 @@ const css = fs.readFileSync('public/style.css', 'utf8');
 assert.ok(html.includes('/apiClient.js'));
 assert.ok(html.includes('/ui-utils.js'));
 assert.ok(html.includes('/url-state.js'));
-assert.ok(html.includes('/frontend-api.js'));
+assert.ok(!html.includes('/frontend-api.js'));
 assert.ok(html.includes('data-retry'));
 assert.ok(html.includes('data-export type="button"'));
 assert.ok(html.includes('data-reset type="button"'));

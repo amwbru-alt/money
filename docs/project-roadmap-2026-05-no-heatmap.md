@@ -239,15 +239,15 @@
 
 ## Ближайшие 10 задач
 
-Статус на 2026-05-16: продолжен `Этап 1.2 — NRP frontend API helper consolidation`.
+Статус на 2026-05-16: продолжен `Этап 1.2 — legacy frontend-api cleanup`.
 
-1. [x] Перевести загрузку `/api/me` в NRP на `apiJson`/`apiClient`.
-2. [x] Перевести историю NRP на `apiJson`/`apiClient`.
-3. [x] Перевести preview CSV upload NRP на `apiJson` с `FormData`.
-4. [x] Перевести подтверждение CSV upload NRP на `apiJson` с `FormData`.
-5. [x] Перевести `sync-master` NRP на `apiJson`.
-6. [x] Перевести delete NRP записи с `AppApi.request` на `apiJson`.
-7. [x] Перевести repair toggle NRP с прямого `fetch` на общий `updateNrpRecord`.
-8. [x] Убрать зависимость NRP-страницы от legacy `frontend-api.js`.
-9. [x] Добавить smoke-проверки, что NRP больше не использует прямой `fetch`/`AppApi`.
-10. [x] Зафиксировать наличие `apiClient` на NRP-странице в smoke-test.
+1. [x] Убрать legacy `frontend-api.js` со страницы tasks.
+2. [x] Убедиться, что tasks использует `AppRuntime.apiJson` из `ui-utils.js`.
+3. [x] Обновить smoke-test tasks на запрет `frontend-api.js`.
+4. [x] Убрать legacy `frontend-api.js` со страницы consumables.
+5. [x] Убедиться, что consumables использует `AppRuntime.apiJson` из `ui-utils.js`.
+6. [x] Обновить smoke-test consumables на запрет `frontend-api.js`.
+7. [x] Убрать legacy `frontend-api.js` со страницы red-list.
+8. [x] Убедиться, что red-list использует `AppRuntime.apiJson` из `ui-utils.js`.
+9. [x] Обновить smoke-test red-list на запрет `frontend-api.js`.
+10. [x] Сохранить порядок загрузки `apiClient` до shared menu и `ui-utils` на изменённых страницах.

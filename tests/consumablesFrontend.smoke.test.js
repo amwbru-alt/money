@@ -5,7 +5,7 @@ const html = fs.readFileSync('public/consumables.html', 'utf8');
 
 assert.ok(html.includes('/apiClient.js'));
 assert.ok(html.includes('/ui-utils.js'));
-assert.ok(html.includes('/frontend-api.js'));
+assert.ok(!html.includes('/frontend-api.js'));
 assert.ok(html.includes('/url-state.js'));
 assert.ok(html.includes('finance-mobile-table'));
 assert.ok(html.includes('data-label="Что выдано"'));
