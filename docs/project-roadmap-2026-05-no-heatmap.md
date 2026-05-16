@@ -239,15 +239,15 @@
 
 ## Ближайшие 10 задач
 
-Статус на 2026-05-16: начат `Этап 7 — Observability и эксплуатация`.
+Статус на 2026-05-16: продолжен `Этап 7 — Observability hardening`.
 
-1. [x] Добавить `/health` endpoint: app, DB, migrations, filesystem paths.
-2. [x] Добавить `/ready` endpoint для деплоя.
-3. [x] Ввести request id и structured logs.
-4. [x] Добавить логирование длительности CSV parsing/upload операций.
-5. [x] Добавить runbook деплоя.
-6. [x] Добавить runbook rollback.
-7. [x] Добавить runbook восстановления БД и uploads.
-8. [x] Добавить checklist миграций.
-9. [x] Добавить мониторинг failed login/rate limit/audit write failures.
-10. [x] Документировать переменные окружения.
+1. [x] Сделать filesystem health-check read-only, без создания отсутствующих директорий.
+2. [x] Убрать абсолютные filesystem paths из публичного health payload.
+3. [x] Убрать `cwd` и список tried env paths из публичного health payload.
+4. [x] Сделать migrations health-check read-only, без `CREATE TABLE` из `/health`.
+5. [x] Явно показывать missing `schema_migrations` как degraded state.
+6. [x] Добавить unit-test на read-only/sanitized health service.
+7. [x] Сохранить contract-test для `/health` и `/ready`.
+8. [x] Подключить health service test в общий `npm test`.
+9. [x] Исправить basename в CSV parse duration logs для Windows/Unix путей.
+10. [x] Обновить operations runbook по read-only/sanitized health checks.

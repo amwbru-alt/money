@@ -6,12 +6,15 @@ const { getObservabilitySnapshot } = require('./observability');
 
 function checkPath(targetPath, mode = fs.constants.R_OK) {
   const resolved = path.resolve(targetPath);
+  const label = path.basename(resolved) || resolved;
+  if (!fs.existsSync(resolved)) {
+    return { ok: false, name: label, exists: false, error: 'Path does not exist' };
+  }
   try {
-    fs.mkdirSync(resolved, { recursive: true });
     fs.accessSync(resolved, mode);
-    return { ok: true, path: resolved };
+    return { ok: true, name: label, exists: true };
   } catch (error) {
-    return { ok: false, path: resolved, error: error.message };
+    return { ok: false, name: label, exists: true, error: error.message };
   }
 }
 
@@ -36,18 +39,21 @@ async function checkMigrations() {
   if (!hasConfig()) return { ok: true, configured: false, files: files.length, applied: null };
   const pool = await getPool();
   if (!pool) return { ok: false, configured: true, files: files.length, applied: null, error: 'DB pool unavailable' };
-  await pool.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    name VARCHAR(191) NOT NULL UNIQUE,
-    applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
-  const [rows] = await pool.query('SELECT name FROM schema_migrations');
-  const appliedNames = new Set(rows.map((row) => row.name));
-  const pending = files.filter((file) => !appliedNames.has(file));
-  return { ok: pending.length === 0, configured: true, files: files.length, applied: rows.length, pending };
+  try {
+    const [rows] = await pool.query('SELECT name FROM schema_migrations');
+    const appliedNames = new Set(rows.map((row) => row.name));
+    const pending = files.filter((file) => !appliedNames.has(file));
+    return { ok: pending.length === 0, configured: true, files: files.length, applied: rows.length, pending };
+  } catch (error) {
+    if (error?.code === 'ER_NO_SUCH_TABLE') {
+      return { ok: false, configured: true, files: files.length, applied: 0, pending: files, error: 'schema_migrations table is missing' };
+    }
+    throw error;
+  }
 }
 
 async function buildHealthReport() {
+  const envStatus = getEnvLoadStatus();
   const checks = {
     app: { ok: true, uptimeSec: Math.round(process.uptime()), node: process.version, env: process.env.NODE_ENV || 'development' },
     filesystem: {
@@ -57,7 +63,11 @@ async function buildHealthReport() {
     db: null,
     migrations: null,
     observability: { ok: true, counters: getObservabilitySnapshot() },
-    env: { ok: true, ...getEnvLoadStatus() },
+    env: {
+      ok: true,
+      loaded: envStatus.loaded,
+      loadedFile: envStatus.loadedPath ? path.basename(envStatus.loadedPath) : null,
+    },
   };
 
   try {
@@ -94,4 +104,4 @@ async function sendReady(req, res) {
   return res.status(ready ? 200 : 503).json({ ...report, ready });
 }
 
-module.exports = { buildHealthReport, sendHealth, sendReady, listMigrationFiles };
+module.exports = { buildHealthReport, sendHealth, sendReady, listMigrationFiles, checkPath };

@@ -1,4 +1,5 @@
 const fs = require('fs');
+const path = require('path');
 const { TextDecoder } = require('util');
 const { recordOperationDuration } = require('./observability');
 
@@ -80,7 +81,7 @@ function parseCsvFile(filePath, options = {}) {
   try {
     return parseCsvBuffer(fs.readFileSync(filePath), options);
   } finally {
-    recordOperationDuration('csv.parse_file', startedAt, { fileName: filePath ? String(filePath).split(/[\/]/).pop() : '' });
+    recordOperationDuration('csv.parse_file', startedAt, { fileName: filePath ? path.basename(String(filePath)) : '' });
   }
 }
 

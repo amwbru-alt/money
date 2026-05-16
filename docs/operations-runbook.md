@@ -4,8 +4,8 @@
 
 ## Health и readiness
 
-- `GET /health` проверяет приложение, доступность БД, состояние миграций, пути `data/` и `uploads/`, а также in-memory counters наблюдаемости.
-- `GET /ready` использует те же проверки и возвращает `ready: true`, только если все обязательные проверки зелёные.
+- `GET /health` проверяет приложение, доступность БД, состояние миграций, доступность путей `data/` и `uploads/`, а также in-memory counters наблюдаемости; endpoint не создаёт отсутствующие директории и не раскрывает абсолютные пути.
+- `GET /ready` использует те же read-only проверки и возвращает `ready: true`, только если все обязательные проверки зелёные.
 - Каждый HTTP-ответ содержит `X-Request-Id`; входящий `X-Request-Id` переиспользуется, иначе генерируется новый.
 - Завершение каждого запроса логируется одной JSON-строкой с `requestId`, методом, путём, статусом и длительностью.
 
@@ -26,7 +26,7 @@
 2. `checks.observability.counters.loginRateLimited` больше 0 за короткое окно.
 3. `checks.observability.counters.auditWriteFailures` больше 0.
 4. `/ready` возвращает HTTP 503.
-5. `/health` показывает `checks.migrations.pending` не пустым после деплоя.
+5. `/health` показывает `checks.migrations.pending` не пустым после деплоя или сообщает `schema_migrations table is missing`.
 
 ## Восстановление БД и uploads
 
