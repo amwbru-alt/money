@@ -20,11 +20,21 @@ assert.ok(roadmap.includes('Карта этапов и ожидаемые рез
 assert.ok(roadmap.includes('Этап 0 — Инвентаризация и подготовка'));
 assert.ok(roadmap.includes('Этап 6 — Пост-релизная стабилизация'));
 assert.ok(roadmap.includes('Критерий перехода дальше'));
+assert.ok(roadmap.includes('Работать всегда итерациями по 10 пунктов'));
+assert.ok(roadmap.includes('текущая десятка'));
 assert.ok(roadmap.includes('post-release') || roadmap.includes('Пост-релизная'));
 assert.ok(closedRoadmap.includes('docs/mobile-design-roadmap-2026-05.md'));
 
 const stageHeadings = roadmap.match(/^## Этап \d+ — /gm) || [];
 assert.strictEqual(stageHeadings.length, 7);
+
+const stageSections = roadmap.split(/(?=^## Этап \d+ — )/m).slice(1);
+for (const section of stageSections) {
+  const stageTitle = section.split('\n')[0];
+  const stageBody = section.split(/(?=^## )/m)[0];
+  const stageTasks = stageBody.split('\n').filter((line) => /^\d+\. \[ \]/.test(line.trim()));
+  assert.strictEqual(stageTasks.length, 10, `${stageTitle} should contain exactly 10 open tasks`);
+}
 
 const nearestTasks = roadmap.slice(roadmap.indexOf('## Ближайшие 10 задач'));
 const openTasks = nearestTasks.split('\n').filter((line) => /^\d+\. \[ \]/.test(line.trim()));
