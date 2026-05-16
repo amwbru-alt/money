@@ -14,6 +14,7 @@
 ## 2026-05-16 frontend hardening closure
 
 - Tasks: delegated table actions, loading/error/empty rows, `aria-live` status messages, retry row, modal `Esc` close and focus return are covered by smoke tests.
+- Schedule: mobile view now has a sticky week rail, performer cards, horizontally scrollable day chips and compact slot/off-day cards instead of forcing the desktop sticky table onto small screens.
 - Settings: user/zone tables use delegated actions, mutating buttons use `withApiAction`, status messages have `aria-live`, and no inline handlers are allowed by smoke tests.
 - Consumables/red-list: finance tables use mobile-safe card labels, delegated table actions, no inline handlers, loading/error states and rollback for optimistic status updates.
 - Report-form admin: page status/toast areas expose `aria-live`, and upload/admin states are covered by smoke/coverage tests.

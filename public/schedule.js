@@ -53,6 +53,7 @@ function renderShell(){
     <div class="schedule-source" id="scheduleSourceStatus" role="status" aria-live="polite">Источник CSV: проверяем...</div>
     <button class="schedule-source-retry" id="scheduleSourceRefresh" type="button" hidden>Повторить загрузку источника</button>
     <div class="schedule-mobile-summary" id="scheduleMobileSummary">Загрузка...</div>
+    <div class="schedule-mobile-week" id="scheduleMobileWeek" aria-label="Дни недели"></div>
     <div class="skeleton-wrap" id="scheduleSkeleton" hidden><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
     <div class="schedule-mobile-list" id="scheduleMobileList"></div>
     <section class="schedule-main">
@@ -214,10 +215,20 @@ function renderScheduleTable(data, performers, overlaps){
 function renderMobileCards(data, performers){
   const list = document.getElementById('scheduleMobileList');
   const summary = document.getElementById('scheduleMobileSummary');
-  if (!list || !summary) return;
+  const week = document.getElementById('scheduleMobileWeek');
+  if (!list || !summary || !week) return;
   summary.textContent = `${formatDay(data.dates[0])} — ${formatDay(data.dates[data.dates.length-1])} · ${roleLabel(data.roleType)} · ${performers.length} чел.`;
+  week.innerHTML = data.dates.map((date)=>`<span class="schedule-mobile-week-day"><span class="schedule-mobile-week-name">${escapeHtml(dayName(date))}</span><span class="schedule-mobile-week-date">${escapeHtml(formatDay(date))}</span></span>`).join('');
   setScheduleSkeletonVisible(false);
-  list.innerHTML = performers.map((person)=>`<div class="schedule-mobile-card"><div class="schedule-mobile-name">${escapeHtml(person.fullname)}</div>${data.dates.map((date)=>{const slots=person.days[date]||[];const label=slots.length?slots.map((slot)=>`${slot.zone} ${slot.timeRange||''}`.trim()).join(', '):'Выходной';return `<div class="schedule-mobile-day"><span>${escapeHtml(dayName(date))} ${escapeHtml(formatDay(date))}</span><span>${escapeHtml(label)}</span></div>`;}).join('')}</div>`).join('') || '<div class="schedule-empty">По фильтру никого не найдено</div>';
+  list.innerHTML = performers.map((person)=>`<article class="schedule-mobile-card"><div class="schedule-mobile-person"><div class="schedule-mobile-name">${escapeHtml(person.fullname)}</div><div class="schedule-mobile-meta">${escapeHtml(person.role || roleLabel(data.roleType))} · ${person.workingDays}/7</div></div><div class="schedule-mobile-days">${data.dates.map((date)=>renderMobileDay(person, date)).join('')}</div></article>`).join('') || '<div class="schedule-empty">По фильтру никого не найдено</div>';
+}
+
+function renderMobileDay(person, date){
+  const slots = person.days[date] || [];
+  const content = slots.length
+    ? slots.map((slot)=>`<div class="schedule-mobile-slot"><div class="schedule-mobile-slot-time">${escapeHtml(slot.timeRange || 'время —')}</div><div class="schedule-mobile-slot-zone">${escapeHtml(slot.zone || 'зона не указана')}</div></div>`).join('')
+    : '<div class="schedule-mobile-off">Выходной</div>';
+  return `<section class="schedule-mobile-day${slots.length ? '' : ' is-off'}"><div class="schedule-mobile-day-head"><span class="schedule-mobile-day-name">${escapeHtml(dayName(date))}</span><span class="schedule-mobile-day-date">${escapeHtml(formatDay(date))}</span></div>${content}</section>`;
 }
 
 function renderDayCell(person, date, overlaps = new Set()){
