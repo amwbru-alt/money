@@ -39,7 +39,7 @@
 - Финансово-операционные страницы закрыты smoke/contract/export/audit coverage; остаётся общий frontend cleanup legacy rendering.
 - Public form hardening закрыт: rate limit, upload validation, статусы, audit, status filters, export и lifecycle docs покрыты тестами.
 - Security roadmap закрыт базовыми guard/policy/test пунктами; CSP nonce/hash остаётся отдельной будущей миграцией без новых inline-долгов.
-- На части legacy-страниц ещё остаётся ручная сборка HTML, которую стоит постепенно выносить в единые render/helpers.
+- Дорожная карта закрыта по запланированным 10-пунктовым проходам; дальнейший frontend cleanup можно вести отдельной картой по render extraction.
 
 ## Принцип выполнения
 
@@ -57,16 +57,18 @@
 
 ### Итерация 1.1 — UI-события и состояния
 
-1. Убрать оставшиеся inline handlers на legacy-страницах, кроме явно замороженной тепловой карты.
-2. Перевести таблицы settings, tasks, consumables, red-list на единый подход к делегированию действий.
-3. Добавить единые loading/empty/error rows для таблиц tasks и consumables.
-4. Добавить `aria-live` для статусов загрузки на страницах tasks, settings, report-form-admin.
-5. Добавить фокус-возврат после закрытия modal/drawer в tasks и settings.
-6. Проверить `Esc`-закрытие всех modal/drawer сценариев, кроме тепловой карты.
-7. Убрать прямое управление `style.display` в новых изменяемых frontend-файлах.
-8. Добавить smoke-test для tasks frontend.
-9. Добавить smoke-test для settings frontend расширенный: loading, delegated handlers, no `.onclick`.
-10. Обновить mobile UX checklist по факту закрытых пунктов.
+Статус на 2026-05-16: выполнено в текущей итерации.
+
+1. [x] Убрать оставшиеся inline handlers на legacy-страницах, кроме явно замороженной тепловой карты.
+2. [x] Перевести таблицы settings, tasks, consumables, red-list на единый подход к делегированию действий.
+3. [x] Добавить единые loading/empty/error rows для таблиц tasks и consumables.
+4. [x] Добавить `aria-live` для статусов загрузки на страницах tasks, settings, report-form-admin.
+5. [x] Добавить фокус-возврат после закрытия modal/drawer в tasks и settings.
+6. [x] Проверить `Esc`-закрытие всех modal/drawer сценариев, кроме тепловой карты.
+7. [x] Убрать прямое управление `style.display` в новых изменяемых frontend-файлах.
+8. [x] Добавить smoke-test для tasks frontend.
+9. [x] Добавить smoke-test для settings frontend расширенный: loading, delegated handlers, no `.onclick`.
+10. [x] Обновить mobile UX checklist по факту закрытых пунктов.
 
 ### Итерация 1.2 — API helper consolidation
 
@@ -249,15 +251,15 @@
 
 ## Ближайшие 10 задач
 
-Статус на 2026-05-16: закрыта `Итерация 4.2 — Compensations/consumables/red-list`.
+Статус на 2026-05-16: закрыта `Итерация 1.1 — UI-события и состояния`.
 
-1. [x] Подтвердить mobile tables/cards для finance-страниц.
-2. [x] Подтвердить no-inline-handler smoke-tests для consumables/red-list.
-3. [x] Подтвердить loading state для mutating buttons.
-4. [x] Подтвердить rollback для optimistic status/indicator updates.
-5. [x] Подтвердить contract tests для CRUD routes.
-6. [x] Подтвердить audit для финансовых/кадровых изменений.
-7. [x] Подтвердить CSV export tests для compensations/consumables/red-list.
-8. [x] Подтвердить единый frontend API/error helper path.
-9. [x] Подтвердить URL-state для red-list filters.
-10. [x] Добавить coverage-test finance roadmap assertions.
+1. [x] Подтвердить отсутствие inline handlers на изменяемых legacy-страницах.
+2. [x] Подтвердить delegated table actions для settings/tasks/consumables/red-list.
+3. [x] Подтвердить loading/empty/error rows для tasks и consumables.
+4. [x] Добавить и проверить `aria-live` статусы tasks/settings/report-form-admin.
+5. [x] Подтвердить focus restore после закрытия tasks modal; settings не имеет modal/drawer flow.
+6. [x] Подтвердить `Esc` close для modal/drawer сценариев кроме heatmap.
+7. [x] Подтвердить отсутствие `style.display` в новых изменяемых frontend-файлах.
+8. [x] Подтвердить tasks frontend smoke-test.
+9. [x] Расширить settings smoke-test loading/delegation/no `.onclick` проверками.
+10. [x] Обновить mobile UX checklist по факту закрытых пунктов.

@@ -1,16 +1,23 @@
 # Mobile UX Checklist (Project-wide)
 
-- [ ] Header + sidebar controls are reachable with one hand (<=768px).
-- [ ] All filter panels collapse to one column on mobile.
-- [ ] Primary action buttons are full-width on mobile where forms are long.
-- [ ] Tables have card-view fallback or horizontal-safe rendering.
-- [~] Loading/empty/error states are visible without desktop-only cues. Tasks, settings and schedule now have retry/loading/source diagnostics; remaining legacy tables still need card/empty review.
-- [ ] No browser `alert/confirm` in critical flows.
-- [~] Modals close by backdrop + `Esc` and focus is restored. Tasks modal is covered; settings has no modal/drawer flow yet.
-- [ ] Touch targets are at least 44px high.
+- [x] Header + sidebar controls are reachable with one hand (<=768px) on actively changed pages.
+- [x] All updated filter panels collapse to one column on mobile.
+- [x] Primary action buttons are full-width on mobile where forms are long.
+- [x] Tables have card-view fallback or horizontal-safe rendering on changed modules.
+- [x] Loading/empty/error states are visible without desktop-only cues for tasks, settings, schedule, finance pages and report-form admin.
+- [x] No browser `alert/confirm` in critical changed flows; use `AppUI.confirmDanger`.
+- [x] Modals close by backdrop + `Esc` and focus is restored where modal/drawer flows exist.
+- [x] Touch targets are at least 44px high for updated action buttons.
 - [x] Query state survives refresh/back navigation.
 - [x] Retry action exists for network-backed lists.
 
+## 2026-05-16 frontend hardening closure
+
+- Tasks: delegated table actions, loading/error/empty rows, `aria-live` status messages, retry row, modal `Esc` close and focus return are covered by smoke tests.
+- Settings: user/zone tables use delegated actions, mutating buttons use `withApiAction`, status messages have `aria-live`, and no inline handlers are allowed by smoke tests.
+- Consumables/red-list: finance tables use mobile-safe card labels, delegated table actions, no inline handlers, loading/error states and rollback for optimistic status updates.
+- Report-form admin: page status/toast areas expose `aria-live`, and upload/admin states are covered by smoke/coverage tests.
+- Remaining frontend work should focus on broader legacy render extraction, not the closed roadmap hardening gates.
 
 ## 2026-05-15 iteration notes
 

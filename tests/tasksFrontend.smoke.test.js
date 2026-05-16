@@ -13,6 +13,10 @@ assert.ok(html.includes('const withTaskAction = (action, button, loadingText) =>
 assert.ok(html.includes("requestJson('/api/tasks/statuses')"));
 assert.ok(html.includes('function applyTaskStatusOptions()'));
 assert.ok(html.includes('function updateImportPreview()'));
+assert.ok(html.includes('id="taskTableStatus" role="status" aria-live="polite"'));
+assert.ok(html.includes('id="importInfo" role="status" aria-live="polite"'));
+assert.ok(html.includes('id="syncInfo" role="status" aria-live="polite"'));
+assert.ok(html.includes("if(el.taskTableStatus)el.taskTableStatus.textContent='Загрузка задач...'"));
 assert.ok(html.includes('function isAllowedImportFile(file)'));
 assert.ok(html.includes('Preview: найдено строк'));
 assert.ok(html.includes('window.el = el'));

@@ -69,7 +69,7 @@
             <div class="settings-field"><label>Роль</label><select id="newRole"></select></div>
             <button class="settings-btn" type="submit">Добавить</button>
           </form>
-          <div class="settings-message" id="settingsMessage"></div>
+          <div class="settings-message" id="settingsMessage" role="status" aria-live="polite"></div>
         </section>
 
         <section class="settings-card">
@@ -109,7 +109,7 @@
             <div class="settings-field"><label>Показать зоны</label><select id="zoneFilterRole"><option value="all">Все зоны</option><option value="courier">Только курьерские</option><option value="engineer">Только муверы/инженеры</option></select></div>
             <button class="settings-btn" type="submit">Добавить зону</button>
           </form>
-          <div class="settings-message" id="zonesMessage"></div>
+          <div class="settings-message" id="zonesMessage" role="status" aria-live="polite"></div>
           <div class="settings-table-wrap">
             <table class="settings-table zones-settings-table">
               <thead><tr><th>Зона</th><th>Тип</th><th>Действия</th></tr></thead>

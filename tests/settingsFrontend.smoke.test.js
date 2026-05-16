@@ -8,6 +8,8 @@ assert.ok(html.includes('/apiClient.js'));
 assert.ok(html.includes('/ui-utils.js'));
 assert.ok(html.indexOf('/apiClient.js') < html.indexOf('/ui-utils.js'));
 assert.ok(html.includes('id="usersBody"'));
+assert.ok(html.includes('id="settingsMessage" role="status" aria-live="polite"'));
+assert.ok(html.includes('id="zonesMessage" role="status" aria-live="polite"'));
 assert.ok(html.includes('id="zonesBody"'));
 assert.ok(js.includes('const apiJson = (url, options = {}) => AppRuntime.apiJson(url, options);'));
 assert.ok(js.includes('const withApiAction = (action, options = {}) => AppRuntime.withApiAction(action, options);'));
