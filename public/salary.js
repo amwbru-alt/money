@@ -109,12 +109,13 @@
             return;
         }
         
-        calculateBtn.disabled = true;
-        calculateBtn.textContent = 'Загрузка...';
         resultsContainer.innerHTML = '<div class="loading-state">⏳ Рассчитываем зарплату...</div>';
         
         try {
-            const data = await window.SalaryApi.uploadSalaryFile({ file: salaryState.currentFile, interval, fileType });
+            const uploadAction = () => window.SalaryApi.uploadSalaryFile({ file: salaryState.currentFile, interval, fileType });
+            const data = window.AppRuntime?.withApiAction
+                ? await window.AppRuntime.withApiAction(uploadAction, { button: calculateBtn, loadingText: 'Рассчитываем...' })
+                : await uploadAction();
             
             if (data.success) {
                 salaryState.currentReportData = data;
@@ -126,9 +127,6 @@
             }
         } catch (error) {
             window.SalaryRender.renderSalaryErrorState(resultsContainer, error);
-        } finally {
-            calculateBtn.disabled = false;
-            calculateBtn.textContent = 'Рассчитать';
         }
     }
 

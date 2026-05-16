@@ -4,11 +4,10 @@
     formData.append('file', file);
     formData.append('interval', interval);
     formData.append('fileType', fileType);
-    const response = await fetch('/api/salary/upload', { method: 'POST', body: formData });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok || data.success === false) {
-      const error = new Error(data.error || `Ошибка загрузки: HTTP ${response.status}`);
-      error.status = response.status;
+    if (!window.apiClient?.json) throw new Error('API client is not loaded');
+    const data = await window.apiClient.json('/api/salary/upload', { method: 'POST', body: formData, timeout: 60000 });
+    if (data.success === false) {
+      const error = new Error(data.error || 'Ошибка загрузки файла зарплаты');
       error.data = data;
       throw error;
     }

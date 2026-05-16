@@ -239,15 +239,15 @@
 
 ## Ближайшие 10 задач
 
-Статус на 2026-05-16: продолжен `Этап 5.1 — Report form API helper consolidation`.
+Статус на 2026-05-16: продолжен `Этап 4.1 — Salary API helper consolidation`.
 
-1. [x] Подключить `apiClient` к публичной форме до `report-form-api.js`.
-2. [x] Подключить `apiClient` к админке заявок до `report-form-api.js`.
-3. [x] Перевести `ReportFormApi.requestJson` на общий `apiClient.json`.
-4. [x] Сохранить формат `{ ok, status, data }` для существующего кода формы и админки.
-5. [x] Добавить нормализацию ошибок в `ReportFormApi` без прямого `fetch`.
-6. [x] Расширить `apiClient` поддержкой `FormData` upload без ручного `Content-Type`.
-7. [x] Расширить `apiClient` поддержкой string body и дополнительных fetch options.
-8. [x] Разрешить публичной форме загружать `/apiClient.js` без авторизации.
-9. [x] Расширить public form smoke-test проверками порядка скриптов и public asset allowlist.
-10. [x] Расширить admin form smoke-test проверками `apiClient` и отсутствия `fetch` в `report-form-api.js`.
+1. [x] Подключить `apiClient` к странице salary до `salary-api.js`.
+2. [x] Перевести salary upload с прямого `fetch` на `apiClient.json`.
+3. [x] Использовать расширенную поддержку `FormData` в общем `apiClient` для salary upload.
+4. [x] Добавить увеличенный timeout для salary upload через общий helper.
+5. [x] Сохранить публичный интерфейс `window.SalaryApi.uploadSalaryFile`.
+6. [x] Сохранить fallback обработки `success:false` в `salary-api.js`.
+7. [x] Обернуть расчет зарплаты в `AppRuntime.withApiAction`.
+8. [x] Убрать ручное переключение текста кнопки расчета в `salary.js`.
+9. [x] Расширить salary smoke-test проверками `apiClient` и отсутствия прямого `fetch`.
+10. [x] Расширить salary smoke-test проверками loading state через `withApiAction`.
