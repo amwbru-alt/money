@@ -41,6 +41,15 @@ function rowFromValues(values) {
   return row;
 }
 
+
+function applyCityWhere(rows, sql, params) {
+  const match = String(sql).match(/city IN \(([^)]*)\)/i);
+  if (!match) return rows;
+  const count = (match[1].match(/\?/g) || []).length;
+  const allowed = new Set(params.slice(0, count));
+  return rows.filter((row) => allowed.has(row.city));
+}
+
 function applyUpdate(values) {
   const displayNumber = values[values.length - 1];
   const row = records.get(displayNumber);
@@ -77,7 +86,9 @@ const fakePool = {
     }
 
     if (/SELECT COUNT\(\*\) AS total FROM nrp_records/i.test(normalized)) {
-      const rows = [...records.values()].filter((row) => !row.deleted_at && (!/processing_status = \?/i.test(normalized) || row.processing_status === params[0]));
+      let rows = applyCityWhere([...records.values()].filter((row) => !row.deleted_at), normalized, params);
+      const statusParamIndex = /city IN \(/i.test(normalized) ? (String(normalized).match(/city IN \(([^)]*)\)/i)[1].match(/\?/g) || []).length : 0;
+      if (/processing_status = \?/i.test(normalized)) rows = rows.filter((row) => row.processing_status === params[statusParamIndex]);
       return [[{ total: rows.length }]];
     }
     if (/SELECT processing_status, COUNT\(\*\) AS count FROM nrp_records/i.test(normalized)) {
@@ -94,8 +105,9 @@ const fakePool = {
       return [[row].filter(Boolean)];
     }
     if (/SELECT \* FROM nrp_records WHERE deleted_at IS NULL/i.test(normalized)) {
-      let rows = [...records.values()].filter((row) => !row.deleted_at);
-      if (/processing_status = \?/i.test(normalized)) rows = rows.filter((row) => row.processing_status === params[0]);
+      let rows = applyCityWhere([...records.values()].filter((row) => !row.deleted_at), normalized, params);
+      const statusParamIndex = /city IN \(/i.test(normalized) ? (String(normalized).match(/city IN \(([^)]*)\)/i)[1].match(/\?/g) || []).length : 0;
+      if (/processing_status = \?/i.test(normalized)) rows = rows.filter((row) => row.processing_status === params[statusParamIndex]);
       if (/LIMIT \?/i.test(normalized)) rows = rows.slice(params[params.length - 1], params[params.length - 2] + params[params.length - 1]);
       return [rows];
     }
@@ -217,9 +229,16 @@ async function request(baseUrl, route, options = {}) {
     res = await request(baseUrl, '/api/nrp?tab=all&page=1&size=50', { headers: { 'x-test-city-msk': '1' } });
     assert.strictEqual(res.status, 200);
     assert.ok(!res.data.items.some((item) => item.displayNumber === '125'));
+    res = await request(baseUrl, '/api/nrp?tab=all&page=1&size=50&city=Санкт-Петербург', { headers: { 'x-test-city-msk': '1' } });
+    assert.strictEqual(res.status, 403);
+    res = await request(baseUrl, '/api/nrp?tab=all&page=1&size=50&city=Санкт-Петербург');
+    assert.strictEqual(res.status, 200);
+    assert.ok(res.data.items.some((item) => item.displayNumber === '125'));
+    assert.ok(res.data.items.every((item) => item.city === 'Санкт-Петербург'));
     res = await request(baseUrl, '/api/nrp/125', { method: 'PUT', headers: { 'x-test-city-msk': '1' }, body: { reason: 'Чужой город' } });
     assert.strictEqual(res.status, 403);
     assert.match(res.data.error, /городу/);
+    assert.ok(auditLogs.some((log) => log.entity_type === 'security' && log.action === 'city_scope_denied'));
 
     res = await request(baseUrl, '/api/nrp/123', { method: 'DELETE' });
     assert.strictEqual(res.status, 200);

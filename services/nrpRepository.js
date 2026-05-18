@@ -29,7 +29,7 @@ function normalizeListParams({ page = 1, size = 200, tab = 'tracker', query = ''
 }
 
 function statusForTab(tab) {
-  return TAB_STATUSES[tab] || TAB_STATUSES.tracker;
+  return Object.prototype.hasOwnProperty.call(TAB_STATUSES, tab) ? TAB_STATUSES[tab] : TAB_STATUSES.tracker;
 }
 
 function recordCityAllowed(record, cityScope = []) {

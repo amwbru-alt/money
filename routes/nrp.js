@@ -4,6 +4,7 @@ const { getPool } = require('../services/db');
 const { logAudit, listAuditLogsForEntity } = require('../services/auditService');
 const { validateCreateOrUpdateNrp, mapValidationErrors } = require('../services/nrpValidation');
 const { listUsers, cityScopeForQuery, canAccessCity } = require('../services/authService');
+const { listCities, cityKey } = require('../services/cityDirectory');
 const nrpRepository = require('../services/nrpRepository');
 const { 
     parseFlexibleBuffer, 
@@ -16,7 +17,7 @@ const {
     syncNrpFromMasterJson,
     analyzeImportBuffer 
 } = require('../services/nrpService');
-const { timeAsyncOperation } = require('../services/observability');
+const { timeAsyncOperation, recordCityScopeDenied } = require('../services/observability');
 
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage() });
@@ -129,6 +130,27 @@ function getFirstQueryValue(value) {
     return Array.isArray(value) ? value[0] : value;
 }
 
+
+function nrpCityWarnings(records = []) {
+    const known = new Set(listCities().filter((city) => city.isActive !== false).map((city) => cityKey(city.name)));
+    const unknownCity = records.filter((record) => record.city && !known.has(cityKey(record.city))).length;
+    return { unknownCity };
+}
+
+
+async function denyNrpCity(req, res, city, displayNumber = '') {
+    recordCityScopeDenied();
+    await logAudit({ entityType: 'security', entityId: displayNumber || 'nrp_city_scope', action: 'city_scope_denied', createdBy: currentLogin(req), after: { module: 'nrp', city, displayNumber } });
+    return res.status(403).json({ error: 'Нет доступа к городу NRP' });
+}
+
+function scopedCityFilter(req) {
+    const requestedCity = String(req.query.city || '').trim();
+    if (!requestedCity) return cityScopeForQuery(req.authUser);
+    if (canAccessCity(req.authUser, requestedCity)) return [requestedCity];
+    return null;
+}
+
 function filterNrpRecords(records, { tab = 'tracker', query = '' } = {}) {
     const requestTab = String(getFirstQueryValue(tab) || 'tracker');
     const normalizedTab = ['tracker', 'pending_tracker', 'observed', 'important', 'archived', 'unprocessed'].includes(requestTab) ? requestTab : 'tracker';
@@ -147,7 +169,9 @@ function filterNrpRecords(records, { tab = 'tracker', query = '' } = {}) {
 router.get('/', async (req, res) => {
     try {
         const storage = await nrpRepository.getStorageStatus();
-        const page = await nrpRepository.listPage({ page: req.query.page, size: req.query.size, tab: req.query.tab, query: req.query.q || req.query.search, cityScope: cityScopeForQuery(req.authUser) });
+        const cityScope = scopedCityFilter(req);
+        if (cityScope === null) return res.status(403).json({ error: 'Нет доступа к городу NRP' });
+        const page = await nrpRepository.listPage({ page: req.query.page, size: req.query.size, tab: req.query.tab, query: req.query.q || req.query.search, cityScope });
         res.setHeader('X-NRP-Data-Source', storage.source);
         console.log(`📤 GET /api/nrp: returning ${page.items.length}/${page.total} records from ${storage.source}`);
         res.json({ ...page, source: storage.source });
@@ -184,7 +208,7 @@ router.post('/', async (req, res) => {
         if (!validation.valid) {
             return res.status(400).json({ error: 'Некорректные данные', errors: mapValidationErrors(validation.errors) });
         }
-        if (!canAccessCity(req.authUser, req.body?.city || 'Москва')) return res.status(403).json({ error: 'Нет доступа к городу NRP' });
+        if (!canAccessCity(req.authUser, req.body?.city || 'Москва')) return denyNrpCity(req, res, req.body?.city || 'Москва', req.body?.displayNumber || '');
         const record = await nrpRepository.createRecord({ ...(req.body || {}), createdBy: currentLogin(req) });
         await logAudit({ entityType: 'nrp', entityId: record.displayNumber, action: 'create', createdBy: currentLogin(req), after: record });
         res.json({ success: true, record, version: record.version });
@@ -202,8 +226,8 @@ router.put('/:displayNumber', async (req, res) => {
             return res.status(404).json({ error: 'Запись не найдена' });
         }
         assertCanEditNrpRecord(req, current);
-        if (!canAccessCity(req.authUser, current.city)) return res.status(403).json({ error: 'Нет доступа к городу NRP' });
-        if (req.body?.city && !canAccessCity(req.authUser, req.body.city)) return res.status(403).json({ error: 'Нет доступа к городу NRP' });
+        if (!canAccessCity(req.authUser, current.city)) return denyNrpCity(req, res, current.city, displayNumber);
+        if (req.body?.city && !canAccessCity(req.authUser, req.body.city)) return denyNrpCity(req, res, req.body.city, displayNumber);
 
         const validation = validateCreateOrUpdateNrp({ ...current, ...(req.body || {}) }, { isUpdate: true });
         if (!validation.valid) {
@@ -231,7 +255,7 @@ router.delete('/:displayNumber', async (req, res) => {
             return res.status(404).json({ error: 'Запись не найдена' });
         }
         assertCanEditNrpRecord(req, before);
-        if (!canAccessCity(req.authUser, before.city)) return res.status(403).json({ error: 'Нет доступа к городу NRP' });
+        if (!canAccessCity(req.authUser, before.city)) return denyNrpCity(req, res, before.city, displayNumber);
         const deleted = await nrpRepository.softDeleteRecord(displayNumber, currentLogin(req));
         await logAudit({ entityType: 'nrp', entityId: displayNumber, action: 'soft_delete', createdBy: currentLogin(req), before, after: deleted });
         res.json({ success: true, record: deleted, version: deleted?.version });
@@ -247,7 +271,7 @@ router.post('/:displayNumber/restore', async (req, res) => {
         const before = (await nrpRepository.listAllRecords({ sorted: false })).find((record) => record.displayNumber === displayNumber && record.deletedAt);
         if (!before) return res.status(404).json({ error: 'Удаленная запись не найдена' });
         assertCanEditNrpRecord(req, before);
-        if (!canAccessCity(req.authUser, before.city)) return res.status(403).json({ error: 'Нет доступа к городу NRP' });
+        if (!canAccessCity(req.authUser, before.city)) return denyNrpCity(req, res, before.city, displayNumber);
         const restored = await nrpRepository.restoreRecord(displayNumber);
         await logAudit({ entityType: 'nrp', entityId: displayNumber, action: 'restore', createdBy: currentLogin(req), before, after: restored });
         res.json({ success: true, record: restored, version: restored?.version });
@@ -284,7 +308,8 @@ router.post('/upload/preview', upload.single('file'), async (req, res) => timeAs
             detectedDelimiter: importMeta.delimiter,
             headerMode: importMeta.headerMode,
             added,
-            skippedDuplicates: duplicates
+            skippedDuplicates: duplicates,
+            cityWarnings: nrpCityWarnings(parsed)
         });
     } catch (error) {
         console.error('❌ Error in POST /upload/preview:', error.message);
@@ -346,7 +371,9 @@ router.get('/download', async (req, res) => {
 
     try {
         const requestTab = String(req.query.tab || 'all').trim();
-        const filtered = await nrpRepository.listForExport({ tab: requestTab, query: req.query.q || req.query.search, cityScope: cityScopeForQuery(req.authUser) });
+        const cityScope = scopedCityFilter(req);
+        if (cityScope === null) return res.status(403).json({ error: 'Нет доступа к городу NRP' });
+        const filtered = await nrpRepository.listForExport({ tab: requestTab, query: req.query.q || req.query.search, cityScope });
         await logAudit({ entityType: 'nrp', entityId: 'download', action: 'export_csv', createdBy: currentLogin(req), after: { tab: requestTab, query: req.query.q || req.query.search || '', count: filtered.length } });
         const csv = toCsv(filtered);
         const suffix = new Date().toISOString().slice(0, 10);

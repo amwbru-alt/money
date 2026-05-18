@@ -4,6 +4,7 @@ const counters = {
   failedLogins: 0,
   loginRateLimited: 0,
   auditWriteFailures: 0,
+  cityScopeDenied: 0,
 };
 
 function nowIso() {
@@ -70,6 +71,10 @@ function recordAuditWriteFailure() {
   return incrementCounter('auditWriteFailures');
 }
 
+function recordCityScopeDenied() {
+  return incrementCounter('cityScopeDenied');
+}
+
 function getObservabilitySnapshot() {
   return { ...counters };
 }
@@ -101,6 +106,7 @@ module.exports = {
   recordLoginFailure,
   recordLoginRateLimited,
   recordAuditWriteFailure,
+  recordCityScopeDenied,
   getObservabilitySnapshot,
   recordOperationDuration,
   timeAsyncOperation,

@@ -385,7 +385,7 @@
         </div>
         <div class="nrp-card app-mobile-card nrp-search-card">
             <label>Поиск по всем спискам:</label>
-            <input id="searchDisplayMobile" placeholder="Поиск по номеру, адресу, трекеру, причине" class="nrp-search-mobile">
+            <input id="searchDisplayMobile" placeholder="Поиск по номеру, адресу, трекеру, причине" class="nrp-search-mobile"><select id="nrpCityFilterMobile" class="nrp-search-mobile"><option value="">Все доступные города</option></select>
         </div>
     </div>
 </div>
@@ -398,7 +398,7 @@
                 <div class="ap-header">
                     <h2 class="ap-title">Аппараты NRP</h2>
                     <button class="ap-plus" type="button" id="openUploadModalBtn">+</button>
-                    <input class="ap-search" id="searchDisplayDesktop" placeholder="Поиск по номеру, адресу, трекеру, причине"><button class="chip-btn" id="nrpRetryBtn" type="button">Повторить</button>
+                    <input class="ap-search" id="searchDisplayDesktop" placeholder="Поиск по номеру, адресу, трекеру, причине"><select class="ap-search" id="nrpCityFilterDesktop"><option value="">Все доступные города</option></select><button class="chip-btn" id="nrpRetryBtn" type="button">Повторить</button>
                 </div>
                 <div class="ap-stats" id="apStats"><span>Всего <b>0</b></span><span>С трекером <b>0</b></span><span>Без трекера <b>0</b></span></div>
                 <div class="nrp-card app-mobile-card nrp-card-head">

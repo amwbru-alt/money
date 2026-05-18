@@ -1,5 +1,5 @@
 (function(){
-  const DEFAULT_KEYS = ['q','cat','status','from','to','sortBy','sortOrder','pageSize','statsPeriod','statsSort','deletedMode'];
+  const DEFAULT_KEYS = ['q','cat','cityFilter','status','from','to','sortBy','sortOrder','pageSize','statsPeriod','statsSort','deletedMode'];
 
   function read(extraKeys){
     const keys = [...DEFAULT_KEYS, ...(extraKeys || [])];

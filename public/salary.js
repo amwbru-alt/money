@@ -130,6 +130,14 @@
         }
     }
 
+    function renderCityStats(data) {
+        const cityStats = data?.cityStats || {};
+        const scope = Array.isArray(data?.cityScope) && data.cityScope.length ? data.cityScope.join(', ') : 'Все города';
+        const filtered = Number(cityStats.filteredByCity || 0);
+        const unknown = Number(cityStats.unknownCity || 0);
+        return `<div class="salary-source-info">Города: ${escapeHtml(scope)}${filtered ? ` · пропущено по другим городам: ${filtered}` : ''}${unknown ? ` · без города: ${unknown}` : ''}</div>`;
+    }
+
     function displayStats(stats, container) {
         const hours = Math.floor(stats.totalExecutionTime / 60);
         const minutes = stats.totalExecutionTime % 60;
@@ -137,6 +145,7 @@
         
         container.innerHTML = `
             <div class="salary-source-info">${window.SalaryRender.renderSalarySourceInfo(salaryState.currentReportData?.salarySettings, salaryState.currentReportData?.salarySettingsSource)}</div>
+            ${renderCityStats(salaryState.currentReportData)}
             <div class="stats-salary">
                 <div class="stat-salary-card">
                     <div class="stat-salary-value">${stats.totalEmployees}</div>

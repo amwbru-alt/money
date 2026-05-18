@@ -1,6 +1,6 @@
 
 function readStateFromUrl(){
-  const mapping = window.AdminUrlState?.DEFAULT_KEYS || ['q','cat','status','from','to','sortBy','sortOrder','pageSize','statsPeriod','statsSort','deletedMode'];
+  const mapping = window.AdminUrlState?.DEFAULT_KEYS || ['q','cat','cityFilter','status','from','to','sortBy','sortOrder','pageSize','statsPeriod','statsSort','deletedMode'];
   const state = window.AdminUrlState?.read(['page']) || {};
   mapping.forEach((id)=>{
     const el = document.getElementById(id);
@@ -13,7 +13,7 @@ function readStateFromUrl(){
 
 
 function resetFilters(){
-  ['q','cat','status','from','to'].forEach((id)=>{ const el=document.getElementById(id); if(el) el.value=''; });
+  ['q','cat','cityFilter','status','from','to'].forEach((id)=>{ const el=document.getElementById(id); if(el) el.value=''; });
   const sortBy = document.getElementById('sortBy'); if (sortBy) sortBy.value = 'createdAt';
   const sortOrder = document.getElementById('sortOrder'); if (sortOrder) sortOrder.value = 'desc';
   const pageSize = document.getElementById('pageSize'); if (pageSize) pageSize.value = '20';
@@ -27,7 +27,7 @@ function resetFilters(){
 
 function writeStateToUrl(){
   const values = {};
-  const keys = window.AdminUrlState?.DEFAULT_KEYS || ['q','cat','status','from','to','sortBy','sortOrder','pageSize','statsPeriod','statsSort','deletedMode'];
+  const keys = window.AdminUrlState?.DEFAULT_KEYS || ['q','cat','cityFilter','status','from','to','sortBy','sortOrder','pageSize','statsPeriod','statsSort','deletedMode'];
   keys.forEach((id)=>{
     const el = document.getElementById(id);
     values[id] = el ? el.value : '';
@@ -121,7 +121,7 @@ function setRowsLoadingState(loading){
   if (prevBtn) prevBtn.disabled = loading || currentPage <= 1;
   if (nextBtn) nextBtn.disabled = loading || Boolean(setRowsLoadingState._isLastPage);
   if (loadBtnEl) loadBtnEl.textContent = loading ? 'Загрузка...' : 'Применить';
-  const keys = window.AdminUrlState?.DEFAULT_KEYS || ['q','cat','status','from','to','sortBy','sortOrder','pageSize','statsPeriod','statsSort','deletedMode'];
+  const keys = window.AdminUrlState?.DEFAULT_KEYS || ['q','cat','cityFilter','status','from','to','sortBy','sortOrder','pageSize','statsPeriod','statsSort','deletedMode'];
   keys.forEach((id)=>{
     const el = document.getElementById(id);
     if (el) el.disabled = loading;
@@ -135,6 +135,23 @@ async function loadCfg(){
   cat.innerHTML='<option value="">Все категории</option>'+(data.categoryOptions||[]).map(v=>`<option>${esc(v)}</option>`).join('');
   fio.value=(data.fioOptions||[]).join('\n');
   cats.value=(data.categoryOptions||[]).join('\n');
+  const citySelect = document.getElementById('cityFilter');
+  if (citySelect) {
+    const [cityData, meData] = await Promise.all([
+      ReportFormApi.requestJson('/api/settings/cities'),
+      ReportFormApi.requestJson('/api/me')
+    ]);
+    const allowedScope = Array.isArray(meData.data?.user?.cityScope) ? meData.data.user.cityScope : [];
+    const cities = cityData.ok ? (cityData.data.cities || []) : [];
+    const current = citySelect.value;
+    const options = cities
+      .filter((city)=>city.isActive!==false)
+      .filter((city)=>!allowedScope.length || allowedScope.includes(city.name))
+      .map((city)=>`<option value="${esc(city.name)}">${esc(city.name)}</option>`)
+      .join('');
+    citySelect.innerHTML = '<option value="">Все доступные города</option>' + options;
+    if (current) citySelect.value = current;
+  }
 }
 
 async function loadRows(){
@@ -154,7 +171,8 @@ async function loadRows(){
   const sortOrder = document.getElementById('sortOrder')?.value || 'desc';
   const includeDeleted = document.getElementById('deletedMode')?.value || 'active';
   const statusFilter = document.getElementById('status')?.value || '';
-  const p=new URLSearchParams({q:q.value,category:cat.value,status:statusFilter,from:from.value,to:to.value,limit:String(pageSize),offset:String(offset),sortBy,sortOrder,includeDeleted});
+  const cityFilter = document.getElementById('cityFilter')?.value || '';
+  const p=new URLSearchParams({q:q.value,category:cat.value,city:cityFilter,status:statusFilter,from:from.value,to:to.value,limit:String(pageSize),offset:String(offset),sortBy,sortOrder,includeDeleted});
   const { ok, status, data: d } = await ReportFormApi.requestJson('/api/report-form/submissions?'+p);
   if (!ok) { setRowsLoadingState(false); throw new Error(d.error || `Ошибка загрузки заявок (${status})`); }
   const items = d.items || [];
@@ -316,7 +334,8 @@ document.getElementById('retryCfg')?.addEventListener('click', async ()=>{
 document.getElementById('csvBtn')?.addEventListener('click', ()=>{
   const includeDeleted = document.getElementById('deletedMode')?.value || 'active';
   const statusFilter = document.getElementById('status')?.value || '';
-  const url = `/api/report-form/export.csv?includeDeleted=${encodeURIComponent(includeDeleted)}&status=${encodeURIComponent(statusFilter)}`;
+  const cityFilter = document.getElementById('cityFilter')?.value || '';
+  const url = `/api/report-form/export.csv?includeDeleted=${encodeURIComponent(includeDeleted)}&status=${encodeURIComponent(statusFilter)}&city=${encodeURIComponent(cityFilter)}`;
   window.open(url, '_blank');
 });
 

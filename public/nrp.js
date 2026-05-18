@@ -19,7 +19,7 @@ function writeNrpStateToUrl(query){
 
 const nrpPageSize = 200;
 let nrpTotalPages = 1;
-let nrpUserContext = { login: '', role: '', editorsAndAdmins: [] };
+let nrpUserContext = { login: '', role: '', editorsAndAdmins: [], cityScope: [] };
 let nrpRecordsCache = [];
 let nrpDataSourceLabel = 'актуальные данные';
 
@@ -135,6 +135,7 @@ async function loadNrpUserContext() {
         const me = await apiJson('/api/me');
         nrpUserContext.login = me?.user?.login || '';
         nrpUserContext.role = me?.user?.role || '';
+        nrpUserContext.cityScope = Array.isArray(me?.user?.cityScope) ? me.user.cityScope : [];
         if (nrpUserContext.role !== 'admin') return;
         const settings = await apiJson('/api/settings/users');
         nrpUserContext.editorsAndAdmins = (settings.users || [])
@@ -159,6 +160,25 @@ function fillEditCreatedBySelect(selectedLogin = '') {
     });
     if (selectedLogin && nrpUserContext.editorsAndAdmins.includes(selectedLogin)) select.value = selectedLogin;
 }
+
+async function fillNrpCityFilters() {
+    let cities = nrpUserContext.cityScope || [];
+    if (nrpUserContext.role === 'admin') {
+        try {
+            const data = await apiJson('/api/settings/cities');
+            cities = (data.cities || []).filter((city) => city.isActive !== false).map((city) => city.name);
+        } catch (_) {}
+    }
+    const options = '<option value="">Все доступные города</option>' + [...new Set(cities)].map((city) => `<option value="${escapeHtml(city)}">${escapeHtml(city)}</option>`).join('');
+    ['nrpCityFilterDesktop', 'nrpCityFilterMobile'].forEach((id) => {
+        const select = document.getElementById(id);
+        if (!select) return;
+        const current = select.value;
+        select.innerHTML = options;
+        if (current) select.value = current;
+    });
+}
+
 
 
 function setTableStatus(text){
@@ -246,7 +266,9 @@ async function renderTables() {
   try {
     const query = (document.getElementById('searchDisplayDesktop')?.value || document.getElementById('searchDisplayMobile')?.value || '').trim();
     writeNrpStateToUrl(query);
+    const city = currentNrpCityFilter();
     const params = new URLSearchParams({ page: String(nrpPage), size: String(nrpPageSize), tab: activeTab, q: query });
+    if (city) params.set('city', city);
     const data = await apiJson(`/api/nrp?${params.toString()}`);
     nrpDataSourceLabel = data.source ? `источник: ${data.source}` : 'актуальные данные';
     nrpRecordsCache = data.items || [];
@@ -280,7 +302,7 @@ async function renderTables() {
             <td class="nrp-status-cell"><span class="nrp-status-dot ${status.className}" title="${escapeHtml(status.label)}"></span></td>
             <td>${escapeHtml(r.displayNumber)}</td>
             <td>${escapeHtml(r.placeName)}</td>
-            <td>${escapeHtml(r.address)}</td>
+            <td>${escapeHtml(r.address)}<br><span class="menu-hint">${escapeHtml(r.city || 'Москва')}</span></td>
             <td>${escapeHtml(r.reason)}</td>
             <td>${trackerDisplay}</td>
             <td>${getUserBadge(r)}</td>
@@ -332,13 +354,14 @@ async function renderTables() {
             <td class="nrp-status-cell"><span class="nrp-status-dot ${status.className}" title="${escapeHtml(status.label)}"></span></td>
             <td>
                 <div class="nrp-mobile-row-title">${escapeHtml(r.displayNumber)}<span>${escapeHtml(status.label)}</span></div>
-                <div class="nrp-mobile-row-place">${escapeHtml(r.placeName) || '—'}</div>
+                <div class="nrp-mobile-row-place">${escapeHtml(r.placeName) || '—'} · ${escapeHtml(r.city || 'Москва')}</div>
             </td>
             <td><div class="nrp-mobile-row-address">${escapeHtml(r.address) || 'Адрес не указан'}</div><span class="mobile-expand-icon">▾</span></td>
         </tr>
         <tr class="mobile-detail-row" id="${detailId}">
             <td colspan="3" class="mobile-detail-content">
                 <p><b>PlaceName:</b> ${escapeHtml(r.placeName) || '—'}</p>
+                <p><b>Город:</b> ${escapeHtml(r.city || 'Москва')}</p>
                 <p><b>Причина:</b> ${escapeHtml(r.reason) || '—'}</p>
                 <p><b>Трекер:</b> ${trackerDisplay}</p>
                 <p><b>Добавил:</b> ${getUserBadge(r)}</p>
@@ -491,7 +514,9 @@ async function previewNrpUpload(inputId) {
         const columns = (json.columns || []).join(', ') || 'не распознаны';
         const missing = (json.missingHeaders || []).map((item) => item.title).join(', ');
         const rowErrors = (json.missingRows || []).map((item) => `строка ${item.row}: ${item.missingFields.join(', ')}`).join('; ');
-        previewEl.innerHTML = `<b>Preview импорта</b><br>Найденные колонки: ${escapeHtml(columns)}<br>Будет добавлено: <b>${json.added || 0}</b>, пропущено дублей: <b>${json.skippedDuplicates || 0}</b>, строк в файле: <b>${json.uploaded || 0}</b>${missing ? `<br>Не хватает колонок: ${escapeHtml(missing)}` : ''}${rowErrors ? `<br>Ошибки строк: ${escapeHtml(rowErrors)}` : ''}<br>${json.success ? 'Проверьте цифры и нажмите «Создать слоты» для подтверждения.' : 'Исправьте файл перед загрузкой.'}`;
+        const cityWarnings = json.cityWarnings || {};
+        const cityWarningText = Number(cityWarnings.unknownCity || 0) ? `<br>Предупреждение: неизвестный город в строках: <b>${cityWarnings.unknownCity}</b>` : '';
+        previewEl.innerHTML = `<b>Preview импорта</b><br>Найденные колонки: ${escapeHtml(columns)}<br>Будет добавлено: <b>${json.added || 0}</b>, пропущено дублей: <b>${json.skippedDuplicates || 0}</b>, строк в файле: <b>${json.uploaded || 0}</b>${missing ? `<br>Не хватает колонок: ${escapeHtml(missing)}` : ''}${rowErrors ? `<br>Ошибки строк: ${escapeHtml(rowErrors)}` : ''}${cityWarningText}<br>${json.success ? 'Проверьте цифры и нажмите «Создать слоты» для подтверждения.' : 'Исправьте файл перед загрузкой.'}`;
         setHidden(previewEl, false);
     } catch (error) {
         previewEl.classList.add('error');
@@ -605,6 +630,9 @@ function currentNrpSearchQuery() {
     return (document.getElementById('searchDisplayDesktop')?.value || document.getElementById('searchDisplayMobile')?.value || '').trim();
 }
 
+function currentNrpCityFilter() {
+    return (document.getElementById('nrpCityFilterDesktop')?.value || document.getElementById('nrpCityFilterMobile')?.value || '').trim();
+}
 
 async function refreshStorageSourceHint() {
     try {
@@ -625,6 +653,8 @@ function downloadNrp() {
     const params = new URLSearchParams({ tab: activeTab });
     const query = currentNrpSearchQuery();
     if (query) params.set('q', query);
+    const city = currentNrpCityFilter();
+    if (city) params.set('city', city);
     window.location.href = `/api/nrp/download?${params.toString()}`;
 }
 
@@ -770,7 +800,7 @@ bindReasonSelect('reasonDesktop', 'reasonOtherDesktop');
 bindReasonSelect('editReason', 'editReasonOther');
 
 // Загружаем данные
-loadNrpUserContext().finally(() => renderTables());
+loadNrpUserContext().then(() => fillNrpCityFilters()).finally(() => renderTables());
 async function onRepairClick(e) {
     const displayNumber = decodeURIComponent(e.currentTarget.getAttribute('data-display') || '');
     const value = e.currentTarget.getAttribute('data-repair') !== '1';
@@ -782,3 +812,5 @@ async function onRepairClick(e) {
 
 document.getElementById('searchDisplayDesktop')?.addEventListener('input', ()=>window.renderTablesDebounced?.());
 document.getElementById('searchDisplayMobile')?.addEventListener('input', ()=>window.renderTablesDebounced?.());
+document.getElementById('nrpCityFilterDesktop')?.addEventListener('change', () => { nrpPage = 1; renderTables(); });
+document.getElementById('nrpCityFilterMobile')?.addEventListener('change', () => { nrpPage = 1; renderTables(); });

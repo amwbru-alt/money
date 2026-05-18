@@ -194,18 +194,37 @@
 
 - Первая десятка завершена; результаты закреплены тестами и документацией.
 
+## Итерация 2 — продолжение выполнения (2026-05-18)
+
+### Что сделано
+
+1. [x] Добавлен UI-фильтр города для админа в report-form admin.
+2. [x] В UI salary после загрузки CSV показаны `cityStats` и применённый city scope.
+3. [x] В UI heatmap показаны `cityStats` и активный city scope.
+4. [x] В NRP таблицу/card layout добавлен city badge.
+5. [x] В NRP добавлен city-фильтр для админа/пользователя с доступными городами.
+6. [x] В NRP import preview добавлено предупреждение по неизвестным городам.
+7. [x] Добавлен audit action `city_scope_denied` для попыток изменить NRP/report-form запись чужого города.
+8. [x] Добавлен observability-счётчик `cityScopeDenied`.
+9. [x] Проверен schedule/bookings и выбран следующий source: `zone -> city`.
+10. [x] Проверены tasks/compensations/consumables/red-list и зафиксированы источники/решения в `docs/city-source-audit.md`.
+11. [x] Добавлены тесты на `cityScopeDenied` в observability/security suite.
+
+### Что делаю сейчас
+
+- Вторая десятка закрыта; полный `npm test` пройден перед финализацией.
+
 ### Следующим шагом буду делать
 
-1. [ ] Добавить UI-фильтр города для админа в report-form admin.
-2. [ ] Показать `cityStats` в UI salary после загрузки CSV.
-3. [ ] Показать `cityStats` и активный scope в UI heatmap.
-4. [ ] Добавить city badge в NRP таблицу/card layout.
-5. [ ] Добавить city-фильтр в NRP для админа с доступом ко всем городам.
-6. [ ] Добавить import warning для NRP строк без города или с неизвестным городом.
-7. [ ] Добавить audit action для попыток изменить NRP/report-form запись чужого города.
-8. [ ] Добавить метрику/счётчик 403 из-за cityScope.
-9. [ ] Проверить schedule/bookings и выбрать модель связи `zone -> city`.
-10. [ ] Проверить tasks/compensations/consumables/red-list и определить source of city для каждого.
+1. [ ] Добавить `city` в `schedule_zones` и Settings UI зон.
+2. [ ] Фильтровать `listScheduleZones`/`allowedZoneNames` по `cityScope`.
+3. [ ] Добавить city filter в schedule/bookings API для админа.
+4. [ ] Добавить city badge/filter в schedule UI.
+5. [ ] Добавить city в tasks модель/API или задокументированный join к аппарату.
+6. [ ] Добавить city в consumables модель/API как город склада/ответственного.
+7. [ ] Принять и реализовать решение по red-list: global или city-scoped.
+8. [ ] Добавить city source для compensations через сотрудника или операцию.
+9. [ ] Добавить code-review checklist `cityScope applied?` в security docs.
 
 ## Definition of Done для любого city-scope изменения
 

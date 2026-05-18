@@ -43,6 +43,7 @@ require.cache[reportFormDbPath] = {
     insertSubmission: async (payload) => { submissions.push({ id: submissions.length + 1, status: 'new', ...payload }); return submissions.length; },
     listSubmissions: async (filters = {}) => submissions.filter((item) => {
       if (Array.isArray(filters.cityScope) && filters.cityScope.length && !filters.cityScope.includes(item.city)) return false;
+      if (filters.city && item.city !== filters.city) return false;
       if (filters.status && item.status !== filters.status) return false;
       return true;
     }),
@@ -60,6 +61,7 @@ require.cache[auditServicePath] = {
   exports: { logAudit: async (record) => { auditLogs.push(record); return true; } }
 };
 
+const { getObservabilitySnapshot } = require('../services/observability');
 const reportFormRouter = require('../routes/reportForm');
 const app = express();
 app.use(express.json());
@@ -117,9 +119,16 @@ async function requestText(baseUrl, route, options = {}) {
     assert.strictEqual(res.data.items.length, 1);
     assert.strictEqual(res.data.items[0].city, 'Москва');
 
+    res = await request(baseUrl, '/api/report-form/submissions?city=Санкт-Петербург');
+    assert.strictEqual(res.status, 403);
+    csv = await requestText(baseUrl, '/api/report-form/export.csv?city=Санкт-Петербург');
+    assert.strictEqual(csv.status, 403);
+
     res = await request(baseUrl, '/api/report-form/submissions/2/status', { method: 'PATCH', body: { status: 'in_progress' } });
     assert.strictEqual(res.status, 403);
     assert.match(res.data.error, /городу/);
+    assert.ok(auditLogs.some((log) => log.entityType === 'security' && log.action === 'city_scope_denied'));
+    assert.ok(getObservabilitySnapshot().cityScopeDenied >= 1);
 
     res = await request(baseUrl, '/api/report-form/submissions/1/status', { method: 'PATCH', body: { status: 'bad' } });
     assert.strictEqual(res.status, 400);

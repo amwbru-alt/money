@@ -72,6 +72,10 @@ async function listSubmissions(filters = {}) {
     where.push(`city IN (${filters.cityScope.map(() => '?').join(', ')})`);
     params.push(...filters.cityScope);
   }
+  if (filters.city) {
+    where.push('city = ?');
+    params.push(filters.city);
+  }
   if (filters.category) {
     where.push('category = ?');
     params.push(filters.category);
