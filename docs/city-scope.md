@@ -14,3 +14,4 @@ City filtering is currently applied to:
 - salary CSV upload/calculation.
 
 When adding a module that contains city/region data, use `cityScopeForQuery`, `canAccessCity`, or `filterRowsByUserCity` from `services/authService.js` instead of trusting only frontend filters.
+Related planning: `docs/city-roadmap-2026-05.md`.
