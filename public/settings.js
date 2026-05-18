@@ -28,6 +28,11 @@ function cityOptionsHtml(selected = []) {
   return cityOptions.map((city) => `<option value="${escapeHtml(city.name)}" ${chosen.has(city.name) ? 'selected' : ''}>${escapeHtml(city.name)}</option>`).join('');
 }
 
+function singleCityOptionsHtml(selected = '', includeAll = false) {
+  const allOption = includeAll ? '<option value="">Все города</option>' : '';
+  return allOption + cityOptions.map((city) => `<option value="${escapeHtml(city.name)}" ${city.name === selected ? 'selected' : ''}>${escapeHtml(city.name)}</option>`).join('');
+}
+
 function formatCityScope(cities = [], role = '') {
   if (Array.isArray(cities) && cities.length) return cities.join(', ');
   return role === 'admin' ? 'Все города' : 'Москва';
@@ -52,6 +57,10 @@ async function loadUsers() {
     cityOptions = (data.cities || cityOptions).filter((city) => city.isActive !== false);
     document.getElementById('newRole').innerHTML = roleOptions('manager');
     document.getElementById('newCityScope').innerHTML = cityOptionsHtml(['Москва']);
+    const zoneCity = document.getElementById('zoneCity');
+    if (zoneCity) zoneCity.innerHTML = singleCityOptionsHtml('Москва');
+    const zoneFilterCity = document.getElementById('zoneFilterCity');
+    if (zoneFilterCity) zoneFilterCity.innerHTML = singleCityOptionsHtml(zoneFilterCity.value || '', true);
     const rows = (data.users || []).map((user) => `
       <tr data-user-id="${user.id}" data-current-role="${user.role}" data-current-active="${user.isActive ? '1' : '0'}">
         <td><b>${escapeHtml(user.login)}</b><br><span class="role-pill">${ROLE_LABELS[user.role] || user.role}</span></td>
@@ -182,21 +191,25 @@ function setZonesMessage(text, type = '') {
 async function loadZones() {
   try {
     const role = document.getElementById('zoneFilterRole').value;
-    const query = role && role !== 'all' ? `?roleType=${encodeURIComponent(role)}` : '?roleType=all';
-    const zones = await apiJson(`/api/bookings/schedule/zones${query}`);
+    const city = document.getElementById('zoneFilterCity')?.value || '';
+    const params = new URLSearchParams({ roleType: role && role !== 'all' ? role : 'all' });
+    if (city) params.set('city', city);
+    const zones = await apiJson(`/api/bookings/schedule/zones?${params.toString()}`);
     const rows = (zones || []).map((zone) => `
       <tr data-zone-id="${zone.id}">
         <td><b>${escapeHtml(zone.name)}</b><br><span class="settings-subtitle">${escapeHtml(zone.shortName || zone.name)}</span></td>
         <td><span class="zone-role-pill">${ZONE_ROLE_LABELS[zone.roleType] || zone.roleType}</span></td>
+        <td>${escapeHtml(zone.city || 'Москва')}</td>
         <td>${Number.isInteger(Number(zone.id)) ? `<button class="settings-danger-btn" type="button" data-delete-zone>Удалить</button>` : '<span class="settings-subtitle">Базовая зона</span>'}</td>
       </tr>`).join('');
-    document.getElementById('zonesBody').innerHTML = rows || '<tr><td colspan="3">Зон пока нет</td></tr>';
+    document.getElementById('zonesBody').innerHTML = rows || '<tr><td colspan="4">Зон пока нет</td></tr>';
   } catch (error) {
-    document.getElementById('zonesBody').innerHTML = `<tr><td colspan="3">${escapeHtml(error.message)}</td></tr>`;
+    document.getElementById('zonesBody').innerHTML = `<tr><td colspan="4">${escapeHtml(error.message)}</td></tr>`;
   }
 }
 
 document.getElementById('zoneFilterRole').addEventListener('change', loadZones);
+document.getElementById('zoneFilterCity')?.addEventListener('change', loadZones);
 
 document.getElementById('zoneForm').addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -205,7 +218,7 @@ document.getElementById('zoneForm').addEventListener('submit', async (event) => 
     await withApiAction(() => apiJson('/api/bookings/schedule/zones', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: document.getElementById('zoneName').value, roleType: document.getElementById('zoneRole').value })
+      body: JSON.stringify({ name: document.getElementById('zoneName').value, roleType: document.getElementById('zoneRole').value, city: document.getElementById('zoneCity').value })
     }), { button: event.submitter, loadingText: 'Добавляем...' });
     document.getElementById('zoneName').value = '';
     setZonesMessage('Зона добавлена', 'ok');

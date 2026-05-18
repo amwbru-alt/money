@@ -5,8 +5,9 @@ const router = express.Router();
 const { validateScheduleWorkerPayload } = require('../services/requestValidation');
 const { readBookings } = require('../services/csvParser');
 const { getPool } = require('../services/db');
-const { canManageUsers } = require('../services/authService');
+const { canManageUsers, cityScopeForQuery, canAccessCity } = require('../services/authService');
 const { ZONES_BY_ROLE, getAllowedZonesByRole, getShortZoneName, normalizeZone } = require('../config/zones');
+const { cityKey } = require('../services/cityDirectory');
 const DEFAULT_SCHEDULE_WORKERS = require('../config/defaultScheduleWorkers');
 const { findNewestLocalWorkshiftsFile, getRemoteWorkshiftsUrl, findNewestRemoteWorkshiftsFile, downloadRemoteWorkshiftsFile, fileMeta } = require('../services/workshiftsSource');
 
@@ -85,6 +86,7 @@ function rowToZone(row) {
         name: row.name,
         shortName: getShortZoneName(row.name),
         roleType: row.role_type,
+        city: row.city || 'Москва',
         isActive: Boolean(row.is_active),
         source: 'db'
     };
@@ -96,6 +98,7 @@ function defaultZones(roleType) {
         name: normalizeZone(name),
         shortName: getShortZoneName(name),
         roleType,
+        city: 'Москва',
         isActive: true,
         source: 'seed'
     }));
@@ -109,27 +112,60 @@ function flattenRows(rows) {
     return rows.flatMap((row) => row);
 }
 
+function normalizeCityFilter(value) {
+    return String(value || '').trim();
+}
+
+function cityScopeFromRequest(req) {
+    const requestedCity = normalizeCityFilter(req.query.city);
+    if (requestedCity) {
+        if (!canAccessCity(req.authUser, requestedCity)) return null;
+        return [requestedCity];
+    }
+    return cityScopeForQuery(req.authUser);
+}
+
+function zoneCityAllowed(zone, cityScope = []) {
+    if (!Array.isArray(cityScope) || !cityScope.length) return true;
+    const allowed = new Set(cityScope.map(cityKey));
+    return allowed.has(cityKey(zone.city || 'Москва'));
+}
+
+function addCityScopeWhere(where, params, cityScope = []) {
+    if (!Array.isArray(cityScope) || !cityScope.length) return;
+    where.push(`city IN (${cityScope.map(() => '?').join(', ')})`);
+    params.push(...cityScope);
+}
+
 async function ensureScheduleZoneTable(pool) {
     await pool.query(`CREATE TABLE IF NOT EXISTS schedule_zones (
         id INT AUTO_INCREMENT PRIMARY KEY,
         name VARCHAR(255) NOT NULL,
         normalized_name VARCHAR(255) NOT NULL UNIQUE,
         role_type VARCHAR(32) NOT NULL DEFAULT 'engineer',
+        city VARCHAR(128) NOT NULL DEFAULT 'Москва',
         is_active TINYINT(1) NOT NULL DEFAULT 1,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         INDEX idx_schedule_zones_role_active (role_type, is_active),
+        INDEX idx_schedule_zones_city_active (city, is_active),
         INDEX idx_schedule_zones_name (name)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
 
+    const [zoneColumns] = await pool.query('SHOW COLUMNS FROM schedule_zones');
+    const existingZoneColumns = new Set(zoneColumns.map((column) => column.Field));
+    if (!existingZoneColumns.has('city')) {
+        await pool.query("ALTER TABLE schedule_zones ADD COLUMN city VARCHAR(128) NOT NULL DEFAULT 'Москва' AFTER role_type");
+    }
+
     const zoneRows = Object.entries(ZONES_BY_ROLE).flatMap(([roleType, zones]) => zones.map((zone) => {
         const normalizedZone = normalizeZone(zone);
-        return [normalizedZone, normalizeWorkerName(normalizedZone), roleType];
+        return [normalizedZone, normalizeWorkerName(normalizedZone), roleType, 'Москва'];
     }));
     if (zoneRows.length) {
         await pool.query(
-            `INSERT IGNORE INTO schedule_zones (name, normalized_name, role_type, is_active)
-             VALUES ${valuesPlaceholders(zoneRows, 3).replace(/\)/g, ', 1)')}`,
+            `INSERT IGNORE INTO schedule_zones (name, normalized_name, role_type, city, is_active)
+             VALUES ${valuesPlaceholders(zoneRows, 4).replace(/\)/g, ', 1)')}`,
             flattenRows(zoneRows)
         );
     }
@@ -209,45 +245,47 @@ async function listScheduleWorkers(roleType = 'engineer', existingPool = null) {
     return rows.map(rowToWorker);
 }
 
-async function listScheduleZones(roleType = 'engineer', existingPool = null) {
+async function listScheduleZones(roleType = 'engineer', existingPool = null, cityScope = []) {
     const normalizedRole = normalizeRoleType(roleType);
     const pool = existingPool || await ensureScheduleTables();
     if (!pool) {
-        if (roleType === 'all') return ['courier', 'engineer'].flatMap((item) => defaultZones(item));
-        return defaultZones(normalizedRole);
+        const zones = roleType === 'all' ? ['courier', 'engineer'].flatMap((item) => defaultZones(item)) : defaultZones(normalizedRole);
+        return zones.filter((zone) => zoneCityAllowed(zone, cityScope));
     }
 
-    if (roleType === 'all') {
-        const [rows] = await pool.query(
-            `SELECT id, name, role_type, is_active
-             FROM schedule_zones
-             WHERE is_active = 1
-             ORDER BY role_type ASC, name ASC`
-        );
-        return rows.map(rowToZone);
+    const where = ['is_active = 1'];
+    const params = [];
+    addCityScopeWhere(where, params, cityScope);
+    if (roleType !== 'all') {
+        where.push('role_type = ?');
+        params.push(normalizedRole);
     }
 
     const [rows] = await pool.query(
-        `SELECT id, name, role_type, is_active
+        `SELECT id, name, role_type, city, is_active
          FROM schedule_zones
-         WHERE role_type = ? AND is_active = 1
-         ORDER BY name ASC`,
-        [normalizedRole]
+         WHERE ${where.join(' AND ')}
+         ORDER BY role_type ASC, name ASC`,
+        params
     );
     return rows.map(rowToZone);
 }
 
-async function allowedZoneNames(roleType = 'engineer', existingPool = null) {
-    return (await listScheduleZones(roleType, existingPool)).map((zone) => normalizeZone(zone.name));
+async function allowedZoneNames(roleType = 'engineer', existingPool = null, cityScope = []) {
+    return (await listScheduleZones(roleType, existingPool, cityScope)).map((zone) => normalizeZone(zone.name));
 }
 
-async function allScheduleZoneNames(existingPool = null) {
+async function allScheduleZoneNames(existingPool = null, cityScope = []) {
     const pool = existingPool || await ensureScheduleTables();
-    if (!pool) return Array.from(new Set(['courier', 'engineer'].flatMap((roleType) => getAllowedZonesByRole(roleType).map(normalizeZone))));
+    if (!pool) return Array.from(new Set(['courier', 'engineer'].flatMap((roleType) => defaultZones(roleType).filter((zone) => zoneCityAllowed(zone, cityScope)).map((zone) => normalizeZone(zone.name)))));
+    const where = ['is_active = 1'];
+    const params = [];
+    addCityScopeWhere(where, params, cityScope);
     const [rows] = await pool.query(
         `SELECT name
          FROM schedule_zones
-         WHERE is_active = 1`
+         WHERE ${where.join(' AND ')}`,
+        params
     );
     return Array.from(new Set(rows.map((row) => normalizeZone(row.name))));
 }
@@ -429,6 +467,10 @@ router.put('/schedule/day-status', async (req, res) => {
 
         const pool = await ensureScheduleTables();
         if (!pool) return res.status(500).json({ error: 'DB not connected' });
+        if (status === 'working') {
+            const allowedZones = await allowedZoneNames('all', pool, cityScopeForQuery(req.authUser));
+            if (!new Set(allowedZones).has(zoneName)) return res.status(403).json({ error: 'Нет доступа к городу зоны' });
+        }
         await pool.query(
             `INSERT INTO schedule_day_statuses (worker_id, work_date, status, start_time, end_time, zone_id, zone_name)
              VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -453,16 +495,18 @@ router.get('/schedule/range', async (req, res) => {
         const zoneDates = Array.from({ length: zonesDays }, (_, index) => formatIsoDate(addDays(zonesStart, index)));
         const zoneDateSet = new Set(zoneDates);
         const csvDateSet = new Set([...dates, ...zoneDates]);
+        const cityScope = cityScopeFromRequest(req);
+        if (cityScope === null) return res.status(403).json({ error: 'Нет доступа к городу расписания' });
         const pool = await ensureScheduleTables();
         const [scheduleZones, workers] = await Promise.all([
-            listScheduleZones(roleType, pool),
+            listScheduleZones(roleType, pool, cityScope),
             listScheduleWorkers(roleType, pool)
         ]);
         const allowedZones = scheduleZones.map((zone) => normalizeZone(zone.name));
         const allowedZoneSet = new Set(allowedZones);
         const [statuses, allZoneNames] = await Promise.all([
             listScheduleStatuses(workers.map((worker) => worker.id), dates, pool),
-            allScheduleZoneNames(pool)
+            allScheduleZoneNames(pool, cityScope)
         ]);
 
         const csvPath = await resolveBookingsCsvPath(req.app);
@@ -569,9 +613,11 @@ router.get('/schedule/range', async (req, res) => {
 
 router.get('/:date', async (req, res) => {
     try {
+        const cityScope = cityScopeFromRequest(req);
+        if (cityScope === null) return res.status(403).json({ error: 'Нет доступа к городу расписания' });
         const pool = await ensureScheduleTables();
         const roleType = req.query.roleType === 'engineer' ? 'engineer' : 'courier';
-        const [allowedZones, allZoneNames] = await Promise.all([allowedZoneNames(roleType, pool), allScheduleZoneNames(pool)]);
+        const [allowedZones, allZoneNames] = await Promise.all([allowedZoneNames(roleType, pool, cityScope), allScheduleZoneNames(pool, cityScope)]);
         const allowedZoneSet = new Set(allowedZones);
         const csvPath = await resolveBookingsCsvPath(req.app);
         const bookings = await readBookings(csvPath, { allowedZones: allZoneNames, dates: [req.params.date] });
@@ -595,9 +641,11 @@ router.get('/:date', async (req, res) => {
 
 router.get('/free-zones/:date', async (req, res) => {
     try {
+        const cityScope = cityScopeFromRequest(req);
+        if (cityScope === null) return res.status(403).json({ error: 'Нет доступа к городу расписания' });
         const pool = await ensureScheduleTables();
         const roleType = req.query.roleType === 'engineer' ? 'engineer' : 'courier';
-        const [allowedZones, allZoneNames] = await Promise.all([allowedZoneNames(roleType, pool), allScheduleZoneNames(pool)]);
+        const [allowedZones, allZoneNames] = await Promise.all([allowedZoneNames(roleType, pool, cityScope), allScheduleZoneNames(pool, cityScope)]);
         const csvPath = await resolveBookingsCsvPath(req.app);
         const bookings = await readBookings(csvPath, { allowedZones: allZoneNames, dates: [req.params.date] });
 
@@ -621,7 +669,9 @@ router.get('/free-zones/:date', async (req, res) => {
 
 router.get('/schedule/zones', async (req, res) => {
     try {
-        res.json(await listScheduleZones(req.query.roleType));
+        const cityScope = cityScopeFromRequest(req);
+        if (cityScope === null) return res.status(403).json({ error: 'Нет доступа к городу расписания' });
+        res.json(await listScheduleZones(req.query.roleType, null, cityScope));
     } catch (error) {
         res.status(500).json({ error: error.message });
     }
@@ -632,17 +682,19 @@ router.post('/schedule/zones', async (req, res) => {
         if (!requireAdmin(req, res)) return;
         const name = normalizeZone(req.body?.name || '');
         const roleType = normalizeRoleType(req.body?.roleType);
+        const city = normalizeCityFilter(req.body?.city) || 'Москва';
         if (!name) return res.status(400).json({ error: 'Название зоны обязательно' });
+        if (!canAccessCity(req.authUser, city)) return res.status(403).json({ error: 'Нет доступа к городу расписания' });
 
         const pool = await ensureScheduleTables();
         if (!pool) return res.status(500).json({ error: 'DB not connected' });
         await pool.query(
-            `INSERT INTO schedule_zones (name, normalized_name, role_type, is_active)
-             VALUES (?, ?, ?, 1)
-             ON DUPLICATE KEY UPDATE name = VALUES(name), role_type = VALUES(role_type), is_active = 1`,
-            [name, normalizeWorkerName(name), roleType]
+            `INSERT INTO schedule_zones (name, normalized_name, role_type, city, is_active)
+             VALUES (?, ?, ?, ?, 1)
+             ON DUPLICATE KEY UPDATE name = VALUES(name), role_type = VALUES(role_type), city = VALUES(city), is_active = 1`,
+            [name, normalizeWorkerName(name), roleType, city]
         );
-        res.json({ success: true, zones: await listScheduleZones(roleType) });
+        res.json({ success: true, zones: await listScheduleZones(roleType, pool, cityScopeForQuery(req.authUser)) });
     } catch (error) {
         res.status(500).json({ error: error.message });
     }
@@ -656,6 +708,9 @@ router.delete('/schedule/zones/:id', async (req, res) => {
 
         const pool = await ensureScheduleTables();
         if (!pool) return res.status(500).json({ error: 'DB not connected' });
+        const [rows] = await pool.query('SELECT city FROM schedule_zones WHERE id = ? LIMIT 1', [zoneId]);
+        const city = rows[0]?.city || 'Москва';
+        if (!canAccessCity(req.authUser, city)) return res.status(403).json({ error: 'Нет доступа к городу расписания' });
         await pool.query('UPDATE schedule_zones SET is_active = 0 WHERE id = ?', [zoneId]);
         res.json({ success: true });
     } catch (error) {
@@ -665,8 +720,10 @@ router.delete('/schedule/zones/:id', async (req, res) => {
 
 router.get('/zones/all', async (req, res) => {
     try {
+        const cityScope = cityScopeFromRequest(req);
+        if (cityScope === null) return res.status(403).json({ error: 'Нет доступа к городу расписания' });
         const roleType = req.query.roleType === 'engineer' ? 'engineer' : 'courier';
-        const shortZones = (await listScheduleZones(roleType)).map((zone) => zone.shortName);
+        const shortZones = (await listScheduleZones(roleType, null, cityScope)).map((zone) => zone.shortName);
         res.json(shortZones);
     } catch (error) {
         res.status(500).json({ error: error.message });

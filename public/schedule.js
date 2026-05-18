@@ -1,5 +1,5 @@
 const app = document.getElementById('scheduleApp');
-const state = { data: null, loading: false, pendingStatus: null, csvSource: null, selectedDate: null, expandedWorkers: new Set() };
+const state = { data: null, loading: false, pendingStatus: null, csvSource: null, selectedDate: null, expandedWorkers: new Set(), cityOptions: ['Москва'] };
 
 async function apiJson(url, options = {}) {
   const method = options.method || 'GET';
@@ -14,13 +14,15 @@ function readScheduleStateFromUrl(){
   const params = new URLSearchParams(window.location.search || '');
   const role = params.get('role') === 'courier' ? 'courier' : 'engineer';
   const start = /^\d{4}-\d{2}-\d{2}$/.test(params.get('start') || '') ? params.get('start') : mondayOf(todayIso());
-  return { role, start };
+  const city = params.get('city') || '';
+  return { role, start, city };
 }
 
-function writeScheduleStateToUrl(role, start){
+function writeScheduleStateToUrl(role, start, city = ''){
   const params = new URLSearchParams(window.location.search || '');
   params.set('role', role);
   params.set('start', start);
+  if (city) params.set('city', city); else params.delete('city');
   const next = `${window.location.pathname}?${params.toString()}`;
   window.history.replaceState(null, '', next);
 }
@@ -40,6 +42,7 @@ function renderShell(){
     <section class="schedule-controls schedule-mobile-actions app-mobile-actions app-mobile-filter-grid app-mobile-sticky" aria-label="Фильтры и действия расписания">
       <div class="schedule-field"><label for="scheduleSearch">Поиск ФИО</label><input id="scheduleSearch" placeholder="Введите имя исполнителя"></div>
       <div class="schedule-field"><label for="scheduleRole">Тип слотов</label><select id="scheduleRole"><option value="engineer" ${initialState.role === 'engineer' ? 'selected' : ''}>Муверы/инженеры</option><option value="courier" ${initialState.role === 'courier' ? 'selected' : ''}>Курьеры</option></select></div>
+      <div class="schedule-field"><label for="scheduleCity">Город</label><select id="scheduleCity" data-initial-city="${escapeHtml(initialState.city)}"><option value="">Все доступные города</option></select></div>
       <div class="schedule-field"><label for="scheduleStart">Начало периода</label><input id="scheduleStart" type="date" value="${initialState.start}"></div>
       <button class="schedule-btn" id="scheduleRefresh" type="button">Обновить</button>
       <button class="schedule-btn" id="openWorkerModal" type="button">Добавить работника</button>
@@ -94,6 +97,7 @@ function renderShell(){
   document.getElementById('scheduleRefresh').addEventListener('click', loadSchedule);
   document.getElementById('scheduleSourceRefresh').addEventListener('click', loadSchedule);
   document.getElementById('scheduleRole').addEventListener('change', loadSchedule);
+  document.getElementById('scheduleCity').addEventListener('change', loadSchedule);
   document.getElementById('scheduleStart').addEventListener('change', loadSchedule);
   document.getElementById('scheduleSearch').addEventListener('input', renderData);
   document.getElementById('openWorkerModal').addEventListener('click', openWorkerModal);
@@ -108,6 +112,25 @@ function renderShell(){
 function setScheduleSkeletonVisible(visible){
   const skeleton = document.getElementById('scheduleSkeleton');
   if (skeleton) skeleton.hidden = !visible;
+}
+
+async function loadScheduleCities(){
+  const select = document.getElementById('scheduleCity');
+  if (!select) return;
+  let cities = ['Москва'];
+  try {
+    const me = await apiJson('/api/me');
+    const user = me?.user || {};
+    cities = Array.isArray(user.cityScope) && user.cityScope.length ? user.cityScope : cities;
+    if (user.role === 'admin' && !(Array.isArray(user.cityScope) && user.cityScope.length)) {
+      const cityData = await apiJson('/api/settings/cities');
+      cities = (cityData.cities || []).filter((city)=>city.isActive !== false).map((city)=>city.name);
+    }
+  } catch (_) {}
+  state.cityOptions = [...new Set(cities)];
+  const initialCity = select.dataset.initialCity || select.value || '';
+  select.innerHTML = '<option value="">Все доступные города</option>' + state.cityOptions.map((city)=>`<option value="${escapeHtml(city)}">${escapeHtml(city)}</option>`).join('');
+  if (initialCity && state.cityOptions.includes(initialCity)) select.value = initialCity;
 }
 
 function formatCsvSource(source){
@@ -137,7 +160,8 @@ function setMobileState({ summary, message, className = 'schedule-empty' } = {})
 async function loadSchedule(){
   const role = document.getElementById('scheduleRole').value;
   const start = document.getElementById('scheduleStart').value || mondayOf(todayIso());
-  writeScheduleStateToUrl(role, start);
+  const city = document.getElementById('scheduleCity')?.value || '';
+  writeScheduleStateToUrl(role, start, city);
   const error = document.getElementById('scheduleError');
   const sourceRetry = document.getElementById('scheduleSourceRefresh');
   if (sourceRetry) sourceRetry.disabled = true;
@@ -149,7 +173,9 @@ async function loadSchedule(){
   try{
     const zoneStart = todayIso();
     const zoneDays = daysUntilWeekEnd(zoneStart);
-    const data = await apiJson(`/api/bookings/schedule/range?roleType=${encodeURIComponent(role)}&start=${encodeURIComponent(start)}&days=7&zonesStart=${encodeURIComponent(zoneStart)}&zonesDays=${zoneDays}`);
+    const params = new URLSearchParams({ roleType: role, start, days: '7', zonesStart: zoneStart, zonesDays: String(zoneDays) });
+    if (city) params.set('city', city);
+    const data = await apiJson(`/api/bookings/schedule/range?${params.toString()}`);
     state.data = data;
     state.selectedDate = data.dates.includes(state.selectedDate) ? state.selectedDate : data.dates[0];
     updateSourceStatus(data.csvSource);
@@ -469,4 +495,4 @@ async function saveDayStatus(source){
 }
 
 renderShell();
-loadSchedule();
+loadScheduleCities().finally(() => loadSchedule());

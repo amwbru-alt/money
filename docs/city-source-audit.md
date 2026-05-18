@@ -4,14 +4,7 @@
 
 ## Schedule / bookings
 
-Решение для следующей реализации: связать город с зоной расписания (`schedule_zones.city`). Сейчас зоны уже являются управляемым справочником и используются при построении слотов, поэтому связь `zone -> city` даст один источник фильтрации без угадывания города по названию зоны.
-
-План:
-
-1. Добавить `city` в `schedule_zones` с default `Москва` для legacy-зон.
-2. В Settings при создании зоны выбирать город из city directory.
-3. В `listScheduleZones`, `allowedZoneNames`, bookings API и CSV parsing передавать `cityScope`.
-4. Для админа с глобальным доступом добавить UI-фильтр города.
+Решение реализовано: город привязан к зоне расписания (`schedule_zones.city`) с default `Москва` для legacy-зон. Settings позволяет выбрать город при создании зоны, а `listScheduleZones`, `allowedZoneNames`, bookings API и schedule UI передают city scope/filter.
 
 ## Tasks
 

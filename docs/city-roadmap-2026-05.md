@@ -212,14 +212,14 @@
 
 ### Что делаю сейчас
 
-- Вторая десятка закрыта; полный `npm test` пройден перед финализацией.
+- Начата третья итерация: city добавлен в зоны расписания, Settings и schedule UI/API.
 
 ### Следующим шагом буду делать
 
-1. [ ] Добавить `city` в `schedule_zones` и Settings UI зон.
-2. [ ] Фильтровать `listScheduleZones`/`allowedZoneNames` по `cityScope`.
-3. [ ] Добавить city filter в schedule/bookings API для админа.
-4. [ ] Добавить city badge/filter в schedule UI.
+1. [x] Добавить `city` в `schedule_zones` и Settings UI зон.
+2. [x] Фильтровать `listScheduleZones`/`allowedZoneNames` по `cityScope`.
+3. [x] Добавить city filter в schedule/bookings API для админа.
+4. [x] Добавить city badge/filter в schedule UI.
 5. [ ] Добавить city в tasks модель/API или задокументированный join к аппарату.
 6. [ ] Добавить city в consumables модель/API как город склада/ответственного.
 7. [ ] Принять и реализовать решение по red-list: global или city-scoped.
