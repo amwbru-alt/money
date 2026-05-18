@@ -8,6 +8,7 @@ const KEY_LENGTH = 64;
 const DIGEST = 'sha512';
 const ROLES = ['admin', 'manager', 'viewer'];
 const PERMISSIONS = MODULES.map((module) => module.key);
+const DEFAULT_CITY_SCOPE = ['Москва'];
 const ROLE_PERMISSIONS = {
   admin: Object.fromEntries(PERMISSIONS.map((permission) => [permission, true])),
   manager: { slots: true, heatmap: true, nrp: true, salary: true, compensations: true, consumables: true, redList: true, csvExport: true, deleteRecords: false },
@@ -27,6 +28,44 @@ function normalizePassword(password) {
 
 function normalizeRole(role) {
   return ROLES.includes(role) ? role : 'viewer';
+}
+
+function normalizeCityName(city) {
+  return String(city || '').trim();
+}
+
+function normalizeCityScope(cities = null, role = 'viewer') {
+  const normalizedRole = normalizeRole(role);
+  if (normalizedRole === 'admin' && (cities === null || cities === undefined || cities === '')) return [];
+  let parsed = cities;
+  if (typeof cities === 'string') {
+    try { parsed = JSON.parse(cities); } catch (e) { parsed = cities.split(','); }
+  }
+  const values = Array.isArray(parsed) ? parsed : [];
+  const unique = [...new Set(values.map(normalizeCityName).filter(Boolean))];
+  if (!unique.length && normalizedRole !== 'admin') return [...DEFAULT_CITY_SCOPE];
+  return unique;
+}
+
+function cityKey(city) {
+  return normalizeCityName(city).toLowerCase();
+}
+
+function canAccessCity(user, city) {
+  const scope = normalizeCityScope(user?.cityScope, user?.role);
+  if (!scope.length) return true;
+  return scope.map(cityKey).includes(cityKey(city));
+}
+
+function cityScopeForQuery(user) {
+  return normalizeCityScope(user?.cityScope, user?.role);
+}
+
+function filterRowsByUserCity(user, rows = [], cityGetter = (row) => row?.city) {
+  const scope = cityScopeForQuery(user);
+  if (!scope.length) return rows;
+  const allowed = new Set(scope.map(cityKey));
+  return rows.filter((row) => allowed.has(cityKey(cityGetter(row))));
 }
 
 function normalizePermissions(role, permissions = null) {
@@ -72,7 +111,8 @@ function getSeedUsers() {
       passwordHash: user.passwordHash || user.password_hash || '',
       passwordSalt: user.passwordSalt || user.password_salt || '',
       role: normalizeRole(user.role || 'admin'),
-      permissions: user.permissions || null
+      permissions: user.permissions || null,
+      cityScope: normalizeCityScope(user.cityScope || user.city_scope || user.cities, user.role || 'admin')
     }))
     .filter((user) => user.login && (user.password || (user.passwordHash && user.passwordSalt)));
 }
@@ -85,6 +125,7 @@ function configUserToSafeUser(user, index = 0) {
     login: normalizeLogin(user.login),
     role,
     permissions: normalizePermissions(role, user.permissions),
+    cityScope: normalizeCityScope(user.cityScope, role),
     isActive: true
   };
 }
@@ -125,6 +166,7 @@ async function ensureAuthTable() {
         password_salt VARCHAR(64) NOT NULL,
         role VARCHAR(32) NOT NULL DEFAULT 'viewer',
         permissions_json JSON NULL,
+        city_scope_json JSON NULL,
         is_active TINYINT(1) NOT NULL DEFAULT 1,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         session_version INT NOT NULL DEFAULT 1,
@@ -140,6 +182,10 @@ async function ensureAuthTable() {
       const [permissionColumns] = await pool.query("SHOW COLUMNS FROM app_users LIKE 'permissions_json'");
       if (!permissionColumns.length) {
         await pool.query("ALTER TABLE app_users ADD COLUMN permissions_json JSON NULL AFTER role");
+      }
+      const [cityScopeColumns] = await pool.query("SHOW COLUMNS FROM app_users LIKE 'city_scope_json'");
+      if (!cityScopeColumns.length) {
+        await pool.query("ALTER TABLE app_users ADD COLUMN city_scope_json JSON NULL AFTER permissions_json");
       }
       const [sessionVersionColumns] = await pool.query("SHOW COLUMNS FROM app_users LIKE 'session_version'");
       if (!sessionVersionColumns.length) {
@@ -166,9 +212,9 @@ async function seedAuthUsersFromConfig() {
       for (const user of getSeedUsers()) {
         const { salt, hash } = hashPassword(user.password);
         await pool.query(
-          `INSERT INTO app_users (login, password_hash, password_salt, role, permissions_json, is_active)
-           VALUES (?, ?, ?, ?, ?, 1)`,
-          [user.login, hash, salt, user.role, JSON.stringify(normalizePermissions(user.role))]
+          `INSERT INTO app_users (login, password_hash, password_salt, role, permissions_json, city_scope_json, is_active)
+           VALUES (?, ?, ?, ?, ?, ?, 1)`,
+          [user.login, hash, salt, user.role, JSON.stringify(normalizePermissions(user.role)), JSON.stringify(normalizeCityScope(user.cityScope, user.role))]
         );
       }
     })().catch((error) => {
@@ -186,6 +232,7 @@ function rowToSafeUser(row) {
     login: row.login,
     role: normalizeRole(row.role),
     permissions: normalizePermissions(row.role, row.permissions_json),
+    cityScope: normalizeCityScope(row.city_scope_json, row.role),
     isActive: Boolean(row.is_active),
     sessionVersion: Number(row.session_version || 1)
   };
@@ -198,7 +245,7 @@ async function findActiveUser(login) {
   try {
     const pool = await ensureAuthTable();
     const [rows] = await pool.query(
-      'SELECT id, login, role, permissions_json, is_active, session_version FROM app_users WHERE login = ? AND is_active = 1 LIMIT 1',
+      'SELECT id, login, role, permissions_json, city_scope_json, is_active, session_version FROM app_users WHERE login = ? AND is_active = 1 LIMIT 1',
       [normalizedLogin]
     );
 
@@ -220,7 +267,7 @@ async function verifyCredentials(login, password) {
   try {
     const pool = await ensureAuthTable();
     const [rows] = await pool.query(
-      'SELECT id, login, role, permissions_json, is_active, session_version, password_hash, password_salt FROM app_users WHERE login = ? AND is_active = 1 LIMIT 1',
+      'SELECT id, login, role, permissions_json, city_scope_json, is_active, session_version, password_hash, password_salt FROM app_users WHERE login = ? AND is_active = 1 LIMIT 1',
       [normalizedLogin]
     );
 
@@ -239,11 +286,11 @@ async function verifyCredentials(login, password) {
 
 async function listUsers() {
   const pool = await ensureAuthTable();
-  const [rows] = await pool.query('SELECT id, login, role, permissions_json, is_active, session_version FROM app_users ORDER BY login ASC');
+  const [rows] = await pool.query('SELECT id, login, role, permissions_json, city_scope_json, is_active, session_version FROM app_users ORDER BY login ASC');
   return rows.map(rowToSafeUser);
 }
 
-async function createUser({ login, password, role, permissions }) {
+async function createUser({ login, password, role, permissions, cityScope }) {
   const normalizedLogin = normalizeLogin(login);
   const normalizedPassword = normalizePassword(password);
   const normalizedRole = normalizeRole(role);
@@ -253,25 +300,26 @@ async function createUser({ login, password, role, permissions }) {
   const pool = await ensureAuthTable();
   const { salt, hash } = hashPassword(normalizedPassword);
   await pool.query(
-    `INSERT INTO app_users (login, password_hash, password_salt, role, permissions_json, is_active)
-     VALUES (?, ?, ?, ?, ?, 1)`,
-    [normalizedLogin, hash, salt, normalizedRole, JSON.stringify(normalizePermissions(normalizedRole, permissions))]
+    `INSERT INTO app_users (login, password_hash, password_salt, role, permissions_json, city_scope_json, is_active)
+     VALUES (?, ?, ?, ?, ?, ?, 1)`,
+    [normalizedLogin, hash, salt, normalizedRole, JSON.stringify(normalizePermissions(normalizedRole, permissions)), JSON.stringify(normalizeCityScope(cityScope, normalizedRole))]
   );
   return findActiveUser(normalizedLogin);
 }
 
-async function updateUser(id, { password, role, isActive, permissions }, actorUser = null) {
+async function updateUser(id, { password, role, isActive, permissions, cityScope }, actorUser = null) {
   const userId = Number(id);
   if (!Number.isInteger(userId) || userId <= 0) throw new Error('Некорректный пользователь');
 
   const pool = await ensureAuthTable();
-  const [currentRows] = await pool.query('SELECT id, login, role, permissions_json, is_active, session_version FROM app_users WHERE id = ? LIMIT 1', [userId]);
+  const [currentRows] = await pool.query('SELECT id, login, role, permissions_json, city_scope_json, is_active, session_version FROM app_users WHERE id = ? LIMIT 1', [userId]);
   if (!currentRows.length) throw new Error('Пользователь не найден');
   const currentUser = rowToSafeUser(currentRows[0]);
 
   const nextRole = role ? normalizeRole(role) : currentUser.role;
   const nextIsActive = typeof isActive === 'boolean' ? isActive : currentUser.isActive;
   const nextPermissions = normalizePermissions(nextRole, permissions || currentUser.permissions);
+  const nextCityScope = normalizeCityScope(cityScope !== undefined ? cityScope : currentUser.cityScope, nextRole);
   if (actorUser?.id === userId && (!nextIsActive || nextRole !== 'admin')) {
     throw new Error('Нельзя снять права администратора или отключить самого себя');
   }
@@ -286,8 +334,8 @@ async function updateUser(id, { password, role, isActive, permissions }, actorUs
     updates.push('role = ?');
     values.push(nextRole);
   }
-  updates.push('permissions_json = ?');
-  values.push(JSON.stringify(nextPermissions));
+  updates.push('permissions_json = ?', 'city_scope_json = ?');
+  values.push(JSON.stringify(nextPermissions), JSON.stringify(nextCityScope));
   if (typeof isActive === 'boolean') {
     updates.push('is_active = ?');
     values.push(Number(nextIsActive));
@@ -304,7 +352,7 @@ async function updateUser(id, { password, role, isActive, permissions }, actorUs
   values.push(userId);
   await pool.query(`UPDATE app_users SET ${updates.join(', ')} WHERE id = ?`, values);
 
-  const [rows] = await pool.query('SELECT id, login, role, permissions_json, is_active, session_version FROM app_users WHERE id = ? LIMIT 1', [userId]);
+  const [rows] = await pool.query('SELECT id, login, role, permissions_json, city_scope_json, is_active, session_version FROM app_users WHERE id = ? LIMIT 1', [userId]);
   if (!rows.length) throw new Error('Пользователь не найден');
   return rowToSafeUser(rows[0]);
 }
@@ -369,5 +417,9 @@ module.exports = {
   verifyConfigCredentials,
   canAccessModule,
   canExportCsv,
-  canDeleteRecords
+  canDeleteRecords,
+  normalizeCityScope,
+  canAccessCity,
+  cityScopeForQuery,
+  filterRowsByUserCity
 };

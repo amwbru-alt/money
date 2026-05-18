@@ -12,6 +12,7 @@ function makeUser(overrides) {
     login: 'admin',
     role: 'admin',
     permissions_json: JSON.stringify({}),
+    city_scope_json: JSON.stringify(['Москва']),
     is_active: 1,
     session_version: 1,
     ...overrides,
@@ -33,7 +34,7 @@ const pool = {
     const normalized = String(sql).replace(/\s+/g, ' ').trim();
     if (/^CREATE TABLE IF NOT EXISTS app_users/i.test(normalized)) return [[], []];
     if (/^SHOW COLUMNS FROM app_users LIKE/i.test(normalized)) return [[{ Field: 'existing' }], []];
-    if (/SELECT id, login, role, permissions_json, is_active, session_version FROM app_users WHERE id = \? LIMIT 1/i.test(normalized)) {
+    if (/SELECT id, login, role, permissions_json, city_scope_json, is_active, session_version FROM app_users WHERE id = \? LIMIT 1/i.test(normalized)) {
       const user = findUser(params[0]);
       return [[user].filter(Boolean), []];
     }
@@ -48,6 +49,7 @@ const pool = {
       let index = 0;
       if (/role = \?/i.test(normalized)) user.role = params[index++];
       if (/permissions_json = \?/i.test(normalized)) user.permissions_json = params[index++];
+      if (/city_scope_json = \?/i.test(normalized)) user.city_scope_json = params[index++];
       if (/is_active = \?/i.test(normalized)) user.is_active = Number(params[index++]);
       return [{ affectedRows: 1 }, []];
     }
@@ -81,6 +83,7 @@ const { updateUser } = require('../services/authService');
   const updated = await updateUser(1, { role: 'manager', isActive: true, permissions: {} }, { id: 2, role: 'admin' });
   assert.strictEqual(updated.role, 'manager');
   assert.strictEqual(updated.isActive, true);
+  assert.deepStrictEqual(updated.cityScope, ['Москва']);
 
   console.log('authServiceSecurity.test.js passed');
 })().catch((error) => {

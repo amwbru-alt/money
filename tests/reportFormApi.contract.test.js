@@ -9,7 +9,7 @@ const submissions = [{
   id: 1,
   createdAt: '2026-05-15T10:00:00.000Z',
   status: 'new',
-  city: '',
+  city: 'Москва',
   fio: 'Иван Иванов',
   machineNumber: 'A-001',
   category: 'NRP',
@@ -17,6 +17,18 @@ const submissions = [{
   description: 'Проверка',
   photos: ['/uploads/report-form/a.png'],
   formListsSnapshot: { fioOptions: ['Иван Иванов'], categoryOptions: ['NRP'] },
+}, {
+  id: 2,
+  createdAt: '2026-05-15T11:00:00.000Z',
+  status: 'new',
+  city: 'Санкт-Петербург',
+  fio: 'Петр Петров',
+  machineNumber: 'B-002',
+  category: 'NRP',
+  online: 'Да',
+  description: 'Другой город',
+  photos: ['/uploads/report-form/b.png'],
+  formListsSnapshot: { fioOptions: ['Петр Петров'], categoryOptions: ['NRP'] },
 }];
 const config = { fioOptions: ['Иван Иванов'], categoryOptions: ['NRP', 'Другое'] };
 
@@ -29,7 +41,11 @@ require.cache[reportFormDbPath] = {
     getConfig: async () => config,
     saveConfig: async () => true,
     insertSubmission: async (payload) => { submissions.push({ id: submissions.length + 1, status: 'new', ...payload }); return submissions.length; },
-    listSubmissions: async (filters = {}) => filters.status ? submissions.filter((item) => item.status === filters.status) : submissions,
+    listSubmissions: async (filters = {}) => submissions.filter((item) => {
+      if (Array.isArray(filters.cityScope) && filters.cityScope.length && !filters.cityScope.includes(item.city)) return false;
+      if (filters.status && item.status !== filters.status) return false;
+      return true;
+    }),
     getSubmissionById: async (id) => submissions.find((item) => Number(item.id) === Number(id)) || null,
     updateSubmissionStatus: async (id, status) => { const item = submissions.find((row) => Number(row.id) === Number(id)); if (!item) return null; item.status = status; return item; },
     deleteSubmission: async () => true,
@@ -47,6 +63,7 @@ require.cache[auditServicePath] = {
 const reportFormRouter = require('../routes/reportForm');
 const app = express();
 app.use(express.json());
+app.use((req, _res, next) => { req.authUser = { login: 'msk-manager', role: 'manager', cityScope: ['Москва'] }; next(); });
 app.use('/api', reportFormRouter);
 
 function listen(app) {
@@ -83,6 +100,7 @@ async function requestText(baseUrl, route, options = {}) {
     assert.strictEqual(csv.status, 200);
     assert.match(csv.text, /date;status;city;fio;machine_number;category/);
     assert.match(csv.text, /Иван Иванов/);
+    assert.doesNotMatch(csv.text, /Петр Петров/);
     assert.ok(auditLogs.some((log) => log.entityType === 'report_form_submission' && log.action === 'export_csv'));
 
     res = await request(baseUrl, '/api/report-form/statuses');
@@ -97,6 +115,11 @@ async function requestText(baseUrl, route, options = {}) {
     res = await request(baseUrl, '/api/report-form/submissions?status=in_progress');
     assert.strictEqual(res.status, 200);
     assert.strictEqual(res.data.items.length, 1);
+    assert.strictEqual(res.data.items[0].city, 'Москва');
+
+    res = await request(baseUrl, '/api/report-form/submissions/2/status', { method: 'PATCH', body: { status: 'in_progress' } });
+    assert.strictEqual(res.status, 403);
+    assert.match(res.data.error, /городу/);
 
     res = await request(baseUrl, '/api/report-form/submissions/1/status', { method: 'PATCH', body: { status: 'bad' } });
     assert.strictEqual(res.status, 400);

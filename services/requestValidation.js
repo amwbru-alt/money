@@ -20,6 +20,7 @@ function validateUserPayload(body = {}, isCreate = true) {
     if (e2) errors.push(e2);
   }
   if (body.role && !['admin', 'manager', 'viewer'].includes(String(body.role))) errors.push('role некорректен');
+  if (body.cityScope !== undefined && !Array.isArray(body.cityScope) && typeof body.cityScope !== 'string') errors.push('cityScope некорректен');
   return { valid: errors.length === 0, errors };
 }
 

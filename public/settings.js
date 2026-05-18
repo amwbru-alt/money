@@ -18,6 +18,15 @@ function collectPermissions(root) {
   return Object.fromEntries([...root.querySelectorAll('[data-permission]')].map((input) => [input.dataset.permission, input.checked]));
 }
 
+function parseCityScope(value) {
+  return String(value || '').split(',').map((city) => city.trim()).filter(Boolean);
+}
+
+function formatCityScope(cities = [], role = '') {
+  if (Array.isArray(cities) && cities.length) return cities.join(', ');
+  return role === 'admin' ? '' : 'Москва';
+}
+
 function setMessage(text, type = '') {
   const el = document.getElementById('settingsMessage');
   el.textContent = text || '';
@@ -39,14 +48,15 @@ async function loadUsers() {
       <tr data-user-id="${user.id}" data-current-role="${user.role}" data-current-active="${user.isActive ? '1' : '0'}">
         <td><b>${escapeHtml(user.login)}</b><br><span class="role-pill">${ROLE_LABELS[user.role] || user.role}</span></td>
         <td><select data-role>${roleOptions(user.role)}</select></td>
+        <td><input data-city-scope value="${escapeHtml(formatCityScope(user.cityScope, user.role))}" placeholder="Пусто = все города для админа"></td>
         <td>${permissionCheckboxes(user.permissions || {})}</td>
         <td><select data-active><option value="1" ${user.isActive ? 'selected' : ''}>Активен</option><option value="0" ${!user.isActive ? 'selected' : ''}>Отключен</option></select></td>
         <td><input data-password type="password" placeholder="Оставить прежний" autocomplete="new-password"></td>
         <td><button class="settings-btn secondary" type="button" data-save>Сохранить</button></td>
       </tr>`).join('');
-    document.getElementById('usersBody').innerHTML = rows || '<tr><td colspan="6">Пользователей нет</td></tr>';
+    document.getElementById('usersBody').innerHTML = rows || '<tr><td colspan="7">Пользователей нет</td></tr>';
   } catch (error) {
-    document.getElementById('usersBody').innerHTML = `<tr><td colspan="6">${escapeHtml(error.message)}</td></tr>`;
+    document.getElementById('usersBody').innerHTML = `<tr><td colspan="7">${escapeHtml(error.message)}</td></tr>`;
   }
 }
 
@@ -65,11 +75,13 @@ document.getElementById('createUserForm').addEventListener('submit', async (even
         login: document.getElementById('newLogin').value,
         password: document.getElementById('newPassword').value,
         role: document.getElementById('newRole').value,
-        permissions: rolePermissions[document.getElementById('newRole').value]
+        permissions: rolePermissions[document.getElementById('newRole').value],
+        cityScope: parseCityScope(document.getElementById('newCityScope').value)
       })
     }), { button: event.submitter, loadingText: 'Добавляем...' });
     event.target.reset();
     document.getElementById('newRole').value = 'manager';
+    document.getElementById('newCityScope').value = 'Москва';
     setMessage('Пользователь добавлен', 'ok');
     await loadUsers();
     await loadAudit();
@@ -83,7 +95,8 @@ async function saveUser(event) {
   const payload = {
     role: row.querySelector('[data-role]').value,
     isActive: row.querySelector('[data-active]').value === '1',
-    permissions: collectPermissions(row)
+    permissions: collectPermissions(row),
+    cityScope: parseCityScope(row.querySelector('[data-city-scope]').value)
   };
   const password = row.querySelector('[data-password]').value;
   if (password) payload.password = password;

@@ -3,5 +3,6 @@ const { validateScheduleWorkerPayload, validateUserPayload } = require('../servi
 assert.strictEqual(validateScheduleWorkerPayload({ fullname: '', roleType: 'x' }).valid, false);
 assert.strictEqual(validateScheduleWorkerPayload({ fullname: 'A', roleType: 'engineer' }).valid, true);
 assert.strictEqual(validateUserPayload({ login: '', password: '' }, true).valid, false);
-assert.strictEqual(validateUserPayload({ role: 'viewer' }, false).valid, true);
+assert.strictEqual(validateUserPayload({ role: 'viewer', cityScope: ['Москва'] }, false).valid, true);
+assert.strictEqual(validateUserPayload({ cityScope: { city: 'Москва' } }, false).valid, false);
 console.log('requestValidation tests passed');

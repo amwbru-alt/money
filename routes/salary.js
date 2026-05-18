@@ -8,6 +8,7 @@ const { getSalarySettings } = require('../services/salarySettings');
 const { logAudit } = require('../services/auditService');
 const { csvTemplate } = require('../services/csvService');
 const { timeAsyncOperation } = require('../services/observability');
+const { cityScopeForQuery } = require('../services/authService');
 
 const router = express.Router();
 
@@ -68,7 +69,8 @@ router.post('/upload', upload.single('file'), async (req, res) => timeAsyncOpera
         console.log(`📁 Тип файла: ${fileType}`);
         
         const salarySettings = await getSalarySettings();
-        const { employees, visits } = await calculateSalary(filePath, fs, groupIntervalMinutes, fileType, salarySettings);
+        const cityScope = cityScopeForQuery(req.authUser);
+        const { employees, visits } = await calculateSalary(filePath, fs, groupIntervalMinutes, fileType, salarySettings, { allowedCities: cityScope });
         
         // Собираем все даты
         const allDates = new Set();
@@ -165,7 +167,7 @@ router.post('/upload', upload.single('file'), async (req, res) => timeAsyncOpera
             entityId: path.basename(outputPath),
             action: 'calculate',
             createdBy: req.authUser?.login || '',
-            after: { fileName: req.file.originalname, fileType, groupIntervalMinutes, salarySettings }
+            after: { fileName: req.file.originalname, fileType, groupIntervalMinutes, cityScope, salarySettings }
         });
 
         res.json({
@@ -174,6 +176,7 @@ router.post('/upload', upload.single('file'), async (req, res) => timeAsyncOpera
             filename: path.basename(outputPath),
             salarySettings: salarySettings,
             salarySettingsSource: { source: 'settings', updatedAt: new Date().toISOString() },
+            cityScope,
             stats: {
                 totalEmployees: employees.size,
                 totalShifts: totalShifts,

@@ -68,6 +68,10 @@ async function listSubmissions(filters = {}) {
   const where = [];
   const params = [];
 
+  if (Array.isArray(filters.cityScope) && filters.cityScope.length) {
+    where.push(`city IN (${filters.cityScope.map(() => '?').join(', ')})`);
+    params.push(...filters.cityScope);
+  }
   if (filters.category) {
     where.push('category = ?');
     params.push(filters.category);

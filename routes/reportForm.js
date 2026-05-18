@@ -6,6 +6,7 @@ const { buildCsv } = require('../services/csvService');
 const { timeAsyncOperation } = require('../services/observability');
 const { logAudit } = require('../services/auditService');
 const reportFormDb = require('../services/reportFormDb');
+const { canAccessCity, cityScopeForQuery, filterRowsByUserCity } = require('../services/authService');
 
 const router = express.Router();
 const dataDir = path.join(process.cwd(), 'data');
@@ -171,11 +172,12 @@ router.get('/report-form/submissions', async (req,res)=>{
   if (statusFilter.error) return res.status(400).json({ error: statusFilter.error });
   const { status } = statusFilter;
 
+  const cityScope = cityScopeForQuery(req.authUser);
   let rows;
   if (await reportFormDb.isReady()) {
-    rows = await reportFormDb.listSubmissions({ q, category, from, to, limit, offset, sortBy, sortOrder, includeDeleted, status });
+    rows = await reportFormDb.listSubmissions({ q, category, from, to, limit, offset, sortBy, sortOrder, includeDeleted, status, cityScope });
   } else {
-    rows = getSubmissions();
+    rows = filterRowsByUserCity(req.authUser, getSubmissions());
     if (category) rows = rows.filter(r => r.category === category);
     if (from) rows = rows.filter(r => String(r.createdAt).slice(0,10) >= from);
     if (to) rows = rows.filter(r => String(r.createdAt).slice(0,10) <= to);
@@ -210,6 +212,7 @@ router.patch('/report-form/submissions/:id/status', async (req,res)=>{
   if (await reportFormDb.isReady()) {
     const before = await reportFormDb.getSubmissionById(submissionId);
     if (!before) return res.status(404).json({ error: 'Заявка не найдена' });
+    if (!canAccessCity(req.authUser, before.city)) return res.status(403).json({ error: 'Нет доступа к городу заявки' });
     const after = await reportFormDb.updateSubmissionStatus(submissionId, nextStatus);
     if (!after) return res.status(404).json({ error: 'Заявка не найдена' });
     await logAudit({ entityType: 'report_form_submission', entityId: submissionId, action: 'status_change', createdBy: auditUser(req), before, after });
@@ -219,6 +222,7 @@ router.patch('/report-form/submissions/:id/status', async (req,res)=>{
   const rows = getSubmissions();
   const index = rows.findIndex((r) => Number(r.id) === submissionId && !r.deletedAt);
   if (index < 0) return res.status(404).json({ error: 'Заявка не найдена' });
+  if (!canAccessCity(req.authUser, rows[index].city)) return res.status(403).json({ error: 'Нет доступа к городу заявки' });
   const before = { ...rows[index], status: normalizeSubmissionStatus(rows[index].status) };
   rows[index] = { ...rows[index], status: nextStatus, updatedAt: new Date().toISOString() };
   writeJson(submissionsPath, rows);
@@ -231,14 +235,19 @@ router.delete('/report-form/submissions/:id', async (req,res)=>{
   if (!Number.isFinite(submissionId) || submissionId <= 0) return res.status(400).json({ error: 'Некорректный id' });
 
   if (await reportFormDb.isReady()) {
+    const before = await reportFormDb.getSubmissionById(submissionId);
+    if (!before) return res.status(404).json({ error: 'Заявка не найдена' });
+    if (!canAccessCity(req.authUser, before.city)) return res.status(403).json({ error: 'Нет доступа к городу заявки' });
     const deleted = await reportFormDb.deleteSubmission(submissionId);
     if (!deleted) return res.status(404).json({ error: 'Заявка не найдена' });
     return res.json({ success: true });
   }
 
   const rows = getSubmissions();
+  const target = rows.find((r) => Number(r.id) === submissionId);
+  if (!target) return res.status(404).json({ error: 'Заявка не найдена' });
+  if (!canAccessCity(req.authUser, target.city)) return res.status(403).json({ error: 'Нет доступа к городу заявки' });
   const nextRows = rows.filter((r) => Number(r.id) !== submissionId);
-  if (nextRows.length === rows.length) return res.status(404).json({ error: 'Заявка не найдена' });
   writeJson(submissionsPath, nextRows);
   return res.json({ success: true });
 });
@@ -273,7 +282,8 @@ router.get('/report-form/export.csv', async (req,res)=>{
   const statusFilter = readStatusFilter(req.query);
   if (statusFilter.error) return res.status(400).json({ error: statusFilter.error });
   const { status } = statusFilter;
-  let rows = (await reportFormDb.isReady()) ? await reportFormDb.listSubmissions({ includeDeleted, status }) : getSubmissions();
+  const cityScope = cityScopeForQuery(req.authUser);
+  let rows = (await reportFormDb.isReady()) ? await reportFormDb.listSubmissions({ includeDeleted, status, cityScope }) : filterRowsByUserCity(req.authUser, getSubmissions());
   if (status) rows = rows.filter((row) => normalizeSubmissionStatus(row.status) === status);
   await logAudit({ entityType: 'report_form_submission', entityId: 'export.csv', action: 'export_csv', createdBy: auditUser(req), after: { includeDeleted, status, count: rows.length } });
   const csv = buildCsv(
