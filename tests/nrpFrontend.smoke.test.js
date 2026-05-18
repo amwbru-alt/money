@@ -36,6 +36,10 @@ assert.ok(js.includes("const json = await apiJson('/api/nrp/upload/preview', { m
 assert.ok(js.includes('editCreatedBy'));
 assert.ok(js.includes('function canEditCreatedBy(role)'));
 assert.ok(js.includes("return role === 'admin'"));
+assert.ok(js.includes('function canEditNrpRecord(record)'));
+assert.ok(js.includes("nrpUserContext.login = me?.user?.login || ''"));
+assert.ok(js.includes('Редактирует владелец или админ'));
+assert.ok(js.includes('перезагружено из API'));
 assert.ok(js.includes('buildActionsMenu'));
 assert.ok(js.includes('window.AppRuntime?.withApiAction'));
 assert.ok(js.includes('Заполните обязательные поля: Название и Адрес'));

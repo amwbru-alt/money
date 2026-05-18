@@ -10,6 +10,8 @@ assert.ok(sharedMenu.includes("apiJson('/api/logout', { method: 'POST' })"));
 assert.ok(sharedMobileMenu.includes('window.apiClient.json(url, options)'));
 assert.ok(sharedMobileMenu.includes("apiJson('/api/me')"));
 assert.ok(sharedMobileMenu.includes("apiJson('/api/logout', { method: 'POST' })"));
+assert.ok(sharedMenu.includes('cityScopeLabel(user)'));
+assert.ok(sharedMobileMenu.includes('cityScopeLabel(user)'));
 assert.ok(!sharedMenu.includes('fetch('));
 assert.ok(!sharedMobileMenu.includes('fetch('));
 

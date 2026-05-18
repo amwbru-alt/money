@@ -3,7 +3,7 @@ const multer = require('multer');
 const { getPool } = require('../services/db');
 const { logAudit, listAuditLogsForEntity } = require('../services/auditService');
 const { validateCreateOrUpdateNrp, mapValidationErrors } = require('../services/nrpValidation');
-const { listUsers } = require('../services/authService');
+const { listUsers, cityScopeForQuery, canAccessCity } = require('../services/authService');
 const nrpRepository = require('../services/nrpRepository');
 const { 
     parseFlexibleBuffer, 
@@ -30,6 +30,29 @@ function sendNrpError(res, error, fileName = '') {
     res.status(status).json({ error: error.message, code: error.code, errors: [{ row: 0, column: 'file', value: fileName || '', reason: error.message }] });
 }
 
+
+function isNrpAdmin(req) {
+    return req.authUser?.role === 'admin';
+}
+
+function normalizeLoginValue(value) {
+    return String(value || '').trim();
+}
+
+function canEditNrpRecord(req, record) {
+    if (isNrpAdmin(req)) return true;
+    const login = normalizeLoginValue(req.authUser?.login);
+    return Boolean(login && normalizeLoginValue(record?.createdBy) === login);
+}
+
+function assertCanEditNrpRecord(req, record) {
+    if (canEditNrpRecord(req, record)) return;
+    const error = new Error('Можно редактировать только свои записи NRP');
+    error.status = 403;
+    error.code = 'NRP_OWNER_REQUIRED';
+    throw error;
+}
+
 function statusOf(record) {
     return record.processingStatus || (record.isObserved ? 'observed' : record.isImportant ? 'important' : record.isTrackerTask ? 'pending_tracker' : (record.tracker || '').trim() ? 'tracker' : 'new');
 }
@@ -53,6 +76,7 @@ function matchesNrpSearch(record, query) {
         record.displayNumber,
         record.placeName,
         record.address,
+        record.city,
         record.reason,
         record.tracker,
         record.status,
@@ -123,7 +147,7 @@ function filterNrpRecords(records, { tab = 'tracker', query = '' } = {}) {
 router.get('/', async (req, res) => {
     try {
         const storage = await nrpRepository.getStorageStatus();
-        const page = await nrpRepository.listPage({ page: req.query.page, size: req.query.size, tab: req.query.tab, query: req.query.q || req.query.search });
+        const page = await nrpRepository.listPage({ page: req.query.page, size: req.query.size, tab: req.query.tab, query: req.query.q || req.query.search, cityScope: cityScopeForQuery(req.authUser) });
         res.setHeader('X-NRP-Data-Source', storage.source);
         console.log(`📤 GET /api/nrp: returning ${page.items.length}/${page.total} records from ${storage.source}`);
         res.json({ ...page, source: storage.source });
@@ -160,6 +184,7 @@ router.post('/', async (req, res) => {
         if (!validation.valid) {
             return res.status(400).json({ error: 'Некорректные данные', errors: mapValidationErrors(validation.errors) });
         }
+        if (!canAccessCity(req.authUser, req.body?.city || 'Москва')) return res.status(403).json({ error: 'Нет доступа к городу NRP' });
         const record = await nrpRepository.createRecord({ ...(req.body || {}), createdBy: currentLogin(req) });
         await logAudit({ entityType: 'nrp', entityId: record.displayNumber, action: 'create', createdBy: currentLogin(req), after: record });
         res.json({ success: true, record, version: record.version });
@@ -176,6 +201,9 @@ router.put('/:displayNumber', async (req, res) => {
         if (!current) {
             return res.status(404).json({ error: 'Запись не найдена' });
         }
+        assertCanEditNrpRecord(req, current);
+        if (!canAccessCity(req.authUser, current.city)) return res.status(403).json({ error: 'Нет доступа к городу NRP' });
+        if (req.body?.city && !canAccessCity(req.authUser, req.body.city)) return res.status(403).json({ error: 'Нет доступа к городу NRP' });
 
         const validation = validateCreateOrUpdateNrp({ ...current, ...(req.body || {}) }, { isUpdate: true });
         if (!validation.valid) {
@@ -202,6 +230,8 @@ router.delete('/:displayNumber', async (req, res) => {
         if (!before) {
             return res.status(404).json({ error: 'Запись не найдена' });
         }
+        assertCanEditNrpRecord(req, before);
+        if (!canAccessCity(req.authUser, before.city)) return res.status(403).json({ error: 'Нет доступа к городу NRP' });
         const deleted = await nrpRepository.softDeleteRecord(displayNumber, currentLogin(req));
         await logAudit({ entityType: 'nrp', entityId: displayNumber, action: 'soft_delete', createdBy: currentLogin(req), before, after: deleted });
         res.json({ success: true, record: deleted, version: deleted?.version });
@@ -216,6 +246,8 @@ router.post('/:displayNumber/restore', async (req, res) => {
         const displayNumber = (req.params.displayNumber || '').trim();
         const before = (await nrpRepository.listAllRecords({ sorted: false })).find((record) => record.displayNumber === displayNumber && record.deletedAt);
         if (!before) return res.status(404).json({ error: 'Удаленная запись не найдена' });
+        assertCanEditNrpRecord(req, before);
+        if (!canAccessCity(req.authUser, before.city)) return res.status(403).json({ error: 'Нет доступа к городу NRP' });
         const restored = await nrpRepository.restoreRecord(displayNumber);
         await logAudit({ entityType: 'nrp', entityId: displayNumber, action: 'restore', createdBy: currentLogin(req), before, after: restored });
         res.json({ success: true, record: restored, version: restored?.version });
@@ -314,7 +346,7 @@ router.get('/download', async (req, res) => {
 
     try {
         const requestTab = String(req.query.tab || 'all').trim();
-        const filtered = await nrpRepository.listForExport({ tab: requestTab, query: req.query.q || req.query.search });
+        const filtered = await nrpRepository.listForExport({ tab: requestTab, query: req.query.q || req.query.search, cityScope: cityScopeForQuery(req.authUser) });
         await logAudit({ entityType: 'nrp', entityId: 'download', action: 'export_csv', createdBy: currentLogin(req), after: { tab: requestTab, query: req.query.q || req.query.search || '', count: filtered.length } });
         const csv = toCsv(filtered);
         const suffix = new Date().toISOString().slice(0, 10);

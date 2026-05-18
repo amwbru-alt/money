@@ -1,4 +1,5 @@
 const { getPool, isDevFallbackEnabled } = require('./db');
+const { cityKey } = require('./cityDirectory');
 const {
   readNrpRecords,
   saveNrpRecords,
@@ -18,17 +19,23 @@ const TAB_STATUSES = {
   unprocessed: 'new',
   all: ''
 };
-const SEARCH_COLUMNS = ['display_number', 'place_name', 'address', 'reason', 'tracker', 'status', 'franchisee_name', 'b2b', 'created_by'];
+const SEARCH_COLUMNS = ['display_number', 'place_name', 'address', 'city', 'reason', 'tracker', 'status', 'franchisee_name', 'b2b', 'created_by'];
 
-function normalizeListParams({ page = 1, size = 200, tab = 'tracker', query = '' } = {}) {
+function normalizeListParams({ page = 1, size = 200, tab = 'tracker', query = '', cityScope = [] } = {}) {
   const safePage = Math.max(1, Number(page) || 1);
   const safeSize = Math.max(1, Math.min(MAX_NRP_PAGE_SIZE, Number(size) || 200));
   const safeTab = Object.prototype.hasOwnProperty.call(TAB_STATUSES, tab) ? tab : 'tracker';
-  return { page: safePage, size: safeSize, tab: safeTab, query: String(query || '').trim() };
+  return { page: safePage, size: safeSize, tab: safeTab, query: String(query || '').trim(), cityScope: Array.isArray(cityScope) ? cityScope : [] };
 }
 
 function statusForTab(tab) {
   return TAB_STATUSES[tab] || TAB_STATUSES.tracker;
+}
+
+function recordCityAllowed(record, cityScope = []) {
+  if (!Array.isArray(cityScope) || !cityScope.length) return true;
+  const allowed = new Set(cityScope.map(cityKey));
+  return allowed.has(cityKey(record.city));
 }
 
 function matchesTab(record, tab, query = '') {
@@ -41,16 +48,20 @@ function matchesTab(record, tab, query = '') {
 function matchesSearch(record, query = '') {
   if (!query) return true;
   const normalized = query.toLowerCase();
-  return [record.displayNumber, record.placeName, record.address, record.reason, record.tracker, record.status, record.franchiseeName, record.b2b, record.createdBy]
+  return [record.displayNumber, record.placeName, record.address, record.city, record.reason, record.tracker, record.status, record.franchiseeName, record.b2b, record.createdBy]
     .map((value) => String(value || '').toLowerCase())
     .join(' ')
     .includes(normalized);
 }
 
-function buildWhere({ tab, query, includeDeleted = false }) {
+function buildWhere({ tab, query, includeDeleted = false, cityScope = [] }) {
   const clauses = [];
   const params = [];
   if (!includeDeleted) clauses.push('deleted_at IS NULL');
+  if (Array.isArray(cityScope) && cityScope.length) {
+    clauses.push(`city IN (${cityScope.map(() => '?').join(', ')})`);
+    params.push(...cityScope);
+  }
   const tabStatus = statusForTab(tab);
   if (!query && tabStatus) {
     clauses.push('processing_status = ?');
@@ -91,7 +102,7 @@ async function listPage(options = {}) {
   const pool = await getRepositoryPool();
   if (!pool) {
     const all = await listActiveRecords({ sorted: false });
-    const filtered = all.filter((record) => matchesTab(record, params.tab, params.query) && matchesSearch(record, params.query));
+    const filtered = all.filter((record) => recordCityAllowed(record, params.cityScope) && matchesTab(record, params.tab, params.query) && matchesSearch(record, params.query));
     const total = filtered.length;
     const pages = Math.max(1, Math.ceil(total / params.size));
     const page = Math.min(params.page, pages);
@@ -116,7 +127,7 @@ async function listForExport(options = {}) {
   const pool = await getRepositoryPool();
   if (!pool) {
     const all = await listActiveRecords({ sorted: false });
-    return all.filter((record) => matchesTab(record, params.tab, params.query) && matchesSearch(record, params.query));
+    return all.filter((record) => recordCityAllowed(record, params.cityScope) && matchesTab(record, params.tab, params.query) && matchesSearch(record, params.query));
   }
   const { where, params: whereParams } = buildWhere(params);
   const [rows] = await pool.query(`SELECT * FROM nrp_records ${where} ORDER BY updated_at DESC, created_at DESC, display_number ASC`, whereParams);
@@ -124,7 +135,7 @@ async function listForExport(options = {}) {
 }
 
 const NRP_COLUMNS = [
-  'display_number', 'place_name', 'address', 'vending_type', 'cells_total',
+  'display_number', 'place_name', 'address', 'city', 'vending_type', 'cells_total',
   'last_disconnection', 'days_offline', 'franchisee_name', 'b2b', 'reason',
   'tracker', 'status', 'processing_status', 'report_date', 'is_new',
   'is_important', 'is_tracker_task', 'is_observed', 'created_by', 'deleted_at', 'deleted_by'
@@ -153,6 +164,7 @@ function rowToRecord(row = {}) {
     placeName: row.place_name,
     address: row.address,
     displayNumber: row.display_number,
+    city: row.city,
     vendingType: row.vending_type,
     cellsTotal: row.cells_total,
     lastDisconnection: row.last_disconnection,
@@ -182,6 +194,7 @@ function recordValues(record) {
     r.displayNumber,
     r.placeName || '',
     r.address || '',
+    r.city || 'Москва',
     r.vendingType || '',
     r.cellsTotal || '',
     r.lastDisconnection || '',
@@ -305,11 +318,11 @@ async function updateRecord(displayNumber, patch, { expectedVersion = '', includ
   assertExpectedVersion(current, expectedVersion);
   const updated = normalizeRecord({ ...current, ...patch, displayNumber: normalizedDisplayNumber });
   const assignments = NRP_COLUMNS.slice(1).map((column) => `${column} = ?`).join(', ');
-  const expected = String(expectedVersion || '').replace(/^W\//, '').replace(/^"|"$/g, '').trim();
-  const whereVersion = expected ? ' AND updated_at = ?' : '';
-  const params = [...recordValues(updated).slice(1), normalizedDisplayNumber, ...(expected ? [expected] : [])];
-  const [result] = await pool.query(`UPDATE nrp_records SET ${assignments} WHERE display_number = ?${whereVersion}`, params);
-  if (expected && result?.affectedRows === 0) throw new NrpConflictError('Запись была изменена другим пользователем. Обновите данные и повторите действие.');
+  // Validate the optimistic-lock token against the freshly loaded record above,
+  // but do not reuse the ISO token in SQL. MySQL may return updated_at as a Date
+  // and reject the same instant when it is sent back as an ISO string, causing
+  // false 409 conflicts for the owner/admin who just opened the edit form.
+  await pool.query(`UPDATE nrp_records SET ${assignments} WHERE display_number = ?`, [...recordValues(updated).slice(1), normalizedDisplayNumber]);
   return includeDeleted ? queryAny(pool, normalizedDisplayNumber) : queryActive(pool, normalizedDisplayNumber);
 }
 

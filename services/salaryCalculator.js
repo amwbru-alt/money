@@ -144,15 +144,21 @@ function applyMoverDailyFixedPay(emp, daily, settings = DEFAULT_SALARY_SETTINGS)
     emp.totalSum += delta;
 }
 
+function cityKey(value) {
+    return String(value || '').trim().toLowerCase();
+}
+
 function readCSVAsArray(filePath) {
     const parsed = parseCsvFile(filePath, { headers: false });
     return Promise.resolve(parsed.rows.map((row) => row.values));
 }
 
 
-async function calculateSalary(filePath, fs, groupIntervalMinutes = 30, fileType = 'general', salarySettings = DEFAULT_SALARY_SETTINGS) {
+async function calculateSalary(filePath, fs, groupIntervalMinutes = 30, fileType = 'general', salarySettings = DEFAULT_SALARY_SETTINGS, options = {}) {
     const normalizedSalarySettings = normalizeSalarySettings(salarySettings);
     const rates = buildRates(normalizedSalarySettings);
+    const allowedCities = Array.isArray(options.allowedCities) ? options.allowedCities.map((city) => String(city || '').trim()).filter(Boolean) : [];
+    const allowedCitySet = allowedCities.length ? new Set(allowedCities.map(cityKey)) : null;
     const rows = await readCSVAsArray(filePath);
     
     if (rows.length === 0) throw new Error('Файл пуст');
@@ -170,6 +176,7 @@ async function calculateSalary(filePath, fs, groupIntervalMinutes = 30, fileType
     let idxStatus = 0;     // Итоговый статус
     let idxDateStatus = 0; // Дата итогового статуса
     let idxDateAssign = 0; // Дата назначения
+    let idxCity = 10;      // Регион/город
     
     if (fileType === 'courier') {
         // Курьерский файл: 16 колонок (нет колонки Резолюция)
@@ -177,6 +184,7 @@ async function calculateSalary(filePath, fs, groupIntervalMinutes = 30, fileType
         idxStatus = 13;
         idxDateStatus = 14;
         idxDateAssign = 12;
+        idxCity = 10;
         console.log(`📋 КУРЬЕРСКИЙ файл (16 колонок): статус в [${idxStatus}], дата статуса в [${idxDateStatus}]`);
     } else {
         // Муверский/инженерный и общий файл: 17 колонок
@@ -184,6 +192,7 @@ async function calculateSalary(filePath, fs, groupIntervalMinutes = 30, fileType
         idxStatus = 12;
         idxDateStatus = 13;
         idxDateAssign = 11;
+        idxCity = 9;
         console.log(`📋 МУВЕР/ИНЖЕНЕР/ОБЩИЙ файл (17 колонок): статус в [${idxStatus}], дата статуса в [${idxDateStatus}]`);
     }
     
@@ -212,6 +221,8 @@ async function calculateSalary(filePath, fs, groupIntervalMinutes = 30, fileType
         notCompleted: 0,
         noDate: 0,
         wrongTaskType: 0,
+        wrongCity: 0,
+        unknownCity: 0,
         added: 0,
         statusCounts: new Map(),
         taskTypeCounts: {
@@ -231,6 +242,13 @@ async function calculateSalary(filePath, fs, groupIntervalMinutes = 30, fileType
         const finalStatus = row[idxStatus];         // Итоговый статус
         const finalDateStr = row[idxDateStatus];    // Дата итогового статуса
         const assignedDateStr = row[idxDateAssign]; // Дата назначения
+        const city = String(row[idxCity] || '').trim();
+
+        if (!city) stats.unknownCity++;
+        if (allowedCitySet && !allowedCitySet.has(cityKey(city))) {
+            stats.wrongCity++;
+            continue;
+        }
         
         if (finalStatus) {
             stats.statusCounts.set(finalStatus, (stats.statusCounts.get(finalStatus) || 0) + 1);
@@ -312,11 +330,13 @@ async function calculateSalary(filePath, fs, groupIntervalMinutes = 30, fileType
     console.log(`   Без задачи: ${stats.noTask}`);
     console.log(`   Не выполнено: ${stats.notCompleted}`);
     console.log(`   Неверный тип задачи: ${stats.wrongTaskType}`);
+    if (allowedCitySet) console.log(`   Не из города пользователя: ${stats.wrongCity}`);
     console.log(`   Без даты: ${stats.noDate}`);
     console.log(`   ✅ Добавлено операций: ${stats.added}`);
     
     if (operations.length === 0) {
-        throw new Error(`Нет выполненных операций. Статусы в файле: ${Array.from(stats.statusCounts.keys()).slice(0, 5).join(', ')}`);
+        const cityHint = allowedCitySet ? ` для городов: ${allowedCities.join(', ')}` : '';
+        throw new Error(`Нет выполненных операций${cityHint}. Статусы в файле: ${Array.from(stats.statusCounts.keys()).slice(0, 5).join(', ')}`);
     }
 
     // Сортируем операции
@@ -455,7 +475,7 @@ async function calculateSalary(filePath, fs, groupIntervalMinutes = 30, fileType
     }
     console.log(`\n💰 ОБЩАЯ СУММА: ${totalSumAll.toLocaleString()} ₽`);
 
-    return { employees, visits };
+    return { employees, visits, cityStats: { cityScope: allowedCities, filteredByCity: stats.wrongCity, unknownCity: stats.unknownCity } };
 }
 
 function generateSalaryReport(employees, sortedDates) {

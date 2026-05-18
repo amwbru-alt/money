@@ -3,6 +3,7 @@ const path = require('path');
 const { TextDecoder } = require('util');
 const { getPool, isDevFallbackEnabled } = require('./db');
 const csvService = require('./csvService');
+const { normalizeCityName } = require('./cityDirectory');
 
 const DATA_FILE = path.join(__dirname, '../data/nrp.json');
 const BASE_FILE = path.join(__dirname, '../data/nrp_base.json');
@@ -20,6 +21,7 @@ const CSV_HEADERS = [
     ['displayNumber', 'Номер аппарата'],
     ['placeName', 'Название'],
     ['address', 'Адрес'],
+    ['city', 'Город'],
     ['reason', 'Причина'],
     ['tracker', 'Трекер'],
     ['status', 'Статус'],
@@ -92,9 +94,9 @@ async function readNrpRecords({ includeDeleted = false } = {}) {
             const records = readJsonFile(DATA_FILE);
             return includeDeleted ? records : records.filter((record) => !record.deletedAt);
         }
-        
+
         const [rows] = await pool.query(includeDeleted ? 'SELECT * FROM nrp_records ORDER BY created_at DESC' : 'SELECT * FROM nrp_records WHERE deleted_at IS NULL ORDER BY created_at DESC');
-        
+
         return rows.map((row) => normalizeRecord({
             placeName: row.place_name,
             address: row.address,
@@ -145,6 +147,7 @@ async function saveNrpRecords(records) {
             r.displayNumber,
             r.placeName || '',
             r.address || '',
+            r.city || 'Москва',
             r.vendingType || '',
             r.cellsTotal || '',
             r.lastDisconnection || '',
@@ -167,8 +170,8 @@ async function saveNrpRecords(records) {
 
         await pool.query(
             `INSERT INTO nrp_records (
-                display_number, place_name, address, vending_type, cells_total, 
-                last_disconnection, days_offline, franchisee_name, b2b, reason, 
+                display_number, place_name, address, city, vending_type, cells_total,
+                last_disconnection, days_offline, franchisee_name, b2b, reason,
                 tracker, status, processing_status, report_date, is_new, is_important, is_tracker_task, is_observed, created_by, deleted_at, deleted_by
             ) VALUES ?`,
             [values]
@@ -223,6 +226,7 @@ function normalizeRecord(record) {
     return {
         placeName: (record.placeName || '').trim(),
         address: (record.address || '').trim(),
+        city: normalizeCityName(record.city || record.region || 'Москва'),
         displayNumber: (record.displayNumber || '').toString().trim(),
         vendingType: (record.vendingType || '').trim(),
         cellsTotal: (record.cellsTotal || '').toString().trim(),
@@ -292,6 +296,7 @@ function normalizeHeader(header) {
 const HEADER_ALIASES = {
     placeName: ['placename', 'place', 'name', 'название', 'место', 'заведение', 'точка'],
     address: ['address', 'адрес'],
+    city: ['city', 'город', 'регион', 'region'],
     displayNumber: ['displaynumber', 'номер', 'номераппарата', 'аппарат', 'станция'],
     vendingType: ['vendingtype', 'типаппарата', 'тип'],
     cellsTotal: ['cellstotal', 'всегоячеек', 'ячейки'],
@@ -439,8 +444,8 @@ function toCsv(records) {
 
 function buildNrpTemplate() {
     return csvService.csvTemplate(
-        ['display_number', 'place_name', 'address', 'reason', 'tracker', 'processing_status'],
-        [{ display_number: '12345', place_name: 'Название точки', address: 'Москва, улица 1', reason: 'Сервис', tracker: 'https://tracker.example/task', processing_status: 'new' }]
+        ['display_number', 'place_name', 'address', 'city', 'reason', 'tracker', 'processing_status'],
+        [{ display_number: '12345', place_name: 'Название точки', address: 'Москва, улица 1', city: 'Москва', reason: 'Сервис', tracker: 'https://tracker.example/task', processing_status: 'new' }]
     );
 }
 

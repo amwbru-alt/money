@@ -67,6 +67,7 @@
             <div class="settings-field"><label>Логин</label><input id="newLogin" required autocomplete="off"></div>
             <div class="settings-field"><label>Пароль</label><input id="newPassword" type="password" required autocomplete="new-password"></div>
             <div class="settings-field"><label>Роль</label><select id="newRole"></select></div>
+            <div class="settings-field"><label>Города</label><select id="newCityScope" multiple size="3"></select><small>Для администратора пустой список = все города</small></div>
             <button class="settings-btn app-mobile-action" type="submit">Добавить</button>
           </form>
           <div class="settings-message" id="settingsMessage" role="status" aria-live="polite"></div>
@@ -76,8 +77,8 @@
           <h2>Пользователи</h2>
           <div class="settings-table-wrap">
             <table class="settings-table users-settings-table">
-              <thead><tr><th>Логин</th><th>Роль</th><th>Права</th><th>Статус</th><th>Новый пароль</th><th>Действия</th></tr></thead>
-              <tbody id="usersBody"><tr><td colspan="6">Загрузка...</td></tr></tbody>
+              <thead><tr><th>Логин</th><th>Роль</th><th>Города</th><th>Права</th><th>Статус</th><th>Новый пароль</th><th>Действия</th></tr></thead>
+              <tbody id="usersBody"><tr><td colspan="7">Загрузка...</td></tr></tbody>
             </table>
           </div>
         </section>

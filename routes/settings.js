@@ -4,6 +4,7 @@ const { getSalarySettings, updateSalarySettings } = require('../services/salaryS
 const { listAuditLogs, logAudit } = require('../services/auditService');
 const { MODULES } = require('../config/modules');
 const { validateUserPayload } = require('../services/requestValidation');
+const { listCities } = require('../services/cityDirectory');
 
 const router = express.Router();
 
@@ -18,11 +19,15 @@ router.use(requireAdmin);
 
 router.get('/users', async (req, res) => {
   try {
-    res.json({ users: await listUsers(), roles: ROLES, permissions: PERMISSIONS, rolePermissions: ROLE_PERMISSIONS, modules: MODULES });
+    res.json({ users: await listUsers(), roles: ROLES, permissions: PERMISSIONS, rolePermissions: ROLE_PERMISSIONS, modules: MODULES, cities: listCities() });
   } catch (error) {
     console.error('❌ Error in GET /api/settings/users:', error.message);
     res.status(500).json({ error: error.message });
   }
+});
+
+router.get('/cities', async (_req, res) => {
+  res.json({ cities: listCities() });
 });
 
 router.post('/users', async (req, res) => {

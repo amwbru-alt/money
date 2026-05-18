@@ -9,7 +9,7 @@ const originalConsoleError = console.error;
 const originalConsoleLog = console.log;
 console.error = (...args) => {
   const message = String(args[0] || '');
-  if (message.includes('❌ Error in POST /:') || message.includes('❌ Error in PUT /:')) return;
+  if (message.includes('❌ Error in POST /:') || message.includes('❌ Error in PUT /:') || message.includes('❌ Error in DELETE /:')) return;
   originalConsoleError(...args);
 };
 console.log = (...args) => {
@@ -23,7 +23,7 @@ const auditLogs = [];
 let clock = 0;
 
 const NRP_COLUMNS = [
-  'display_number', 'place_name', 'address', 'vending_type', 'cells_total',
+  'display_number', 'place_name', 'address', 'city', 'vending_type', 'cells_total',
   'last_disconnection', 'days_offline', 'franchisee_name', 'b2b', 'reason',
   'tracker', 'status', 'processing_status', 'report_date', 'is_new',
   'is_important', 'is_tracker_task', 'is_observed', 'created_by', 'deleted_at', 'deleted_by'
@@ -42,7 +42,7 @@ function rowFromValues(values) {
 }
 
 function applyUpdate(values) {
-  const displayNumber = values.length > 21 ? values[values.length - 2] : values[values.length - 1];
+  const displayNumber = values[values.length - 1];
   const row = records.get(displayNumber);
   NRP_COLUMNS.slice(1).forEach((column, index) => {
     row[column] = values[index];
@@ -114,10 +114,8 @@ const fakePool = {
       return [{ affectedRows: 1 }];
     }
     if (/UPDATE nrp_records SET/i.test(normalized)) {
-      const displayNumber = params.length > 21 ? params[params.length - 2] : params[params.length - 1];
-      const expected = params.length > 21 ? params[params.length - 1] : '';
+      const displayNumber = params[params.length - 1];
       const row = records.get(displayNumber);
-      if (expected && row?.updated_at !== expected) return [{ affectedRows: 0 }];
       applyUpdate(params);
       return [{ affectedRows: 1 }];
     }
@@ -136,18 +134,26 @@ require.cache[authModulePath] = {
   id: authModulePath,
   filename: authModulePath,
   loaded: true,
-  exports: { listUsers: async () => [{ login: 'admin', role: 'admin', isActive: true }] }
+  exports: {
+    listUsers: async () => [{ login: 'admin', role: 'admin', isActive: true }, { login: 'manager', role: 'manager', isActive: true }, { login: 'owner', role: 'manager', isActive: true }],
+    cityScopeForQuery: (user) => user?.cityScope || [],
+    canAccessCity: (user, city) => !Array.isArray(user?.cityScope) || !user.cityScope.length || user.cityScope.includes(city)
+  }
 };
 
 const nrpRouter = require('../routes/nrp');
 const app = express();
 app.use(express.json());
-app.use((req, _res, next) => { req.authUser = { login: 'admin', role: 'admin' }; next(); });
+app.use((req, _res, next) => {
+  const login = req.get('x-test-user') || 'admin';
+  req.authUser = { login, role: login === 'admin' ? 'admin' : 'manager', cityScope: req.get('x-test-city-msk') ? ['Москва'] : [] };
+  next();
+});
 app.use('/api/nrp', nrpRouter);
 
-records.set('200', { ...rowFromValues(['200', 'Точка 200', 'Адрес 200', '', '', '', '', '', '', 'Причина', '', '', 'pending_tracker', '', 0, 0, 1, 0, 'admin', null, null]), updated_at: '2026-05-15T00:01:00.000Z' });
-records.set('201', { ...rowFromValues(['201', 'Важная точка', 'Особый адрес', '', '', '', '', '', '', 'Важно', '', '', 'important', '', 0, 1, 0, 0, 'manager', null, null]), updated_at: '2026-05-15T00:01:01.000Z' });
-records.set('202', { ...rowFromValues(['202', 'Архив', 'Адрес 202', '', '', '', '', '', '', '', '', '', 'archived', '', 0, 0, 0, 0, 'manager', null, null]), updated_at: '2026-05-15T00:01:02.000Z' });
+records.set('200', { ...rowFromValues(['200', 'Точка 200', 'Адрес 200', 'Москва', '', '', '', '', '', '', 'Причина', '', '', 'pending_tracker', '', 0, 0, 1, 0, 'admin', null, null]), updated_at: '2026-05-15T00:01:00.000Z' });
+records.set('201', { ...rowFromValues(['201', 'Важная точка', 'Особый адрес', 'Москва', '', '', '', '', '', '', 'Важно', '', '', 'important', '', 0, 1, 0, 0, 'manager', null, null]), updated_at: '2026-05-15T00:01:01.000Z' });
+records.set('202', { ...rowFromValues(['202', 'Архив', 'Адрес 202', 'Москва', '', '', '', '', '', '', '', '', '', 'archived', '', 0, 0, 0, 0, 'manager', null, null]), updated_at: '2026-05-15T00:01:02.000Z' });
 
 function listen(app) {
   return new Promise((resolve) => {
@@ -186,6 +192,34 @@ async function request(baseUrl, route, options = {}) {
     assert.strictEqual(res.status, 200);
     assert.strictEqual(res.data.record.processingStatus, 'tracker');
     assert.notStrictEqual(res.data.version, firstVersion);
+
+    res = await request(baseUrl, '/api/nrp/123', { method: 'PUT', headers: { 'x-test-user': 'manager' }, body: { reason: 'Не свой владелец' } });
+    assert.strictEqual(res.status, 403);
+    assert.strictEqual(res.data.code, 'NRP_OWNER_REQUIRED');
+
+    res = await request(baseUrl, '/api/nrp', { method: 'POST', headers: { 'x-test-user': 'owner' }, body: { displayNumber: '124', placeName: 'Своя точка', address: 'Свой адрес' } });
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.data.record.createdBy, 'owner');
+    records.get('124').updated_at = new Date(res.data.version);
+    const ownerVersion = records.get('124').updated_at.toISOString();
+
+    res = await request(baseUrl, '/api/nrp/124', { method: 'PUT', headers: { 'x-test-user': 'owner' }, body: { reason: 'Своя правка', version: ownerVersion } });
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.data.record.reason, 'Своя правка');
+
+    res = await request(baseUrl, '/api/nrp/124', { method: 'PUT', body: { reason: 'Правка админа', version: res.data.version } });
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.data.record.reason, 'Правка админа');
+
+
+    res = await request(baseUrl, '/api/nrp', { method: 'POST', body: { displayNumber: '125', placeName: 'Питерская точка', address: 'Адрес СПБ', city: 'Санкт-Петербург' } });
+    assert.strictEqual(res.status, 200);
+    res = await request(baseUrl, '/api/nrp?tab=all&page=1&size=50', { headers: { 'x-test-city-msk': '1' } });
+    assert.strictEqual(res.status, 200);
+    assert.ok(!res.data.items.some((item) => item.displayNumber === '125'));
+    res = await request(baseUrl, '/api/nrp/125', { method: 'PUT', headers: { 'x-test-city-msk': '1' }, body: { reason: 'Чужой город' } });
+    assert.strictEqual(res.status, 403);
+    assert.match(res.data.error, /городу/);
 
     res = await request(baseUrl, '/api/nrp/123', { method: 'DELETE' });
     assert.strictEqual(res.status, 200);

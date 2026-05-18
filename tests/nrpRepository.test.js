@@ -41,8 +41,8 @@ const repository = require('../services/nrpRepository');
   assert.ok(calls.includes('release'));
   assert.strictEqual(inserted.length, 1);
   assert.strictEqual(inserted[0][0], '101');
-  assert.strictEqual(inserted[0][12], 'tracker');
-  assert.strictEqual(inserted[0][18], 'admin');
+  assert.strictEqual(inserted[0][13], 'tracker');
+  assert.strictEqual(inserted[0][19], 'admin');
 })().then(() => {
   console.log('nrpRepository.test.js passed');
 }).catch((error) => {

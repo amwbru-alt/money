@@ -151,6 +151,7 @@ async function initDb() {
       display_number VARCHAR(128) PRIMARY KEY,
       place_name TEXT,
       address TEXT,
+      city VARCHAR(128) NOT NULL DEFAULT 'Москва',
       vending_type TEXT,
       cells_total VARCHAR(64),
       last_disconnection VARCHAR(128),
@@ -181,6 +182,11 @@ async function initDb() {
     const [appUserPermissionColumns] = await pool.query("SHOW COLUMNS FROM app_users LIKE 'permissions_json'");
     if (!appUserPermissionColumns.length) {
       await pool.query("ALTER TABLE app_users ADD COLUMN permissions_json JSON NULL AFTER role");
+    }
+
+    const [nrpCityColumns] = await pool.query("SHOW COLUMNS FROM nrp_records LIKE 'city'");
+    if (!nrpCityColumns.length) {
+      await pool.query("ALTER TABLE nrp_records ADD COLUMN city VARCHAR(128) NOT NULL DEFAULT 'Москва' AFTER address");
     }
 
     const [nrpProcessingStatusColumns] = await pool.query("SHOW COLUMNS FROM nrp_records LIKE 'processing_status'");

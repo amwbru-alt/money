@@ -24,6 +24,7 @@
   const apiJson = (url, options = {}) => window.apiClient.json(url, options);
   const getCurrentUser = () => apiJson('/api/me').catch(() => ({ user: null }));
   const logout = () => apiJson('/api/logout', { method: 'POST' }).catch(() => ({}));
+  const cityScopeLabel = (user) => { const cities = Array.isArray(user?.cityScope) ? user.cityScope.filter(Boolean) : []; return cities.length ? cities.join(', ') : 'Все города'; };
 
   function currentPage(){
     const dataPage = document.body?.dataset?.page;
@@ -132,7 +133,7 @@
       .then(({ user }) => {
         if (!user) return;
         document.querySelectorAll('[data-mobile-user-login]').forEach((el) => { el.textContent = user.login || 'Пользователь'; });
-        document.querySelectorAll('[data-mobile-user-role]').forEach((el) => { el.textContent = user.role || '—'; });
+        document.querySelectorAll('[data-mobile-user-role]').forEach((el) => { el.textContent = `${user.role || '—'} · ${cityScopeLabel(user)}`; });
       })
       .catch(() => {});
   }
