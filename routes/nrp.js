@@ -30,6 +30,29 @@ function sendNrpError(res, error, fileName = '') {
     res.status(status).json({ error: error.message, code: error.code, errors: [{ row: 0, column: 'file', value: fileName || '', reason: error.message }] });
 }
 
+
+function isNrpAdmin(req) {
+    return req.authUser?.role === 'admin';
+}
+
+function normalizeLoginValue(value) {
+    return String(value || '').trim();
+}
+
+function canEditNrpRecord(req, record) {
+    if (isNrpAdmin(req)) return true;
+    const login = normalizeLoginValue(req.authUser?.login);
+    return Boolean(login && normalizeLoginValue(record?.createdBy) === login);
+}
+
+function assertCanEditNrpRecord(req, record) {
+    if (canEditNrpRecord(req, record)) return;
+    const error = new Error('Можно редактировать только свои записи NRP');
+    error.status = 403;
+    error.code = 'NRP_OWNER_REQUIRED';
+    throw error;
+}
+
 function statusOf(record) {
     return record.processingStatus || (record.isObserved ? 'observed' : record.isImportant ? 'important' : record.isTrackerTask ? 'pending_tracker' : (record.tracker || '').trim() ? 'tracker' : 'new');
 }
@@ -176,6 +199,7 @@ router.put('/:displayNumber', async (req, res) => {
         if (!current) {
             return res.status(404).json({ error: 'Запись не найдена' });
         }
+        assertCanEditNrpRecord(req, current);
 
         const validation = validateCreateOrUpdateNrp({ ...current, ...(req.body || {}) }, { isUpdate: true });
         if (!validation.valid) {
@@ -202,6 +226,7 @@ router.delete('/:displayNumber', async (req, res) => {
         if (!before) {
             return res.status(404).json({ error: 'Запись не найдена' });
         }
+        assertCanEditNrpRecord(req, before);
         const deleted = await nrpRepository.softDeleteRecord(displayNumber, currentLogin(req));
         await logAudit({ entityType: 'nrp', entityId: displayNumber, action: 'soft_delete', createdBy: currentLogin(req), before, after: deleted });
         res.json({ success: true, record: deleted, version: deleted?.version });
@@ -216,6 +241,7 @@ router.post('/:displayNumber/restore', async (req, res) => {
         const displayNumber = (req.params.displayNumber || '').trim();
         const before = (await nrpRepository.listAllRecords({ sorted: false })).find((record) => record.displayNumber === displayNumber && record.deletedAt);
         if (!before) return res.status(404).json({ error: 'Удаленная запись не найдена' });
+        assertCanEditNrpRecord(req, before);
         const restored = await nrpRepository.restoreRecord(displayNumber);
         await logAudit({ entityType: 'nrp', entityId: displayNumber, action: 'restore', createdBy: currentLogin(req), before, after: restored });
         res.json({ success: true, record: restored, version: restored?.version });

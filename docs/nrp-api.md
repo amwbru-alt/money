@@ -38,9 +38,9 @@ Response:
 ## Mutating endpoints
 
 - `POST /api/nrp` creates one record and returns `{ success, record, version }`.
-- `PUT /api/nrp/:displayNumber` updates one record and returns `{ success, record, version }`.
-- `DELETE /api/nrp/:displayNumber` soft-deletes one record and returns `{ success, record, version }`.
-- `POST /api/nrp/:displayNumber/restore` restores one soft-deleted record and returns `{ success, record, version }`.
+- `PUT /api/nrp/:displayNumber` updates one record and returns `{ success, record, version }`. Only admins or the user in `createdBy` (record owner) may update an NRP record.
+- `DELETE /api/nrp/:displayNumber` soft-deletes one record and returns `{ success, record, version }`. The same owner/admin rule applies.
+- `POST /api/nrp/:displayNumber/restore` restores one soft-deleted record and returns `{ success, record, version }`. The same owner/admin rule applies.
 
 For optimistic locking, send `version`, `updatedAt`, or `If-Match` on `PUT`. A stale version returns HTTP `409` and `code: "NRP_VERSION_CONFLICT"`.
 

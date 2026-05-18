@@ -9,7 +9,7 @@ const originalConsoleError = console.error;
 const originalConsoleLog = console.log;
 console.error = (...args) => {
   const message = String(args[0] || '');
-  if (message.includes('❌ Error in POST /:') || message.includes('❌ Error in PUT /:')) return;
+  if (message.includes('❌ Error in POST /:') || message.includes('❌ Error in PUT /:') || message.includes('❌ Error in DELETE /:')) return;
   originalConsoleError(...args);
 };
 console.log = (...args) => {
@@ -136,13 +136,17 @@ require.cache[authModulePath] = {
   id: authModulePath,
   filename: authModulePath,
   loaded: true,
-  exports: { listUsers: async () => [{ login: 'admin', role: 'admin', isActive: true }] }
+  exports: { listUsers: async () => [{ login: 'admin', role: 'admin', isActive: true }, { login: 'manager', role: 'manager', isActive: true }, { login: 'owner', role: 'manager', isActive: true }] }
 };
 
 const nrpRouter = require('../routes/nrp');
 const app = express();
 app.use(express.json());
-app.use((req, _res, next) => { req.authUser = { login: 'admin', role: 'admin' }; next(); });
+app.use((req, _res, next) => {
+  const login = req.get('x-test-user') || 'admin';
+  req.authUser = { login, role: login === 'admin' ? 'admin' : 'manager' };
+  next();
+});
 app.use('/api/nrp', nrpRouter);
 
 records.set('200', { ...rowFromValues(['200', 'Точка 200', 'Адрес 200', '', '', '', '', '', '', 'Причина', '', '', 'pending_tracker', '', 0, 0, 1, 0, 'admin', null, null]), updated_at: '2026-05-15T00:01:00.000Z' });
@@ -186,6 +190,23 @@ async function request(baseUrl, route, options = {}) {
     assert.strictEqual(res.status, 200);
     assert.strictEqual(res.data.record.processingStatus, 'tracker');
     assert.notStrictEqual(res.data.version, firstVersion);
+
+    res = await request(baseUrl, '/api/nrp/123', { method: 'PUT', headers: { 'x-test-user': 'manager' }, body: { reason: 'Не свой владелец' } });
+    assert.strictEqual(res.status, 403);
+    assert.strictEqual(res.data.code, 'NRP_OWNER_REQUIRED');
+
+    res = await request(baseUrl, '/api/nrp', { method: 'POST', headers: { 'x-test-user': 'owner' }, body: { displayNumber: '124', placeName: 'Своя точка', address: 'Свой адрес' } });
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.data.record.createdBy, 'owner');
+    const ownerVersion = res.data.version;
+
+    res = await request(baseUrl, '/api/nrp/124', { method: 'PUT', headers: { 'x-test-user': 'owner' }, body: { reason: 'Своя правка', version: ownerVersion } });
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.data.record.reason, 'Своя правка');
+
+    res = await request(baseUrl, '/api/nrp/124', { method: 'PUT', body: { reason: 'Правка админа', version: res.data.version } });
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.data.record.reason, 'Правка админа');
 
     res = await request(baseUrl, '/api/nrp/123', { method: 'DELETE' });
     assert.strictEqual(res.status, 200);
