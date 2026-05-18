@@ -1,19 +1,19 @@
 const { parseCsvBuffer } = require('./csvService');
 const { cityKey } = require('./cityDirectory');
+const { readPolygon, pointInPolygonGeometry } = require('./heatmapService');
 
 const SLA_RULES = [
-  { totalCells: 48, refillEmpty: 10 },
-  { totalCells: 24, refillEmpty: 4 },
-  { totalCells: 18, refillEmpty: 4 },
-  { totalCells: 16, refillEmpty: 4 },
-  { totalCells: 12, refillEmpty: 4 },
-  { totalCells: 8, refillEmpty: 2 },
-  { totalCells: 6, refillEmpty: 2 },
+  { totalCells: 48, refillEmpty: 10, roundedSlaAtRule: 80 },
+  { totalCells: 24, refillEmpty: 4, roundedSlaAtRule: 85 },
+  { totalCells: 18, refillEmpty: 4, roundedSlaAtRule: 80 },
+  { totalCells: 16, refillEmpty: 4, roundedSlaAtRule: 75 },
+  { totalCells: 12, refillEmpty: 4, roundedSlaAtRule: 70 },
+  { totalCells: 8, refillEmpty: 2, roundedSlaAtRule: 75 },
+  { totalCells: 6, refillEmpty: 2, roundedSlaAtRule: 70 },
 ].map((rule) => ({
   ...rule,
   occupiedAtRule: rule.totalCells - rule.refillEmpty,
-  actualSlaAtRule: ((rule.totalCells - rule.refillEmpty) / rule.totalCells) * 100,
-  roundedSlaAtRule: roundSla(((rule.totalCells - rule.refillEmpty) / rule.totalCells) * 100),
+  actualSlaAtRule: Number((((rule.totalCells - rule.refillEmpty) / rule.totalCells) * 100).toFixed(2)),
 }));
 
 function roundSla(value) {
@@ -35,6 +35,15 @@ function findColumn(headers, patterns, fallback = -1) {
   const normalized = headers.map(normalizeHeader);
   const index = normalized.findIndex((header) => patterns.some((pattern) => pattern.test(header)));
   return index >= 0 ? index : fallback;
+}
+
+function findOptionalColumns(headers, patterns, limit = 3) {
+  const normalized = headers.map(normalizeHeader);
+  return normalized
+    .map((header, index) => ({ header, index }))
+    .filter(({ header }) => patterns.some((pattern) => pattern.test(header)))
+    .map(({ index }) => index)
+    .slice(0, limit);
 }
 
 function parseNumber(value) {
@@ -64,13 +73,17 @@ function colorForStatus(status) {
 function buildAvailabilityMapFromBuffer(buffer, options = {}) {
   const parsed = parseCsvBuffer(buffer, { headers: true });
   const headers = parsed.headers || [];
-  const latIdx = findColumn(headers, [/^lat$/, /latitude/, /широт/]);
-  const lonIdx = findColumn(headers, [/^lon$/, /^lng$/, /longitude/, /долгот/]);
-  const totalIdx = findColumn(headers, [/аппарат.*яч/, /яч.*аппарат/, /всего.*яч/, /кол.*яч/, /total.*cell/, /cells.*total/, /^ячейки$/]);
-  const emptyIdx = findColumn(headers, [/пуст/, /empty/, /free/]);
-  const occupiedIdx = findColumn(headers, [/занят/, /occupied/, /busy/, /пол.*яч/]);
+  const latIdx = findColumn(headers, [/^lat$/, /^latitude$/, /широт/, /координат.*lat/, /координат.*шир/]);
+  const lonIdx = findColumn(headers, [/^lon$/, /^lng$/, /^longitude$/, /долгот/, /координат.*lon/, /координат.*lng/, /координат.*дол/]);
+  const totalIdx = findColumn(headers, [/аппарат.*яч/, /яч.*аппарат/, /всего.*яч/, /кол.*яч/, /total.*cell/, /cells.*total/, /^ячейки$/, /^cell/]);
+  const emptyIdx = findColumn(headers, [/^пуст/, /пуст.*яч/, /empty/, /free/]);
+  const occupiedIdx = findColumn(headers, [/^занят/, /занят.*яч/, /occupied/, /busy/, /пол.*яч/]);
   const cityIdx = findColumn(headers, [/город/, /city/, /регион/]);
-  const titleIdx = findColumn(headers, [/адрес/, /локац/, /точк/, /place/, /address/, /name/]);
+  const titleIdx = findColumn(headers, [/адрес/, /локац/, /точк/, /place/, /address/, /^name$/, /назван/]);
+  const displayColumnIndexes = findOptionalColumns(headers, [/адрес/, /локац/, /точк/, /place/, /address/, /^name$/, /назван/, /район/, /кластер/], 4);
+  const polygon = readPolygon(String(options.polygon || ''), options.polygonsDir);
+  const selectedPolygon = polygon?.name || '';
+  const selectedPolygonGeometry = polygon?.geometry || null;
 
   const missingColumns = [];
   if (latIdx < 0) missingColumns.push('координата: широта / lat');
@@ -119,8 +132,11 @@ function buildAvailabilityMapFromBuffer(buffer, options = {}) {
       const safeOccupied = clamp(occupiedCells, 0, totalCells);
       const actualSla = totalCells ? (safeOccupied / totalCells) * 100 : 0;
       const roundedSla = roundSla(actualSla);
+      if (!pointInPolygonGeometry(lon, lat, selectedPolygonGeometry)) return;
+
       const status = statusFor({ totalCells, emptyCells: safeEmpty, occupiedCells: safeOccupied });
       const rule = SLA_RULES.find((item) => item.totalCells === totalCells) || null;
+      const displayFields = displayColumnIndexes.map((index) => ({ name: headers[index], value: String(values[index] || '').trim() })).filter((item) => item.value);
 
       points.push({
         row: row.rowNumber,
@@ -132,7 +148,8 @@ function buildAvailabilityMapFromBuffer(buffer, options = {}) {
         emptyCells: safeEmpty,
         occupiedCells: safeOccupied,
         actualSla: Number(actualSla.toFixed(2)),
-        roundedSla,
+        roundedSla: rule?.roundedSlaAtRule ?? roundedSla,
+        displayFields,
         ruleEmpty: rule?.refillEmpty ?? null,
         ruleRoundedSla: rule?.roundedSlaAtRule ?? null,
         status: status.status,
@@ -166,6 +183,8 @@ function buildAvailabilityMapFromBuffer(buffer, options = {}) {
     points,
     stats,
     rules: SLA_RULES,
+    selectedPolygon,
+    selectedPolygonGeometry,
     cityScope: allowedCities,
     cityStats,
   };

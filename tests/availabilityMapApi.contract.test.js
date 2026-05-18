@@ -22,7 +22,11 @@ async function request(baseUrl, route, options = {}) {
   try {
     let res = await request(`http://127.0.0.1:${server.address().port}`, '/api/availability-map/criteria');
     assert.strictEqual(res.status, 200);
-    assert.ok(res.data.rules.some((rule) => rule.totalCells === 48 && rule.refillEmpty === 10));
+    assert.ok(res.data.rules.some((rule) => rule.totalCells === 48 && rule.refillEmpty === 10 && rule.roundedSlaAtRule === 80));
+
+    res = await request(`http://127.0.0.1:${server.address().port}`, '/api/availability-map/polygons');
+    assert.strictEqual(res.status, 200);
+    assert.ok(Array.isArray(res.data.polygons));
 
     const form = new FormData();
     form.append('file', new Blob(['lat;lon;Аппаратов / ячеек;Пустых;Город\n55.75;37.61;48;10;Москва\n59.93;30.31;8;2;Санкт-Петербург'], { type: 'text/csv' }), 'availability.csv');

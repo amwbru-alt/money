@@ -41,7 +41,11 @@ function rgba(hex, opacity) {
 }
 
 function pointBalloon(point) {
-  return `<strong>${escapeAvailabilityHtml(point.label)}</strong><br>` +
+  const title = point.title ? `<strong>${escapeAvailabilityHtml(point.title)}</strong><br>` : '';
+  const fields = (point.displayFields || []).map((field) => `${escapeAvailabilityHtml(field.name)}: ${escapeAvailabilityHtml(field.value)}`).join('<br>');
+  const fieldsHtml = fields ? `${fields}<br>` : '';
+  const city = point.city ? `Город: ${escapeAvailabilityHtml(point.city)}<br>` : '';
+  return `${title}<strong>${escapeAvailabilityHtml(point.label)}</strong><br>${fieldsHtml}${city}` +
     `Всего ячеек: ${point.totalCells}<br>` +
     `Пустых: ${point.emptyCells}<br>` +
     `Занятых: ${point.occupiedCells}<br>` +
@@ -74,6 +78,14 @@ function renderAvailabilityLegend(data) {
     <span><b>Округлённый SLA:</b> ${stats.roundedSla || 0}</span>`;
 }
 
+function buildPolygonObjects(geometry) {
+  if (!geometry || !geometry.coordinates || typeof ymaps === 'undefined') return [];
+  const toLatLon = (ring) => ring.map((coord) => [Number(coord[1]), Number(coord[0])]);
+  if (geometry.type === 'Polygon') return [new ymaps.Polygon((geometry.coordinates || []).map(toLatLon), {}, { fillColor: 'rgba(30,152,255,0.10)', strokeColor: '#1e98ff', strokeWidth: 2 })];
+  if (geometry.type === 'MultiPolygon') return (geometry.coordinates || []).map((poly) => new ymaps.Polygon((poly || []).map(toLatLon), {}, { fillColor: 'rgba(30,152,255,0.10)', strokeColor: '#1e98ff', strokeWidth: 2 }));
+  return [];
+}
+
 function drawAvailabilityMap(data) {
   lastAvailabilityData = data;
   ymaps.ready(() => {
@@ -81,6 +93,7 @@ function drawAvailabilityMap(data) {
       availabilityMap = new ymaps.Map('availabilityMap', { center: [55.751244, 37.618423], zoom: 10, controls: ['zoomControl', 'fullscreenControl'] });
     }
     availabilityMap.geoObjects.removeAll();
+    buildPolygonObjects(data.selectedPolygonGeometry).forEach((polygon) => availabilityMap.geoObjects.add(polygon));
     const coords = [];
     (data.points || []).forEach((point) => {
       coords.push([point.lat, point.lon]);
@@ -108,11 +121,13 @@ async function buildAvailabilityMap() {
   }
   const form = new FormData();
   form.append('file', file);
+  const polygon = document.getElementById('availabilityPolygonSelect')?.value || '';
+  if (polygon) form.append('polygon', polygon);
   const button = document.getElementById('buildAvailabilityBtn');
   if (button) button.disabled = true;
   setAvailabilityStatus('Разбираем файл и строим цветовую карту...', 'loading');
   try {
-    const data = await availabilityApiJson('/api/availability-map/preview', { method: 'POST', body: form });
+    const data = await availabilityApiJson('/api/availability-map/preview', { method: 'POST', body: form, timeout: 120000 });
     drawAvailabilityMap(data);
   } catch (error) {
     setAvailabilityStatus(error.message || 'Не удалось построить карту', 'error');
@@ -123,15 +138,30 @@ async function buildAvailabilityMap() {
 
 function resetAvailabilityMap() {
   document.getElementById('availabilityFile').value = '';
+  const polygonSelect = document.getElementById('availabilityPolygonSelect');
+  if (polygonSelect) polygonSelect.value = '';
   if (availabilityMap) availabilityMap.geoObjects.removeAll();
   lastAvailabilityData = null;
   renderAvailabilityLegend({ stats: {} });
   setAvailabilityStatus('Прикрепите файл с координатами, количеством всех ячеек и пустых ячеек.');
 }
 
+async function loadAvailabilityPolygons() {
+  const select = document.getElementById('availabilityPolygonSelect');
+  if (!select) return;
+  try {
+    const data = await availabilityApiJson('/api/availability-map/polygons');
+    const current = select.value;
+    select.innerHTML = '<option value="">Все полигоны</option>' + (data.polygons || []).map((name) => `<option value="${escapeAvailabilityHtml(name)}">${escapeAvailabilityHtml(name)}</option>`).join('');
+    if (current) select.value = current;
+  } catch (_) {}
+}
+
 function initAvailabilityMap() {
+  loadAvailabilityPolygons();
   document.getElementById('buildAvailabilityBtn')?.addEventListener('click', buildAvailabilityMap);
   document.getElementById('availabilityFile')?.addEventListener('change', buildAvailabilityMap);
+  document.getElementById('availabilityPolygonSelect')?.addEventListener('change', () => { if (lastAvailabilityData || document.getElementById('availabilityFile')?.files?.[0]) buildAvailabilityMap(); });
   document.getElementById('resetAvailabilityBtn')?.addEventListener('click', resetAvailabilityMap);
 }
 
