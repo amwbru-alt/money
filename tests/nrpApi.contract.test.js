@@ -198,7 +198,8 @@ async function request(baseUrl, route, options = {}) {
     res = await request(baseUrl, '/api/nrp', { method: 'POST', headers: { 'x-test-user': 'owner' }, body: { displayNumber: '124', placeName: 'Своя точка', address: 'Свой адрес' } });
     assert.strictEqual(res.status, 200);
     assert.strictEqual(res.data.record.createdBy, 'owner');
-    const ownerVersion = res.data.version;
+    records.get('124').updated_at = new Date(res.data.version);
+    const ownerVersion = records.get('124').updated_at.toISOString();
 
     res = await request(baseUrl, '/api/nrp/124', { method: 'PUT', headers: { 'x-test-user': 'owner' }, body: { reason: 'Своя правка', version: ownerVersion } });
     assert.strictEqual(res.status, 200);

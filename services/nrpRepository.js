@@ -305,11 +305,11 @@ async function updateRecord(displayNumber, patch, { expectedVersion = '', includ
   assertExpectedVersion(current, expectedVersion);
   const updated = normalizeRecord({ ...current, ...patch, displayNumber: normalizedDisplayNumber });
   const assignments = NRP_COLUMNS.slice(1).map((column) => `${column} = ?`).join(', ');
-  const expected = String(expectedVersion || '').replace(/^W\//, '').replace(/^"|"$/g, '').trim();
-  const whereVersion = expected ? ' AND updated_at = ?' : '';
-  const params = [...recordValues(updated).slice(1), normalizedDisplayNumber, ...(expected ? [expected] : [])];
-  const [result] = await pool.query(`UPDATE nrp_records SET ${assignments} WHERE display_number = ?${whereVersion}`, params);
-  if (expected && result?.affectedRows === 0) throw new NrpConflictError('Запись была изменена другим пользователем. Обновите данные и повторите действие.');
+  // Validate the optimistic-lock token against the freshly loaded record above,
+  // but do not reuse the ISO token in SQL. MySQL may return updated_at as a Date
+  // and reject the same instant when it is sent back as an ISO string, causing
+  // false 409 conflicts for the owner/admin who just opened the edit form.
+  await pool.query(`UPDATE nrp_records SET ${assignments} WHERE display_number = ?`, [...recordValues(updated).slice(1), normalizedDisplayNumber]);
   return includeDeleted ? queryAny(pool, normalizedDisplayNumber) : queryActive(pool, normalizedDisplayNumber);
 }
 
