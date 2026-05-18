@@ -1991,3 +1991,11 @@ textarea:focus,
   .finance-mobile-table select{width:100%;min-width:0}
   .finance-empty-row td::before{content:''}
 }
+.availability-map-wrap .availability-file-control{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:800;min-width:280px}
+.availability-map-wrap .availability-file-control input{font-size:12px}
+#availabilityMap{height:75vh;border-radius:16px;border:1px solid var(--border-color);background:#fff}
+.availability-dot{font-size:18px;line-height:1}
+.availability-dot-green{color:#22c55e}.availability-dot-yellow{color:#facc15}.availability-dot-blue{color:#2563eb}.availability-dot-red{color:#ef4444}
+.availability-legend span{align-items:center}
+@media(max-width:768px){#availabilityMap{height:65vh}.availability-map-wrap .availability-file-control{min-width:100%;flex:1 1 100%}}
+.availability-criteria{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.availability-criteria span{border:1px solid var(--border-color);border-radius:999px;padding:4px 8px;background:#fff;font-size:12px;font-weight:800;color:var(--text-secondary)}

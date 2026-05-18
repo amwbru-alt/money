@@ -142,7 +142,7 @@ async function hasSessionAuth(req) {
 function moduleForPath(pathname) {
     if (pathname.startsWith('/uploads/report-form')) return 'reportForms';
     if (pathname.startsWith('/api/nrp') || pathname === '/nrp' || pathname === '/nrp.html') return 'nrp';
-    if (pathname.startsWith('/api/heatmap') || pathname === '/heatmap' || pathname === '/heatmap.html') return 'heatmap';
+    if (pathname.startsWith('/api/heatmap') || pathname === '/heatmap' || pathname === '/heatmap.html' || pathname.startsWith('/api/availability-map') || pathname === '/availability-map' || pathname === '/availability-map.html') return 'heatmap';
     if (pathname.startsWith('/api/bookings') || pathname === '/' || pathname === '/index.html' || pathname === '/schedule' || pathname === '/schedule.html') return 'slots';
     if (pathname.startsWith('/api/salary') || pathname === '/salary' || pathname === '/salary.html') return 'salary';
     if (pathname.startsWith('/api/compensations') || pathname === '/compensations' || pathname === '/compensations.html') return 'compensations';
@@ -405,6 +405,10 @@ app.get('/settings', requireAdminPage, (req, res) => {
 
 app.get('/heatmap', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'heatmap.html'));
+});
+
+app.get('/availability-map', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'availability-map.html'));
 });
 
 app.get('/report-form', (req, res) => {

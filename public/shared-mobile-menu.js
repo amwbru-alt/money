@@ -7,6 +7,7 @@
       { page: 'tasks', label: 'Задачи', path: '/tasks', icon: '☑' },
       { page: 'nrp', label: 'NRP', path: '/nrp', icon: '▤' },
       { page: 'heatmap', label: 'Теплокарта', path: '/heatmap', icon: '◉' },
+      { page: 'availability-map', label: 'Карта SLA', path: '/availability-map', icon: '◌' },
     ] },
     { title: 'Управление', items: [
       { page: 'compensations', label: 'Компенсации', path: '/compensations', icon: '＋' },

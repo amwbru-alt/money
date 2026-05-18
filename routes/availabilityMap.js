@@ -1,0 +1,23 @@
+const express = require('express');
+const multer = require('multer');
+const { buildAvailabilityMapFromBuffer, SLA_RULES } = require('../services/availabilityMapService');
+const { cityScopeForQuery } = require('../services/authService');
+const { timeAsyncOperation } = require('../services/observability');
+
+const router = express.Router();
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024 } });
+
+router.get('/criteria', (_req, res) => {
+  res.json({ rules: SLA_RULES });
+});
+
+router.post('/preview', upload.single('file'), async (req, res) => timeAsyncOperation('availability_map.preview', async () => {
+  if (!req.file?.buffer) return res.status(400).json({ error: 'Прикрепите CSV/XLS-export файл' });
+  const data = buildAvailabilityMapFromBuffer(req.file.buffer, { allowedCities: cityScopeForQuery(req.authUser) });
+  if (!data.success) {
+    return res.status(400).json({ error: data.missingColumns.length ? `Не найдены колонки: ${data.missingColumns.join(', ')}` : 'Нет валидных строк для карты', ...data });
+  }
+  return res.json({ ...data, fileName: req.file.originalname || 'upload.csv' });
+}, { requestId: req.requestId, fileName: req.file?.originalname || '', bytes: req.file?.size || 0 }));
+
+module.exports = router;
