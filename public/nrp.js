@@ -581,9 +581,21 @@ function bindReasonSelect(selectId, otherId) {
 
 async function addManual(isDesktop = false) {
     const prefix = isDesktop ? 'Desktop' : '';
-    const displayNumber = document.getElementById(`displayNumber${prefix}`).value;
+    const displayNumberRaw = document.getElementById(`displayNumber${prefix}`).value;
+    const displayNumber = String(displayNumberRaw || '').replace(/\s+/g, '').replace(/^#/, '');
     if (!displayNumber) {
         AppUI.notify('Номер аппарата обязателен', 'warning');
+        return;
+    }
+
+    const placeName = document.getElementById(`placeName${prefix}`).value;
+    const address = document.getElementById(`address${prefix}`).value;
+    if (!placeName.trim() || !address.trim()) {
+        AppUI.notify('Название точки и адрес обязательны', 'warning');
+        return;
+    }
+    if (!/^\d+$/.test(displayNumber)) {
+        AppUI.notify('Номер аппарата должен содержать только цифры', 'warning');
         return;
     }
 
@@ -597,9 +609,9 @@ async function addManual(isDesktop = false) {
     await apiJson('/api/nrp', {
         method: 'POST',
         body: JSON.stringify({
-            placeName: document.getElementById(`placeName${prefix}`).value,
-            displayNumber: displayNumber,
-            address: document.getElementById(`address${prefix}`).value,
+            placeName,
+            displayNumber,
+            address,
             reason: finalReason,
             tracker: trackerValue,
             status: selectedStatus,
