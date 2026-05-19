@@ -29,6 +29,19 @@ function parseRows(filePath) {
   return parseCsvText(text, { headers: false }).rows.map((r) => r.values || []);
 }
 
+
+function parseRowsWithHeaders(filePath) {
+  const text = decodeCsvBuffer(fs.readFileSync(filePath));
+  const parsed = parseCsvText(text, { headers: true });
+  return { headers: parsed.headers || [], rows: parsed.rows || [] };
+}
+
+function findHeaderIndex(headers, patterns, fallback = -1) {
+  const normalized = (headers || []).map((value) => String(value || '').trim().toLowerCase());
+  const idx = normalized.findIndex((value) => patterns.some((pattern) => pattern.test(value)));
+  return idx >= 0 ? idx : fallback;
+}
+
 function normalizeNum(v) { return String(v || '').trim().replace(',', '.'); }
 function cityKey(v) { return String(v || '').trim().toLowerCase(); }
 
@@ -93,13 +106,29 @@ function buildOperationsHeatmap(fileName = '', options = {}) {
   });
 
   const coords = new Map();
-  vendingRows.forEach((cells) => {
-    const n = String(cells[2] || '').trim();
-    const lat = Number(normalizeNum(cells[20]));
-    const lon = Number(normalizeNum(cells[21]));
-    if (!n || Number.isNaN(lat) || Number.isNaN(lon)) return;
-    coords.set(n, { lat, lon });
-  });
+  const vendingsParsed = parseRowsWithHeaders(vendingsFile);
+  const displayNumberIdx = findHeaderIndex(vendingsParsed.headers, [/displaynumber/, /номер.*аппарат/, /^id.*вендинг/, /^machine/], -1);
+  const latitudeIdx = findHeaderIndex(vendingsParsed.headers, [/locationlatitude/, /широт/, /latitude/], -1);
+  const longitudeIdx = findHeaderIndex(vendingsParsed.headers, [/locationlongitude/, /долгот/, /longitude/], -1);
+  const canUseHeaderMode = vendingsParsed.rows.length && displayNumberIdx >= 0 && latitudeIdx >= 0 && longitudeIdx >= 0;
+  if (canUseHeaderMode) {
+    vendingsParsed.rows.forEach((row) => {
+      const cells = row.values || [];
+      const n = String(cells[displayNumberIdx] || '').trim();
+      const lat = Number(normalizeNum(cells[latitudeIdx]));
+      const lon = Number(normalizeNum(cells[longitudeIdx]));
+      if (!n || Number.isNaN(lat) || Number.isNaN(lon)) return;
+      coords.set(n, { lat, lon });
+    });
+  } else {
+    vendingRows.forEach((cells) => {
+      const n = String(cells[2] || '').trim();
+      const lat = Number(normalizeNum(cells[20]));
+      const lon = Number(normalizeNum(cells[21]));
+      if (!n || Number.isNaN(lat) || Number.isNaN(lon)) return;
+      coords.set(n, { lat, lon });
+    });
+  }
 
   const allPoints = [];
   aggregated.forEach((machineData, displayNumber) => {
