@@ -27,6 +27,9 @@ assert.ok(js.includes('Нет SLA-данных по выбранному гор�
 assert.ok(js.includes('/api/settings/cities'));
 assert.ok(js.includes("form.append('city', city)"));
 assert.ok(html.includes('id="availabilityCitySelect"'));
+assert.ok(js.includes('debug: ${Object.entries'));
+assert.ok(js.includes("form.append('debug', 'true')"));
+assert.ok(html.includes('id="availabilityDebug"'));
 assert.ok(js.includes("form.append('polygon', polygon)"));
 assert.ok(js.includes('buildPolygonObjects(data.selectedPolygonGeometry)'));
 assert.ok(js.includes('timeout: 120000'));

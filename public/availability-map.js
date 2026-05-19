@@ -125,6 +125,7 @@ async function buildAvailabilityMap() {
   const city = document.getElementById('availabilityCitySelect')?.value || '';
   if (polygon) form.append('polygon', polygon);
   if (city) form.append('city', city);
+  if (document.getElementById('availabilityDebug')?.checked) form.append('debug', 'true');
   const button = document.getElementById('buildAvailabilityBtn');
   if (button) button.disabled = true;
   setAvailabilityStatus('Разбираем файл и строим цветовую карту...', 'loading');
@@ -132,7 +133,10 @@ async function buildAvailabilityMap() {
     const data = await availabilityApiJson('/api/availability-map/preview', { method: 'POST', body: form, timeout: 120000 });
     if (!data.parsedPoints) {
       renderAvailabilityLegend({ stats: {} });
-      setAvailabilityStatus('Нет SLA-данных по выбранному городу', 'warning');
+      const debugText = data?.debug?.skippedReasonStats
+        ? ` (debug: ${Object.entries(data.debug.skippedReasonStats).map(([k, v]) => `${k}=${v}`).join(', ')})`
+        : '';
+      setAvailabilityStatus(`Нет SLA-данных по выбранному городу${debugText}`, 'warning');
       if (availabilityMap) availabilityMap.geoObjects.removeAll();
       return;
     }

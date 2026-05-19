@@ -26,7 +26,7 @@ router.post('/preview', upload.single('file'), async (req, res) => timeAsyncOper
   const debug = String(req.body?.debug || '').toLowerCase() === 'true';
   const data = buildAvailabilityMapFromBuffer(req.file.buffer, { allowedCities, polygon: String(req.body?.polygon || ''), debug });
   if (!data.success) {
-    return res.status(400).json({ error: data.missingColumns.length ? `Не найдены колонки: ${data.missingColumns.join(', ')}` : 'Нет валидных строк для карты', ...data });
+    return res.status(400).json({ error: `Не найдены колонки: ${data.missingColumns.join(', ')}`, ...data });
   }
   await logAudit({ entityType: 'availability_map', entityId: 'preview', action: 'preview_upload', createdBy: req.authUser?.login || '', after: { fileName: req.file.originalname || 'upload.csv', selectedCity, cityScope: allowedCities, cityStats: data.cityStats, parsedPoints: data.parsedPoints } });
   return res.json({ ...data, fileName: req.file.originalname || 'upload.csv', selectedCity });

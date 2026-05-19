@@ -36,3 +36,5 @@ console.log('availabilityMapService.test.js passed');
 const debugData = buildAvailabilityMapFromBuffer(Buffer.from('LocationLatitude;LocationLongitude;CellsTotal;FreeCellsCount;Город\n1;1;48;10;\n200;30;48;10;Москва'), { allowedCities: ['Москва'], debug: 'true' });
 assert.strictEqual(debugData.debug.skippedReasonStats.unknown_city, 1);
 assert.strictEqual(debugData.debug.skippedReasonStats.invalid_row, 1);
+assert.strictEqual(debugData.success, true);
+assert.strictEqual(debugData.parsedPoints, 0);

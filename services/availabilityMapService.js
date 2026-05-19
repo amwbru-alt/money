@@ -379,7 +379,7 @@ function buildAvailabilityMapFromBuffer(buffer, options = {}) {
   stats.roundedSla = roundSla(stats.actualSla);
 
   return {
-    success: !missingColumns.length && points.length > 0,
+    success: !missingColumns.length,
 
     delimiter: parsed.delimiter,
     headers,

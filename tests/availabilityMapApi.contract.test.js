@@ -43,6 +43,14 @@ async function request(baseUrl, route, options = {}) {
     res = await request(`http://127.0.0.1:${server.address().port}`, '/api/availability-map/preview', { method: 'POST', body: forbiddenForm });
     assert.strictEqual(res.status, 403);
 
+    const debugForm = new FormData();
+    debugForm.append('file', new Blob(['LocationLatitude;LocationLongitude;CellsTotal;FreeCellsCount;Город\n59.93;30.31;8;2;Санкт-Петербург'], { type: 'text/csv' }), 'availability.csv');
+    debugForm.append('debug', 'true');
+    res = await request(`http://127.0.0.1:${server.address().port}`, '/api/availability-map/preview', { method: 'POST', body: debugForm });
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.data.parsedPoints, 0);
+    assert.ok(res.data.debug && res.data.debug.skippedReasonStats);
+
   } finally {
     server.close();
   }
