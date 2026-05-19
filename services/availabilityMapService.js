@@ -235,6 +235,8 @@ function buildAvailabilityMapFromBuffer(buffer, options = {}) {
 
   const errors = [];
   const points = [];
+  const skippedReasonStats = { city_scope: 0, unknown_city: 0, outside_polygon: 0, invalid_row: 0 };
+  const debug = options.debug === true || String(options.debug || '').toLowerCase() === 'true';
 
   if (!missingColumns.length) {
     parsed.rows.forEach((row) => {
@@ -244,10 +246,12 @@ function buildAvailabilityMapFromBuffer(buffer, options = {}) {
 
       if (!city && cityIdx >= 0) {
         cityStats.unknownCity += 1;
+        skippedReasonStats.unknown_city += 1;
       }
 
       if (allowedCitySet && !allowedCitySet.has(cityKey(city))) {
         cityStats.filteredByCity += 1;
+        skippedReasonStats.city_scope += 1;
         return;
       }
 
@@ -269,7 +273,9 @@ function buildAvailabilityMapFromBuffer(buffer, options = {}) {
         errors.push({
           row: row.rowNumber,
           reason: 'Некорректные координаты',
+          code: 'invalid_row',
         });
+        skippedReasonStats.invalid_row += 1;
         return;
       }
 
@@ -277,7 +283,9 @@ function buildAvailabilityMapFromBuffer(buffer, options = {}) {
         errors.push({
           row: row.rowNumber,
           reason: 'Некорректное значение CellsTotal',
+          code: 'invalid_row',
         });
+        skippedReasonStats.invalid_row += 1;
         return;
       }
 
@@ -285,7 +293,9 @@ function buildAvailabilityMapFromBuffer(buffer, options = {}) {
         errors.push({
           row: row.rowNumber,
           reason: 'Некорректное значение FreeCellsCount',
+          code: 'invalid_row',
         });
+        skippedReasonStats.invalid_row += 1;
         return;
       }
 
@@ -295,7 +305,10 @@ function buildAvailabilityMapFromBuffer(buffer, options = {}) {
       const actualSla = totalCells ? (safeOccupied / totalCells) * 100 : 0;
       const roundedSla = roundSla(actualSla);
 
-      if (!pointInPolygonGeometry(lon, lat, selectedPolygonGeometry)) return;
+      if (!pointInPolygonGeometry(lon, lat, selectedPolygonGeometry)) {
+        skippedReasonStats.outside_polygon += 1;
+        return;
+      }
 
       const status = statusFor({
         totalCells,
@@ -388,6 +401,7 @@ function buildAvailabilityMapFromBuffer(buffer, options = {}) {
 
     cityScope: allowedCities,
     cityStats,
+    ...(debug ? { debug: { skippedReasonStats } } : {}),
   };
 }
 

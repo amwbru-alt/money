@@ -58,7 +58,7 @@ function formatStats(data) {
   const stats = data.stats || {};
   const cityScope = Array.isArray(data.cityScope) && data.cityScope.length ? data.cityScope.join(', ') : 'Все города';
   const cityStats = data.cityStats || {};
-  return `Файл: ${data.fileName || 'загруженный файл'}. Объектов на карте: ${data.parsedPoints}. ` +
+  return `Файл: ${data.fileName || 'загруженный файл'}. Строк в файле: ${cityStats.totalRows || 0}. Объектов на карте: ${data.parsedPoints}. ` +
     `Ячеек: ${stats.totalCells || 0}; пустых: ${stats.emptyCells || 0}; занятых: ${stats.occupiedCells || 0}. ` +
     `SLA: ${stats.actualSla || 0}% / ${stats.roundedSla || 0}. ` +
     `Зелёных: ${stats.green || 0}, жёлтых: ${stats.yellow || 0}, синих: ${stats.blue || 0}, красных: ${stats.red || 0}. ` +
@@ -130,6 +130,12 @@ async function buildAvailabilityMap() {
   setAvailabilityStatus('Разбираем файл и строим цветовую карту...', 'loading');
   try {
     const data = await availabilityApiJson('/api/availability-map/preview', { method: 'POST', body: form, timeout: 120000 });
+    if (!data.parsedPoints) {
+      renderAvailabilityLegend({ stats: {} });
+      setAvailabilityStatus('Нет SLA-данных по выбранному городу', 'warning');
+      if (availabilityMap) availabilityMap.geoObjects.removeAll();
+      return;
+    }
     drawAvailabilityMap(data);
   } catch (error) {
     setAvailabilityStatus(error.message || 'Не удалось построить карту', 'error');
@@ -142,6 +148,8 @@ function resetAvailabilityMap() {
   document.getElementById('availabilityFile').value = '';
   const polygonSelect = document.getElementById('availabilityPolygonSelect');
   if (polygonSelect) polygonSelect.value = '';
+  const citySelect = document.getElementById('availabilityCitySelect');
+  if (citySelect) citySelect.value = '';
   if (availabilityMap) availabilityMap.geoObjects.removeAll();
   lastAvailabilityData = null;
   renderAvailabilityLegend({ stats: {} });

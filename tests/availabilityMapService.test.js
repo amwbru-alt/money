@@ -2,7 +2,7 @@ const assert = require('assert');
 const { buildAvailabilityMapFromBuffer, roundSla } = require('../services/availabilityMapService');
 
 const csv = Buffer.from([
-  'lat;lon;Аппаратов / ячеек;Пустых;Адрес;Город',
+  'LocationLatitude;LocationLongitude;CellsTotal;FreeCellsCount;Адрес;Город',
   '55.75;37.61;48;10;Точка 1;Москва',
   '55.76;37.62;24;0;Точка 2;Москва',
   '55.77;37.63;12;1;Точка 3;Москва',
@@ -26,9 +26,13 @@ assert.strictEqual(data.stats.green, 1);
 assert.strictEqual(data.stats.yellow, 1);
 assert.strictEqual(data.stats.red, 1);
 
-const noCity = buildAvailabilityMapFromBuffer(Buffer.from('lat;lon;cells_total;empty\n55.7;37.6;6;2'), { allowedCities: ['Москва'] });
+const noCity = buildAvailabilityMapFromBuffer(Buffer.from('LocationLatitude;LocationLongitude;CellsTotal;FreeCellsCount\n55.7;37.6;6;2'), { allowedCities: ['Москва'] });
 assert.strictEqual(noCity.success, true);
 assert.strictEqual(noCity.parsedPoints, 1);
 assert.strictEqual(noCity.points[0].status, 'blue');
 
 console.log('availabilityMapService.test.js passed');
+
+const debugData = buildAvailabilityMapFromBuffer(Buffer.from('LocationLatitude;LocationLongitude;CellsTotal;FreeCellsCount;Город\n1;1;48;10;\n200;30;48;10;Москва'), { allowedCities: ['Москва'], debug: 'true' });
+assert.strictEqual(debugData.debug.skippedReasonStats.unknown_city, 1);
+assert.strictEqual(debugData.debug.skippedReasonStats.invalid_row, 1);

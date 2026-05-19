@@ -22,6 +22,8 @@ assert.ok(html.includes('48/10 → SLA 80'));
 assert.ok(html.includes('id="availabilityPolygonSelect"'));
 assert.ok(js.includes('/api/availability-map/polygons'));
 assert.ok(js.includes('строк без города'));
+assert.ok(js.includes('Строк в файле'));
+assert.ok(js.includes('Нет SLA-данных по выбранному городу'));
 assert.ok(js.includes('/api/settings/cities'));
 assert.ok(js.includes("form.append('city', city)"));
 assert.ok(html.includes('id="availabilityCitySelect"'));

@@ -36,6 +36,13 @@ async function request(baseUrl, route, options = {}) {
     assert.strictEqual(res.data.points[0].status, 'blue');
     assert.strictEqual(res.data.cityStats.filteredByCity, 1);
     assert.strictEqual(res.data.cityStats.totalRows, 2);
+
+    const forbiddenForm = new FormData();
+    forbiddenForm.append('file', new Blob(['LocationLatitude;LocationLongitude;CellsTotal;FreeCellsCount;Город\n55.75;37.61;48;10;Москва'], { type: 'text/csv' }), 'availability.csv');
+    forbiddenForm.append('city', 'Санкт-Петербург');
+    res = await request(`http://127.0.0.1:${server.address().port}`, '/api/availability-map/preview', { method: 'POST', body: forbiddenForm });
+    assert.strictEqual(res.status, 403);
+
   } finally {
     server.close();
   }
