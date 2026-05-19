@@ -208,8 +208,9 @@ router.post('/', async (req, res) => {
         if (!validation.valid) {
             return res.status(400).json({ error: 'Некорректные данные', errors: mapValidationErrors(validation.errors) });
         }
-        if (!canAccessCity(req.authUser, req.body?.city || 'Москва')) return denyNrpCity(req, res, req.body?.city || 'Москва', req.body?.displayNumber || '');
-        const record = await nrpRepository.createRecord({ ...(req.body || {}), createdBy: currentLogin(req) });
+        const normalizedBody = { ...(req.body || {}), ...(validation.payload || {}) };
+        if (!canAccessCity(req.authUser, normalizedBody.city || 'Москва')) return denyNrpCity(req, res, normalizedBody.city || 'Москва', normalizedBody.displayNumber || '');
+        const record = await nrpRepository.createRecord({ ...normalizedBody, createdBy: currentLogin(req) });
         await logAudit({ entityType: 'nrp', entityId: record.displayNumber, action: 'create', createdBy: currentLogin(req), after: record });
         res.json({ success: true, record, version: record.version });
     } catch (error) {
