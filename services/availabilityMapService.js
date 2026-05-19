@@ -228,6 +228,7 @@ function buildAvailabilityMapFromBuffer(buffer, options = {}) {
     : null;
 
   const cityStats = {
+    totalRows: parsed.rows.length,
     filteredByCity: 0,
     unknownCity: 0,
   };

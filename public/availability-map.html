@@ -15,6 +15,7 @@
     <h2 class="heatmap-title">Карта заполненности аппаратов</h2>
     <div class="heatmap-toolbar">
       <label class="heatmap-control availability-file-control" for="availabilityFile">CSV с координатами и ячейками<input id="availabilityFile" type="file" accept=".csv,.txt,.tsv,text/csv"></label>
+      <select id="availabilityCitySelect" class="heatmap-control" aria-label="Город"><option value="">Все доступные города</option></select>
       <select id="availabilityPolygonSelect" class="heatmap-control" aria-label="Полигон"><option value="">Все полигоны</option></select>
       <button id="buildAvailabilityBtn" class="nrp-btn heatmap-btn" type="button">Построить карту</button>
       <button id="resetAvailabilityBtn" class="nrp-btn heatmap-btn" type="button">Очистить</button>

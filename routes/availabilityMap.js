@@ -2,7 +2,7 @@ const express = require('express');
 const multer = require('multer');
 const { buildAvailabilityMapFromBuffer, SLA_RULES } = require('../services/availabilityMapService');
 const { listPolygonFiles } = require('../services/heatmapService');
-const { cityScopeForQuery } = require('../services/authService');
+const { cityScopeForQuery, canAccessCity } = require('../services/authService');
 const { timeAsyncOperation } = require('../services/observability');
 
 const router = express.Router();
@@ -19,7 +19,10 @@ router.get('/polygons', (_req, res) => {
 
 router.post('/preview', upload.single('file'), async (req, res) => timeAsyncOperation('availability_map.preview', async () => {
   if (!req.file?.buffer) return res.status(400).json({ error: 'Прикрепите CSV/XLS-export файл' });
-  const data = buildAvailabilityMapFromBuffer(req.file.buffer, { allowedCities: cityScopeForQuery(req.authUser), polygon: String(req.body?.polygon || '') });
+  const selectedCity = String(req.body?.city || '').trim();
+  if (selectedCity && !canAccessCity(req.authUser, selectedCity)) return res.status(403).json({ error: 'Нет доступа к выбранному городу' });
+  const allowedCities = selectedCity ? [selectedCity] : cityScopeForQuery(req.authUser);
+  const data = buildAvailabilityMapFromBuffer(req.file.buffer, { allowedCities, polygon: String(req.body?.polygon || '') });
   if (!data.success) {
     return res.status(400).json({ error: data.missingColumns.length ? `Не найдены колонки: ${data.missingColumns.join(', ')}` : 'Нет валидных строк для карты', ...data });
   }

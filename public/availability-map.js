@@ -62,7 +62,7 @@ function formatStats(data) {
     `Ячеек: ${stats.totalCells || 0}; пустых: ${stats.emptyCells || 0}; занятых: ${stats.occupiedCells || 0}. ` +
     `SLA: ${stats.actualSla || 0}% / ${stats.roundedSla || 0}. ` +
     `Зелёных: ${stats.green || 0}, жёлтых: ${stats.yellow || 0}, синих: ${stats.blue || 0}, красных: ${stats.red || 0}. ` +
-    `Города: ${cityScope}${Number(cityStats.filteredByCity || 0) ? `; пропущено по другим городам: ${cityStats.filteredByCity}` : ''}.`;
+    `Города: ${cityScope}${Number(cityStats.filteredByCity || 0) ? `; пропущено по другим городам: ${cityStats.filteredByCity}` : ''}${Number(cityStats.unknownCity || 0) ? `; строк без города: ${cityStats.unknownCity}` : ''}.`;
 }
 
 function renderAvailabilityLegend(data) {
@@ -122,7 +122,9 @@ async function buildAvailabilityMap() {
   const form = new FormData();
   form.append('file', file);
   const polygon = document.getElementById('availabilityPolygonSelect')?.value || '';
+  const city = document.getElementById('availabilityCitySelect')?.value || '';
   if (polygon) form.append('polygon', polygon);
+  if (city) form.append('city', city);
   const button = document.getElementById('buildAvailabilityBtn');
   if (button) button.disabled = true;
   setAvailabilityStatus('Разбираем файл и строим цветовую карту...', 'loading');
@@ -146,6 +148,19 @@ function resetAvailabilityMap() {
   setAvailabilityStatus('Прикрепите файл с координатами, количеством всех ячеек и пустых ячеек.');
 }
 
+
+async function loadAvailabilityCities() {
+  const select = document.getElementById('availabilityCitySelect');
+  if (!select) return;
+  try {
+    const data = await availabilityApiJson('/api/settings/cities');
+    const current = select.value;
+    const options = (data.cities || []).filter((city) => city?.active !== false).map((city) => city.name).filter(Boolean);
+    select.innerHTML = '<option value="">Все доступные города</option>' + options.map((name) => `<option value="${escapeAvailabilityHtml(name)}">${escapeAvailabilityHtml(name)}</option>`).join('');
+    if (current) select.value = current;
+  } catch (_) {}
+}
+
 async function loadAvailabilityPolygons() {
   const select = document.getElementById('availabilityPolygonSelect');
   if (!select) return;
@@ -159,9 +174,11 @@ async function loadAvailabilityPolygons() {
 
 function initAvailabilityMap() {
   loadAvailabilityPolygons();
+  loadAvailabilityCities();
   document.getElementById('buildAvailabilityBtn')?.addEventListener('click', buildAvailabilityMap);
   document.getElementById('availabilityFile')?.addEventListener('change', buildAvailabilityMap);
   document.getElementById('availabilityPolygonSelect')?.addEventListener('change', () => { if (lastAvailabilityData || document.getElementById('availabilityFile')?.files?.[0]) buildAvailabilityMap(); });
+  document.getElementById('availabilityCitySelect')?.addEventListener('change', () => { if (lastAvailabilityData || document.getElementById('availabilityFile')?.files?.[0]) buildAvailabilityMap(); });
   document.getElementById('resetAvailabilityBtn')?.addEventListener('click', resetAvailabilityMap);
 }
 
