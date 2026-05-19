@@ -77,9 +77,8 @@ function formatHeatmapStatus(data, hiddenByMinCount = 0, minCountValue = '0') {
     ? ` Действий в точках полигона: ${visibleOperations}/${availableOperations}.`
     : ` Действий в точках: ${visibleOperations}/${availableOperations}.`;
   const operationsText = ` Операций в файле: ${data.totalOperations}.`;
-  const scope = Array.isArray(data.cityScope) && data.cityScope.length ? data.cityScope.join(', ') : 'Все города';
   const cityStats = data.cityStats || {};
-  const cityText = ` Города: ${scope}${Number(cityStats.filteredByCity || 0) ? `; пропущено по другим городам: ${cityStats.filteredByCity}` : ''}${Number(cityStats.unknownCity || 0) ? `; без города: ${cityStats.unknownCity}` : ''}.`;
+  const cityText = ` Город в теплокарте не используется для фильтрации; без города: ${Number(cityStats.unknownCity || 0)}.`;
   return `Файл: ${data.operationsFile}.${polygonText}${coverageText}${actionsText}${minCountText}${operationsText}${cityText} Пик по точке: ${data.maxCount || 0}. Обновлено: ${formatDateTime()}.`;
 }
 

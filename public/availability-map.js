@@ -58,11 +58,11 @@ function formatStats(data) {
   const stats = data.stats || {};
   const cityScope = Array.isArray(data.cityScope) && data.cityScope.length ? data.cityScope.join(', ') : 'Все города';
   const cityStats = data.cityStats || {};
-  return `Файл: ${data.fileName || 'загруженный файл'}. Объектов на карте: ${data.parsedPoints}. ` +
+  return `Файл: ${data.fileName || 'загруженный файл'}. Строк в файле: ${cityStats.totalRows || 0}. Объектов на карте: ${data.parsedPoints}. ` +
     `Ячеек: ${stats.totalCells || 0}; пустых: ${stats.emptyCells || 0}; занятых: ${stats.occupiedCells || 0}. ` +
     `SLA: ${stats.actualSla || 0}% / ${stats.roundedSla || 0}. ` +
     `Зелёных: ${stats.green || 0}, жёлтых: ${stats.yellow || 0}, синих: ${stats.blue || 0}, красных: ${stats.red || 0}. ` +
-    `Города: ${cityScope}${Number(cityStats.filteredByCity || 0) ? `; пропущено по другим городам: ${cityStats.filteredByCity}` : ''}.`;
+    `Города: ${cityScope}${Number(cityStats.filteredByCity || 0) ? `; пропущено по другим городам: ${cityStats.filteredByCity}` : ''}${Number(cityStats.unknownCity || 0) ? `; строк без города: ${cityStats.unknownCity}` : ''}.`;
 }
 
 function renderAvailabilityLegend(data) {
@@ -122,12 +122,24 @@ async function buildAvailabilityMap() {
   const form = new FormData();
   form.append('file', file);
   const polygon = document.getElementById('availabilityPolygonSelect')?.value || '';
+  const city = document.getElementById('availabilityCitySelect')?.value || '';
   if (polygon) form.append('polygon', polygon);
+  if (city) form.append('city', city);
+  if (document.getElementById('availabilityDebug')?.checked) form.append('debug', 'true');
   const button = document.getElementById('buildAvailabilityBtn');
   if (button) button.disabled = true;
   setAvailabilityStatus('Разбираем файл и строим цветовую карту...', 'loading');
   try {
     const data = await availabilityApiJson('/api/availability-map/preview', { method: 'POST', body: form, timeout: 120000 });
+    if (!data.parsedPoints) {
+      renderAvailabilityLegend({ stats: {} });
+      const debugText = data?.debug?.skippedReasonStats
+        ? ` (debug: ${Object.entries(data.debug.skippedReasonStats).map(([k, v]) => `${k}=${v}`).join(', ')})`
+        : '';
+      setAvailabilityStatus(`Нет SLA-данных по выбранному городу${debugText}`, 'warning');
+      if (availabilityMap) availabilityMap.geoObjects.removeAll();
+      return;
+    }
     drawAvailabilityMap(data);
   } catch (error) {
     setAvailabilityStatus(error.message || 'Не удалось построить карту', 'error');
@@ -140,10 +152,25 @@ function resetAvailabilityMap() {
   document.getElementById('availabilityFile').value = '';
   const polygonSelect = document.getElementById('availabilityPolygonSelect');
   if (polygonSelect) polygonSelect.value = '';
+  const citySelect = document.getElementById('availabilityCitySelect');
+  if (citySelect) citySelect.value = '';
   if (availabilityMap) availabilityMap.geoObjects.removeAll();
   lastAvailabilityData = null;
   renderAvailabilityLegend({ stats: {} });
   setAvailabilityStatus('Прикрепите файл с координатами, количеством всех ячеек и пустых ячеек.');
+}
+
+
+async function loadAvailabilityCities() {
+  const select = document.getElementById('availabilityCitySelect');
+  if (!select) return;
+  try {
+    const data = await availabilityApiJson('/api/settings/cities');
+    const current = select.value;
+    const options = (data.cities || []).filter((city) => city?.active !== false).map((city) => city.name).filter(Boolean);
+    select.innerHTML = '<option value="">Все доступные города</option>' + options.map((name) => `<option value="${escapeAvailabilityHtml(name)}">${escapeAvailabilityHtml(name)}</option>`).join('');
+    if (current) select.value = current;
+  } catch (_) {}
 }
 
 async function loadAvailabilityPolygons() {
@@ -159,9 +186,11 @@ async function loadAvailabilityPolygons() {
 
 function initAvailabilityMap() {
   loadAvailabilityPolygons();
+  loadAvailabilityCities();
   document.getElementById('buildAvailabilityBtn')?.addEventListener('click', buildAvailabilityMap);
   document.getElementById('availabilityFile')?.addEventListener('change', buildAvailabilityMap);
   document.getElementById('availabilityPolygonSelect')?.addEventListener('change', () => { if (lastAvailabilityData || document.getElementById('availabilityFile')?.files?.[0]) buildAvailabilityMap(); });
+  document.getElementById('availabilityCitySelect')?.addEventListener('change', () => { if (lastAvailabilityData || document.getElementById('availabilityFile')?.files?.[0]) buildAvailabilityMap(); });
   document.getElementById('resetAvailabilityBtn')?.addEventListener('click', resetAvailabilityMap);
 }
 
