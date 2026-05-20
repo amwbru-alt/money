@@ -228,7 +228,6 @@ async function initHeatmap(){
       const token = ++renderToken;
       const data=await apiJson(`/api/heatmap/operations${q}`);
       if (token !== renderToken) return;
-      if (window.AppStorage) window.AppStorage.set('heatmap:lastData', data); else localStorage.setItem('heatmap:lastData', JSON.stringify(data));
       if (window.AppStorage) window.AppStorage.set('heatmap:file', fileSel.value || ''); else localStorage.setItem('heatmap:file', fileSel.value || '');
       if (window.AppStorage) window.AppStorage.set('heatmap:mode', modeSel.value || 'points'); else localStorage.setItem('heatmap:mode', modeSel.value || 'points');
       if (window.AppStorage) window.AppStorage.set('heatmap:polygon', polygonSel?.value || ''); else localStorage.setItem('heatmap:polygon', polygonSel?.value || '');
@@ -256,6 +255,7 @@ async function initHeatmap(){
       }
       const hiddenByMinCount = pointsMode ? 0 : (taskFilteredPoints.length - visiblePoints.length);
       data.points = visiblePoints;
+      if (window.AppStorage) window.AppStorage.set('heatmap:lastData', data); else localStorage.setItem('heatmap:lastData', JSON.stringify(data));
       lastSuccessData = data;
       const emptyPolygon = Boolean(data.selectedPolygon && data.matchedPoints === 0);
       const statusText = emptyPolygon
