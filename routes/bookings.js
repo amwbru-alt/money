@@ -498,16 +498,10 @@ router.get('/schedule/range', async (req, res) => {
         const cityScope = cityScopeFromRequest(req);
         if (cityScope === null) return res.status(403).json({ error: 'Нет доступа к городу расписания' });
         const pool = await ensureScheduleTables();
-        const [scheduleZones, workers] = await Promise.all([
-            listScheduleZones(roleType, pool, cityScope),
-            listScheduleWorkers(roleType, pool)
-        ]);
+        const scheduleZones = await listScheduleZones(roleType, pool, cityScope);
         const allowedZones = scheduleZones.map((zone) => normalizeZone(zone.name));
         const allowedZoneSet = new Set(allowedZones);
-        const [statuses, allZoneNames] = await Promise.all([
-            listScheduleStatuses(workers.map((worker) => worker.id), dates, pool),
-            allScheduleZoneNames(pool, cityScope)
-        ]);
+        const allZoneNames = await allScheduleZoneNames(pool, cityScope);
 
         const csvPath = await resolveBookingsCsvPath(req.app);
         const bookings = await readBookings(csvPath, { allowedZones: allZoneNames, dates: csvDateSet });
@@ -526,27 +520,8 @@ router.get('/schedule/range', async (req, res) => {
             }));
 
         const performersMap = new Map();
-        workers.forEach((worker) => {
-            performersMap.set(String(worker.id), {
-                id: worker.id,
-                fullname: worker.fullname,
-                role: roleLabel(roleType),
-                roleType: worker.roleType,
-                days: emptyDays(dates),
-                dayStatuses: Object.fromEntries(dates.map((date) => {
-                    const dayStatus = statuses.get(`${worker.id}:${date}`) || { status: 'off', label: 'Выходной', startTime: '', endTime: '', timeRange: '', zoneId: null, zoneName: '' };
-                    return [date, dayStatus];
-                })),
-                totalSlots: 0,
-                workingDays: 0,
-                source: worker.source
-            });
-        });
-
-        const workerIndex = buildWorkerSearchIndex(workers);
         rangeBookings.forEach((booking) => {
-            const worker = findWorkerForBooking(booking, workerIndex);
-            const key = worker ? String(worker.id) : `csv:${normalizeWorkerName(booking.fullname)}`;
+            const key = `csv:${normalizeWorkerName(booking.fullname)}`;
             if (!performersMap.has(key)) {
                 performersMap.set(key, {
                     id: key,
@@ -599,7 +574,7 @@ router.get('/schedule/range', async (req, res) => {
             csvSource: req.app.locals.workshiftsSourceStatus || null,
             stats: {
                 performers: performers.length,
-                workers: workers.length,
+                workers: 0,
                 totalSlots: rangeBookings.length,
                 workingToday: performers.filter((performer) => performer.days[dates[0]]?.length || performer.dayStatuses[dates[0]]?.status === 'working').length,
                 withoutSlotToday: performers.filter((performer) => !performer.days[dates[0]]?.length).length,
