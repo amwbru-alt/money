@@ -207,7 +207,7 @@ function findHeaderIndex(headers, aliases = []) {
 }
 
 function parseCsvRows(raw){
-  const cleanRaw = raw.replace(/^﻿/, '');
+  const cleanRaw = raw.replace(/^\uFEFF/, '');
     const candidates = ['\t', ';', ','];
 ?
 /).filter((x) => x.trim());
