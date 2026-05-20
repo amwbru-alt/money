@@ -34,6 +34,7 @@ assert.deepStrictEqual(data.availableCities, ['Москва', 'Санкт-Пет
 const allCityData = buildOperationsHeatmap('', { dataDir: dir });
 assert.strictEqual(allCityData.totalOperations, 5);
 assert.strictEqual(allCityData.points.find((p) => p.displayNumber === '1001').count, 3);
+assert.strictEqual(allCityData.points.find((p) => p.displayNumber === '1002').count, 1);
 assert.deepStrictEqual(allCityData.cityScope, []);
 assert.strictEqual(allCityData.cityStats.filteredByCity, 0);
 assert.strictEqual(allCityData.cityStats.unknownCity, 0);

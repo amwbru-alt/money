@@ -131,11 +131,18 @@ function buildOperationsHeatmap(fileName = '', options = {}) {
   }
 
   const allPoints = [];
-  aggregated.forEach((machineData, displayNumber) => {
-    const c = coords.get(displayNumber);
-    if (!c) return;
-    const details = Array.from(machineData.detailsMap.values()).sort((a, b) => String(b.date).localeCompare(String(a.date), 'ru'));
-    const point = { displayNumber, count: machineData.count, lat: c.lat, lon: c.lon, details };
+  coords.forEach((coord, displayNumber) => {
+    const machineData = aggregated.get(displayNumber);
+    const details = machineData
+      ? Array.from(machineData.detailsMap.values()).sort((a, b) => String(b.date).localeCompare(String(a.date), 'ru'))
+      : [];
+    const point = {
+      displayNumber,
+      count: Number(machineData?.count || 0),
+      lat: coord.lat,
+      lon: coord.lon,
+      details
+    };
     allPoints.push(point);
   });
 
