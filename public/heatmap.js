@@ -1,5 +1,12 @@
 function markerColor(count){ return count>10?'#ef4444':count>5?'#f59e0b':'#22c55e'; }
 
+function markerPresetByRefillCount(count) {
+  const value = Number(count || 0);
+  if (value <= 0) return 'islands#redStretchyIcon';
+  if (value <= 3) return 'islands#yellowStretchyIcon';
+  return 'islands#greenStretchyIcon';
+}
+
 function safeParseJson(raw, fallback = null) {
   try { return JSON.parse(raw); } catch (_) { return fallback; }
 }
@@ -240,7 +247,7 @@ async function initHeatmap(){
           data.points.forEach(p=>map.geoObjects.add(new ymaps.Circle([[p.lat,p.lon],150+Math.min(500,p.count*35)],{}, {fillColor:'rgba(239,68,68,0.2)',strokeWidth:0})));
         }else{
           const clusterer = new ymaps.Clusterer({ preset: 'islands#invertedBlueClusterIcons', groupByCoordinates: false, clusterDisableClickZoom: false });
-          const marks = data.points.map((p)=>new ymaps.Placemark([p.lat,p.lon],{hintContent:`Аппарат ${p.displayNumber}`,iconContent:String(p.count || 0),balloonContent:buildBalloonContent(p)},{preset:'islands#redStretchyIcon'}));
+          const marks = data.points.map((p)=>new ymaps.Placemark([p.lat,p.lon],{hintContent:`Аппарат ${p.displayNumber}`,iconContent:String(p.count || 0),balloonContent:buildBalloonContent(p)},{preset: markerPresetByRefillCount(p.count)}));
           clusterer.add(marks);
           map.geoObjects.add(clusterer);
         }
