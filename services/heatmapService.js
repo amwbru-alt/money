@@ -63,8 +63,9 @@ function calculateRefillTouches(cellsTotal, freeCellsCount) {
   if (!Number.isFinite(total) || !Number.isFinite(free)) return 0;
   const threshold = REFILL_RULES.get(total);
   if (!Number.isFinite(threshold)) return 0;
-  if (free < threshold) return 0;
-  return Math.max(1, Math.round(free - threshold + 1));
+  const delta = free - threshold;
+  if (delta < 2) return 0;
+  return Math.max(1, Math.floor(delta / 2));
 }
 function isNeedsAttention(cellsTotal, freeCellsCount) {
   const total = Number(cellsTotal);
@@ -72,7 +73,7 @@ function isNeedsAttention(cellsTotal, freeCellsCount) {
   if (!Number.isFinite(total) || !Number.isFinite(free)) return false;
   const threshold = REFILL_RULES.get(total);
   if (!Number.isFinite(threshold)) return false;
-  return free >= threshold;
+  return (free - threshold) >= 2;
 }
 
 function findColumnIndex(header, patterns, fallback) {
