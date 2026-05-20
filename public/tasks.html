@@ -179,58 +179,64 @@ function render(){writeTasksStateToUrl();let arr=[...tasks];const qv=el.q.value.
 }
 
 
+function parseDelimitedLineSafe(line, delimiter) {
+  const result = [];
+  let current = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') { current += '"'; i += 1; continue; }
+      inQuotes = !inQuotes;
+      continue;
+    }
+    if (ch === delimiter && !inQuotes) { result.push(current); current = ''; continue; }
+    current += ch;
+  }
+  result.push(current);
+  return result;
+}
+
+function normalizeHeaderName(value='') {
+  return String(value || '').trim().toLowerCase().replace(/ё/g,'е').replace(/[\s_\-.()]+/g, '');
+}
+
+function findHeaderIndex(headers, aliases = []) {
+  const normalizedHeaders = headers.map(normalizeHeaderName);
+  return normalizedHeaders.findIndex((header) => aliases.some((alias) => header === normalizeHeaderName(alias)));
+}
+
 function parseCsvRows(raw){
-  const cleanRaw = raw.replace(/^\uFEFF/, '');
-
-  const lines = cleanRaw
-    .split(/\r?\n/)
-    .map(x => x.trim())
-    .filter(Boolean);
-
+  const cleanRaw = raw.replace(/^﻿/, '');
+  const lines = cleanRaw.split(/?
+/).filter((x) => x.trim());
   if(!lines.length) return [];
 
   const detectDelimiter = (line) => {
-    if (line.includes('\t')) return '\t';
-    if (line.includes(';')) return ';';
-    return ',';
+    const candidates = ['	', ';', ','];
+    const best = candidates
+      .map((delimiter) => ({ delimiter, count: parseDelimitedLineSafe(line, delimiter).length }))
+      .sort((a, b) => b.count - a.count)[0];
+    return best?.delimiter || ';';
   };
 
-  const stripQuotes = (value='') =>
-    value.trim().replace(/^"|"$/g,'');
-
   const delimiter = detectDelimiter(lines[0]);
+  const headers = parseDelimitedLineSafe(lines[0], delimiter).map((h) => String(h || '').trim());
 
-  const headers = lines[0]
-    .split(delimiter)
-    .map(h => stripQuotes(h).toLowerCase());
+  const displayNumberIdx = findHeaderIndex(headers, ['display_number', 'displaynumber', 'номер', 'номер аппарата', 'id вендинга']);
+  const placeNameIdx = findHeaderIndex(headers, ['place_name', 'placename', 'place', 'название', 'заведение', 'точка']);
+  const addressIdx = findHeaderIndex(headers, ['address', 'адрес']);
 
-  const displayNumberIdx = headers.indexOf('display_number');
-  const placeNameIdx = headers.indexOf('place_name');
-  const addressIdx = headers.indexOf('address');
+  if (displayNumberIdx === -1 || placeNameIdx === -1 || addressIdx === -1) return [];
 
-  if (
-    displayNumberIdx === -1 ||
-    placeNameIdx === -1 ||
-    addressIdx === -1
-  ) {
-    return [];
-  }
-
-  return lines.slice(1).map(line => {
-    const cols = line
-      .split(delimiter)
-      .map(v => stripQuotes(v));
-
+  return lines.slice(1).map((line) => {
+    const cols = parseDelimitedLineSafe(line, delimiter).map((v) => String(v || '').trim());
     return {
       displayNumber: cols[displayNumberIdx] || '',
       placeName: cols[placeNameIdx] || '',
       address: cols[addressIdx] || ''
     };
-  }).filter(row =>
-    row.displayNumber &&
-    row.placeName &&
-    row.address
-  );
+  }).filter((row) => row.displayNumber && row.placeName && row.address);
 }
 
 function isAllowedImportFile(file){return Boolean(file && /\.(csv|txt)$/i.test(file.name));}
