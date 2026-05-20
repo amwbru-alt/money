@@ -207,8 +207,11 @@ function buildOperationsHeatmap(fileName = '', options = {}) {
       needsUnload: Boolean(coord.needsUnload),
       totalCells: Number.isFinite(coord.totalCells) ? coord.totalCells : null,
       freeCells: Number.isFinite(coord.freeCells) ? coord.freeCells : null,
-      isFull: Number.isFinite(coord.totalCells) && Number.isFinite(coord.freeCells) ? coord.freeCells === 0 : false,
-      isEmpty: Number.isFinite(coord.totalCells) && Number.isFinite(coord.freeCells) ? coord.freeCells === coord.totalCells : false,
+      fillPercent: Number.isFinite(coord.totalCells) && Number.isFinite(coord.freeCells) && coord.totalCells > 0
+        ? Number((((coord.totalCells - coord.freeCells) / coord.totalCells) * 100).toFixed(2))
+        : null,
+      isFull: Number.isFinite(coord.totalCells) && Number.isFinite(coord.freeCells) && coord.totalCells > 0 ? coord.freeCells === 0 : false,
+      isEmpty: Number.isFinite(coord.totalCells) && Number.isFinite(coord.freeCells) && coord.totalCells > 0 ? coord.freeCells === coord.totalCells : false,
       lat: coord.lat,
       lon: coord.lon,
       details

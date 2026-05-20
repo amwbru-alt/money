@@ -262,10 +262,11 @@ async function initHeatmap(){
       const rawPoints = data.points || [];
       const taskFilter = taskFilterSel?.value || 'all';
       const taskFilteredPoints = rawPoints.filter((point) => {
+        const fillPercent = Number(point?.fillPercent);
         if (taskFilter === 'refill') return Boolean(point.needsAttention);
         if (taskFilter === 'unload') return Boolean(point.needsUnload);
-        if (taskFilter === 'empty') return Boolean(point.isEmpty);
-        if (taskFilter === 'full') return Boolean(point.isFull);
+        if (taskFilter === 'empty') return Number.isFinite(fillPercent) ? fillPercent === 0 : Boolean(point.isEmpty);
+        if (taskFilter === 'full') return Number.isFinite(fillPercent) ? fillPercent === 100 : Boolean(point.isFull);
         if (taskFilter === 'visited') return Number(point.count || 0) > 0;
         if (taskFilter === 'not_visited') return Number(point.count || 0) <= 0;
         return true;
