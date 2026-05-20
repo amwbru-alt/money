@@ -9,7 +9,8 @@ function markerPresetByRefillCount(count) {
 function markerOptionsByState(point) {
   if (point?.isEmpty) return { preset: 'islands#circleDotIcon', iconColor: '#ff0033', iconGlyph: '⚠', iconGlyphColor: '#ffffff' };
   if (point?.isFull) return { preset: 'islands#circleDotIcon', iconColor: '#ff69b4' };
-  if (point?.needsUnload) return { preset: 'islands#redStretchyIcon' };
+  if (point?.needsUnload) return { preset: 'islands#circleDotIcon', iconColor: '#6f4e37' };
+  if (point?.needsAttention) return { preset: 'islands#circleDotIcon', iconColor: '#0b3d91' };
   return { preset: markerPresetByRefillCount(point?.count || 0) };
 }
 
