@@ -6,6 +6,10 @@ const { buildOperationsHeatmap, listOperationsFiles, parseOperationsFileMeta, li
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 120 * 1024 * 1024 } });
 const DATA_DIR = path.join(process.cwd(), 'data');
+function latestByPattern(pattern) {
+  if (!fs.existsSync(DATA_DIR)) return '';
+  return fs.readdirSync(DATA_DIR).filter((name) => pattern.test(name)).sort().reverse()[0] || '';
+}
 router.get('/files', (req, res) => { const files = listOperationsFiles(); res.json({ files, meta: files.map(parseOperationsFileMeta) }); });
 router.get('/polygon', (req, res) => {
   try {
@@ -30,14 +34,14 @@ router.post('/upload', upload.fields([{ name: 'operations', maxCount: 1 }, { nam
     if (!operationsFile && !vendingsFile) return res.status(400).json({ error: 'Нужно приложить operations и/или vendings файл' });
     const ts = new Date().toISOString().replace(/[-:]/g, '_').replace(/\..+/, '').replace('T', 'T');
     if (operationsFile) {
-      const newName = `operations_export_${ts}.csv`;
-      fs.readdirSync(DATA_DIR).filter((name) => /^operations_export_.*\.csv$/i.test(name)).forEach((name) => fs.unlinkSync(path.join(DATA_DIR, name)));
-      fs.writeFileSync(path.join(DATA_DIR, newName), operationsFile.buffer);
+      const latestOperations = latestByPattern(/^operations_export_.*\.csv$/i);
+      const targetName = latestOperations || `operations_export_${ts}.csv`;
+      fs.writeFileSync(path.join(DATA_DIR, targetName), operationsFile.buffer);
     }
     if (vendingsFile) {
-      const newName = `vendings_${ts}.csv`;
-      fs.readdirSync(DATA_DIR).filter((name) => /^vendings(_.*)?\.csv$/i.test(name)).forEach((name) => fs.unlinkSync(path.join(DATA_DIR, name)));
-      fs.writeFileSync(path.join(DATA_DIR, newName), vendingsFile.buffer);
+      const latestVendings = latestByPattern(/^vendings(_.*)?\.csv$/i);
+      const targetName = latestVendings || `vendings_${ts}.csv`;
+      fs.writeFileSync(path.join(DATA_DIR, targetName), vendingsFile.buffer);
     }
     return res.json({ success: true, files: listOperationsFiles() });
   } catch (error) { return res.status(500).json({ error: error.message }); }
