@@ -409,18 +409,23 @@ async function initHeatmap(){
       notify('⚠️ Выберите хотя бы один файл: operations или vendings', 'warning');
       return;
     }
-    await withButtonLoading(uploadHeatmapFilesBtn, 'Загружаем', async () => {
-      await withApiAction(async () => {
-        const form = new FormData();
-        if (operationsFile) form.append('operations', operationsFile);
-        if (vendingsFile) form.append('vendings', vendingsFile);
-        await apiJson('/api/heatmap/upload', { method: 'POST', body: form });
-        notify('✅ Файлы обновлены', 'success');
-        if (operationsUploadInput) operationsUploadInput.value = '';
-        if (vendingsUploadInput) vendingsUploadInput.value = '';
-        await loadFiles();
-      }, { button: uploadHeatmapFilesBtn, loadingText: 'Загружаем...' });
-    });
+    try {
+      await withButtonLoading(uploadHeatmapFilesBtn, 'Загружаем', async () => {
+        await withApiAction(async () => {
+          const form = new FormData();
+          if (operationsFile) form.append('operations', operationsFile);
+          if (vendingsFile) form.append('vendings', vendingsFile);
+          await apiJson('/api/heatmap/upload', { method: 'POST', body: form });
+          notify('✅ Файлы обновлены', 'success');
+          if (operationsUploadInput) operationsUploadInput.value = '';
+          if (vendingsUploadInput) vendingsUploadInput.value = '';
+          await loadFiles();
+        }, { button: uploadHeatmapFilesBtn, loadingText: 'Загружаем...' });
+      });
+    } catch (error) {
+      setStatus(meta, error?.message || 'Ошибка загрузки файлов', 'error');
+      notify(`❌ ${error?.message || 'Ошибка загрузки файлов'}`, 'error');
+    }
   });
   if (resetBtn) resetBtn.addEventListener('click', async () => {
     if (window.AppStorage) window.AppStorage.remove('heatmap:polygon'); else localStorage.removeItem('heatmap:polygon');

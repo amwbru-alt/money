@@ -1,5 +1,5 @@
 window.apiClient = {
-  async json(url, { method = 'GET', body, timeout = 15000, headers = {}, ...fetchOptions } = {}) {
+  async json(url, { method = 'GET', body, timeout = 60000, headers = {}, ...fetchOptions } = {}) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeout);
     try {
@@ -21,6 +21,11 @@ window.apiClient = {
         throw error;
       }
       return data;
+    } catch (error) {
+      if (error && error.name === 'AbortError') {
+        throw new Error('Превышено время ожидания ответа сервера');
+      }
+      throw error;
     } finally {
       clearTimeout(timer);
     }
