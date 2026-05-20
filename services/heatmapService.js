@@ -151,11 +151,14 @@ function buildOperationsHeatmap(fileName = '', options = {}) {
   const longitudeIdx = findHeaderIndex(vendingsParsed.headers, [/locationlongitude/, /долгот/, /longitude/], -1);
   const cellsTotalIdx = findHeaderIndex(vendingsParsed.headers, [/cellstotal/, /cells total/, /всего.*ячеек/], -1);
   const freeCellsIdx = findHeaderIndex(vendingsParsed.headers, [/freecellscount/, /free cells count/, /пуст.*ячеек/, /свободн.*ячеек/], -1);
+  const statusIdx = findHeaderIndex(vendingsParsed.headers, [/^status$/, /статус/], -1);
   const canUseHeaderMode = vendingsParsed.rows.length && displayNumberIdx >= 0 && latitudeIdx >= 0 && longitudeIdx >= 0;
   if (canUseHeaderMode) {
     vendingsParsed.rows.forEach((row) => {
       const cells = row.values || [];
       const n = String(cells[displayNumberIdx] || '').trim();
+      const status = String(cells[statusIdx] || '').trim().toLowerCase();
+      if (status === 'not_responding') return;
       const lat = toNumberOrNaN(cells[latitudeIdx]);
       const lon = toNumberOrNaN(cells[longitudeIdx]);
       if (!n || Number.isNaN(lat) || Number.isNaN(lon)) return;
@@ -168,6 +171,8 @@ function buildOperationsHeatmap(fileName = '', options = {}) {
   } else {
     vendingRows.forEach((cells) => {
       const n = String(cells[2] || '').trim();
+      const status = String(cells[8] || '').trim().toLowerCase();
+      if (status === 'not_responding') return;
       const lat = toNumberOrNaN(cells[20]);
       const lon = toNumberOrNaN(cells[21]);
       if (!n || Number.isNaN(lat) || Number.isNaN(lon)) return;
