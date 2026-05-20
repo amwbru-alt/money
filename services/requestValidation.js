@@ -11,6 +11,19 @@ function validateScheduleWorkerPayload(body = {}) {
   return { valid: errors.length === 0, errors };
 }
 
+function normalizeCityScopeInput(cityScope) {
+  if (Array.isArray(cityScope)) return cityScope.map((city) => String(city || "").trim()).filter(Boolean);
+  if (typeof cityScope === "string") {
+    try {
+      const parsed = JSON.parse(cityScope);
+      if (Array.isArray(parsed)) return parsed.map((city) => String(city || "").trim()).filter(Boolean);
+    } catch (_) {
+      return cityScope.split(",").map((city) => String(city || "").trim()).filter(Boolean);
+    }
+  }
+  return [];
+}
+
 function validateUserPayload(body = {}, isCreate = true) {
   const errors = [];
   if (isCreate) {
@@ -21,6 +34,10 @@ function validateUserPayload(body = {}, isCreate = true) {
   }
   if (body.role && !['admin', 'manager', 'viewer'].includes(String(body.role))) errors.push('role некорректен');
   if (body.cityScope !== undefined && !Array.isArray(body.cityScope) && typeof body.cityScope !== 'string') errors.push('cityScope некорректен');
+
+  const role = String(body.role || '');
+  const scope = normalizeCityScopeInput(body.cityScope);
+  if (role === 'manager' && scope.length !== 1) errors.push('Для менеджера должен быть выбран ровно один город');
   return { valid: errors.length === 0, errors };
 }
 

@@ -161,6 +161,16 @@ function fillEditCreatedBySelect(selectedLogin = '') {
     if (selectedLogin && nrpUserContext.editorsAndAdmins.includes(selectedLogin)) select.value = selectedLogin;
 }
 
+
+function fillNrpSingleCitySelect(cities = []) {
+    const select = document.getElementById('nrpSingleCityDesktop');
+    if (!select) return;
+    const unique = [...new Set((cities || []).filter(Boolean))];
+    const current = select.value;
+    select.innerHTML = '<option value="">Город (по умолчанию Москва)</option>' + unique.map((city) => `<option value="${escapeHtml(city)}">${escapeHtml(city)}</option>`).join('');
+    if (current && unique.includes(current)) select.value = current;
+}
+
 async function fillNrpCityFilters() {
     let cities = nrpUserContext.cityScope || [];
     if (nrpUserContext.role === 'admin') {
@@ -170,6 +180,7 @@ async function fillNrpCityFilters() {
         } catch (_) {}
     }
     const options = '<option value="">Все доступные города</option>' + [...new Set(cities)].map((city) => `<option value="${escapeHtml(city)}">${escapeHtml(city)}</option>`).join('');
+    fillNrpSingleCitySelect([...new Set(cities)]);
     ['nrpCityFilterDesktop', 'nrpCityFilterMobile'].forEach((id) => {
         const select = document.getElementById(id);
         if (!select) return;
@@ -581,9 +592,21 @@ function bindReasonSelect(selectId, otherId) {
 
 async function addManual(isDesktop = false) {
     const prefix = isDesktop ? 'Desktop' : '';
-    const displayNumber = document.getElementById(`displayNumber${prefix}`).value;
+    const displayNumberRaw = document.getElementById(`displayNumber${prefix}`).value;
+    const displayNumber = String(displayNumberRaw || '').replace(/\s+/g, '').replace(/^#/, '');
     if (!displayNumber) {
         AppUI.notify('Номер аппарата обязателен', 'warning');
+        return;
+    }
+
+    const placeName = document.getElementById(`placeName${prefix}`).value;
+    const address = document.getElementById(`address${prefix}`).value;
+    if (!placeName.trim() || !address.trim()) {
+        AppUI.notify('Название точки и адрес обязательны', 'warning');
+        return;
+    }
+    if (!/^\d+$/.test(displayNumber)) {
+        AppUI.notify('Номер аппарата должен содержать только цифры', 'warning');
         return;
     }
 
@@ -591,22 +614,24 @@ async function addManual(isDesktop = false) {
     const reasonOther = document.getElementById(`reasonOther${prefix}`).value;
     const finalReason = reason === 'Другое' ? reasonOther : reason;
     const trackerValue = document.getElementById(`tracker${prefix}`)?.value || '';
+    const cityValue = document.getElementById(`nrpSingleCity${prefix}`)?.value || '';
     const selectedStatusValue = document.getElementById(`nrpStatus${prefix}`)?.value || 'new';
     const selectedStatus = trackerValue.trim() ? 'tracker' : selectedStatusValue;
 
     await apiJson('/api/nrp', {
         method: 'POST',
         body: JSON.stringify({
-            placeName: document.getElementById(`placeName${prefix}`).value,
-            displayNumber: displayNumber,
-            address: document.getElementById(`address${prefix}`).value,
+            placeName,
+            displayNumber,
+            address,
             reason: finalReason,
             tracker: trackerValue,
             status: selectedStatus,
             processingStatus: selectedStatus,
             isTrackerTask: selectedStatus === 'pending_tracker',
             isObserved: selectedStatus === 'observed',
-            isImportant: selectedStatus === 'important'
+            isImportant: selectedStatus === 'important',
+            city: cityValue || undefined
         }),
         headers: { 'Content-Type': 'application/json' }
     });
@@ -617,6 +642,8 @@ async function addManual(isDesktop = false) {
     document.getElementById(`address${prefix}`).value = '';
     const trackerInput = document.getElementById(`tracker${prefix}`);
     if (trackerInput) trackerInput.value = '';
+    const cityInput = document.getElementById(`nrpSingleCity${prefix}`);
+    if (cityInput) cityInput.value = '';
     document.getElementById(`reason${prefix}`).value = '';
     document.getElementById(`reasonOther${prefix}`).value = '';
     const statusInput = document.getElementById(`nrpStatus${prefix}`);

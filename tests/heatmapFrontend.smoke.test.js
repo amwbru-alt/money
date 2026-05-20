@@ -67,7 +67,7 @@ assert.ok(js.includes('metadata'));
 assert.ok(js.includes('iconCaption'));
 assert.ok(js.includes("'marker-color'"));
 assert.ok(js.includes('Yandex Map Constructor'));
-assert.ok(js.includes('iconContent:String(p.displayNumber)'));
+assert.ok(js.includes('iconContent:String(p.count || 0)'));
 assert.ok(js.includes('Перезарядок'));
 assert.ok(js.includes('buildGeoJsonDescription'));
 assert.ok(js.includes('buildBalloonContent'));

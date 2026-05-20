@@ -27,3 +27,8 @@ const { validateCreateOrUpdateNrp, mapValidationErrors } = require('../services/
 })();
 
 console.log('nrpValidation tests passed');
+
+
+const normalized = validateCreateOrUpdateNrp({ display_number: '  #12345  ', placeName: 'Точка', address: 'Адрес' }, { isUpdate: false });
+assert.strictEqual(normalized.valid, true);
+assert.strictEqual(normalized.payload.displayNumber, '12345');

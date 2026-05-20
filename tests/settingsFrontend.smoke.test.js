@@ -25,7 +25,7 @@ assert.ok(js.includes('const withApiAction = (action, options = {}) => AppRuntim
 assert.ok(js.includes('function selectedCityScope(select)'));
 assert.ok(js.includes('function cityOptionsHtml(selected = [])'));
 assert.ok(js.includes('data-city-scope'));
-assert.ok(js.includes('cityScope: selectedCityScope'));
+assert.ok(js.includes('ensureRoleCityScope'));
 assert.ok(html.includes('multiple size="3"'));
 assert.ok(js.includes('cityOptions = (data.cities || cityOptions)'));
 assert.ok(js.includes("loadingText: 'Добавляем...'"));

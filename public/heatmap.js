@@ -77,9 +77,8 @@ function formatHeatmapStatus(data, hiddenByMinCount = 0, minCountValue = '0') {
     ? ` Действий в точках полигона: ${visibleOperations}/${availableOperations}.`
     : ` Действий в точках: ${visibleOperations}/${availableOperations}.`;
   const operationsText = ` Операций в файле: ${data.totalOperations}.`;
-  const scope = Array.isArray(data.cityScope) && data.cityScope.length ? data.cityScope.join(', ') : 'Все города';
   const cityStats = data.cityStats || {};
-  const cityText = ` Города: ${scope}${Number(cityStats.filteredByCity || 0) ? `; пропущено по другим городам: ${cityStats.filteredByCity}` : ''}${Number(cityStats.unknownCity || 0) ? `; без города: ${cityStats.unknownCity}` : ''}.`;
+  const cityText = ` Город в теплокарте не используется для фильтрации; без города: ${Number(cityStats.unknownCity || 0)}.`;
   return `Файл: ${data.operationsFile}.${polygonText}${coverageText}${actionsText}${minCountText}${operationsText}${cityText} Пик по точке: ${data.maxCount || 0}. Обновлено: ${formatDateTime()}.`;
 }
 
@@ -208,14 +207,15 @@ async function initHeatmap(){
       if (window.AppStorage) window.AppStorage.set('heatmap:minCount', minCountSel?.value || '0'); else localStorage.setItem('heatmap:minCount', minCountSel?.value || '0');
       const minCount = Number(minCountSel?.value || 0);
       const rawPoints = data.points || [];
-      let visiblePoints = rawPoints.filter((point) => point.count >= minCount);
-      if (rawPoints.length && !visiblePoints.length && minCount > 0) {
+      const pointsMode = (modeSel?.value || 'points') === 'points';
+      let visiblePoints = pointsMode ? rawPoints : rawPoints.filter((point) => point.count >= minCount);
+      if (!pointsMode && rawPoints.length && !visiblePoints.length && minCount > 0) {
         if (minCountSel) minCountSel.value = '0';
         if (window.AppStorage) window.AppStorage.set('heatmap:minCount', '0'); else localStorage.setItem('heatmap:minCount', '0');
         visiblePoints = rawPoints;
         AppUI.notifyByType('⚠️ Фильтр скрыл все точки, фильтр сброшен', 'warning');
       }
-      const hiddenByMinCount = rawPoints.length - visiblePoints.length;
+      const hiddenByMinCount = pointsMode ? 0 : (rawPoints.length - visiblePoints.length);
       data.points = visiblePoints;
       lastSuccessData = data;
       const emptyPolygon = Boolean(data.selectedPolygon && data.matchedPoints === 0);
@@ -240,7 +240,7 @@ async function initHeatmap(){
           data.points.forEach(p=>map.geoObjects.add(new ymaps.Circle([[p.lat,p.lon],150+Math.min(500,p.count*35)],{}, {fillColor:'rgba(239,68,68,0.2)',strokeWidth:0})));
         }else{
           const clusterer = new ymaps.Clusterer({ preset: 'islands#invertedBlueClusterIcons', groupByCoordinates: false, clusterDisableClickZoom: false });
-          const marks = data.points.map((p)=>new ymaps.Placemark([p.lat,p.lon],{hintContent:`Аппарат ${p.displayNumber}`,iconContent:String(p.displayNumber),balloonContent:buildBalloonContent(p)},{preset:'islands#redStretchyIcon'}));
+          const marks = data.points.map((p)=>new ymaps.Placemark([p.lat,p.lon],{hintContent:`Аппарат ${p.displayNumber}`,iconContent:String(p.count || 0),balloonContent:buildBalloonContent(p)},{preset:'islands#redStretchyIcon'}));
           clusterer.add(marks);
           map.geoObjects.add(clusterer);
         }

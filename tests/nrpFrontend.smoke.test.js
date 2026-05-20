@@ -56,3 +56,7 @@ assert.ok(js.includes("setTableStatus(`Ошибка загрузки: ${e?.messa
 assert.ok(!js.includes('.onclick'));
 
 console.log('nrpFrontend.smoke.test.js passed');
+
+assert.ok(html.includes('id="nrpSingleCityDesktop"'));
+assert.ok(js.includes('fillNrpSingleCitySelect'));
+assert.ok(js.includes('city: cityValue || undefined'));

@@ -8,8 +8,10 @@ function normalizeString(value) {
 
 function validateCreateOrUpdateNrp(body = {}, { isUpdate = false } = {}) {
   const errors = [];
+  const rawDisplayNumber = normalizeString(body.displayNumber || body.display_number);
+  const normalizedDisplayNumber = rawDisplayNumber.replace(/\s+/g, '').replace(/^#/, '');
   const payload = {
-    displayNumber: normalizeString(body.displayNumber),
+    displayNumber: normalizedDisplayNumber,
     placeName: normalizeString(body.placeName),
     address: normalizeString(body.address),
     reason: normalizeString(body.reason),
@@ -18,7 +20,7 @@ function validateCreateOrUpdateNrp(body = {}, { isUpdate = false } = {}) {
   };
 
   if (!isUpdate && !payload.displayNumber) errors.push(makeError('displayNumber', 'DisplayNumber обязателен'));
-  if (payload.displayNumber && !/^\d+$/.test(payload.displayNumber)) errors.push(makeError('displayNumber', 'DisplayNumber должен содержать только цифры', payload.displayNumber));
+  if (payload.displayNumber && !/^\d+$/.test(payload.displayNumber)) errors.push(makeError('displayNumber', 'DisplayNumber должен содержать только цифры', rawDisplayNumber));
   if (!isUpdate && !payload.placeName) errors.push(makeError('placeName', 'PlaceName обязателен'));
   if (!isUpdate && !payload.address) errors.push(makeError('address', 'Address обязателен'));
   return { valid: errors.length === 0, errors, payload };

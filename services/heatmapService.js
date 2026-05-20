@@ -29,6 +29,19 @@ function parseRows(filePath) {
   return parseCsvText(text, { headers: false }).rows.map((r) => r.values || []);
 }
 
+
+function parseRowsWithHeaders(filePath) {
+  const text = decodeCsvBuffer(fs.readFileSync(filePath));
+  const parsed = parseCsvText(text, { headers: true });
+  return { headers: parsed.headers || [], rows: parsed.rows || [] };
+}
+
+function findHeaderIndex(headers, patterns, fallback = -1) {
+  const normalized = (headers || []).map((value) => String(value || '').trim().toLowerCase());
+  const idx = normalized.findIndex((value) => patterns.some((pattern) => pattern.test(value)));
+  return idx >= 0 ? idx : fallback;
+}
+
 function normalizeNum(v) { return String(v || '').trim().replace(',', '.'); }
 function cityKey(v) { return String(v || '').trim().toLowerCase(); }
 
@@ -51,9 +64,8 @@ function buildOperationsHeatmap(fileName = '', options = {}) {
   if (!selected) throw new Error('Файл operations_export_*.csv не найден в /data');
   if (!fs.existsSync(vendingsFile)) throw new Error('Файл vendings.csv не найден в /data');
 
-  const allowedCities = Array.isArray(options.allowedCities) ? options.allowedCities.map((city) => String(city || '').trim()).filter(Boolean) : [];
-  const allowedCitySet = allowedCities.length ? new Set(allowedCities.map(cityKey)) : null;
-  const cacheKey = `${selected.name}:${fs.statSync(selected.fullPath).mtimeMs}:${fs.statSync(vendingsFile).mtimeMs}:${polygon?.name || ''}:${allowedCities.join('|')}`;
+
+  const cacheKey = `${selected.name}:${fs.statSync(selected.fullPath).mtimeMs}:${fs.statSync(vendingsFile).mtimeMs}:${polygon?.name || ''}`;
   if (cache.data && cache.key === cacheKey && Date.now() - cache.ts < 60_000) return cache.data;
 
   const operationsRows = parseRows(selected.fullPath);
@@ -75,10 +87,6 @@ function buildOperationsHeatmap(fileName = '', options = {}) {
     const city = String(cells[cityIdx] || '').trim();
     if (city) availableCities.add(city);
     else cityStats.unknownCity += 1;
-    if (allowedCitySet && !allowedCitySet.has(cityKey(city))) {
-      cityStats.filteredByCity += 1;
-      return;
-    }
 
     const fio = String(cells[fioIdx] || '').trim() || 'Не указано';
     const date = normalizeDate(cells[dateIdx]) || 'Не указана';
@@ -98,20 +106,43 @@ function buildOperationsHeatmap(fileName = '', options = {}) {
   });
 
   const coords = new Map();
-  vendingRows.forEach((cells) => {
-    const n = String(cells[2] || '').trim();
-    const lat = Number(normalizeNum(cells[20]));
-    const lon = Number(normalizeNum(cells[21]));
-    if (!n || Number.isNaN(lat) || Number.isNaN(lon)) return;
-    coords.set(n, { lat, lon });
-  });
+  const vendingsParsed = parseRowsWithHeaders(vendingsFile);
+  const displayNumberIdx = findHeaderIndex(vendingsParsed.headers, [/displaynumber/, /номер.*аппарат/, /^id.*вендинг/, /^machine/], -1);
+  const latitudeIdx = findHeaderIndex(vendingsParsed.headers, [/locationlatitude/, /широт/, /latitude/], -1);
+  const longitudeIdx = findHeaderIndex(vendingsParsed.headers, [/locationlongitude/, /долгот/, /longitude/], -1);
+  const canUseHeaderMode = vendingsParsed.rows.length && displayNumberIdx >= 0 && latitudeIdx >= 0 && longitudeIdx >= 0;
+  if (canUseHeaderMode) {
+    vendingsParsed.rows.forEach((row) => {
+      const cells = row.values || [];
+      const n = String(cells[displayNumberIdx] || '').trim();
+      const lat = Number(normalizeNum(cells[latitudeIdx]));
+      const lon = Number(normalizeNum(cells[longitudeIdx]));
+      if (!n || Number.isNaN(lat) || Number.isNaN(lon)) return;
+      coords.set(n, { lat, lon });
+    });
+  } else {
+    vendingRows.forEach((cells) => {
+      const n = String(cells[2] || '').trim();
+      const lat = Number(normalizeNum(cells[20]));
+      const lon = Number(normalizeNum(cells[21]));
+      if (!n || Number.isNaN(lat) || Number.isNaN(lon)) return;
+      coords.set(n, { lat, lon });
+    });
+  }
 
   const allPoints = [];
-  aggregated.forEach((machineData, displayNumber) => {
-    const c = coords.get(displayNumber);
-    if (!c) return;
-    const details = Array.from(machineData.detailsMap.values()).sort((a, b) => String(b.date).localeCompare(String(a.date), 'ru'));
-    const point = { displayNumber, count: machineData.count, lat: c.lat, lon: c.lon, details };
+  coords.forEach((coord, displayNumber) => {
+    const machineData = aggregated.get(displayNumber);
+    const details = machineData
+      ? Array.from(machineData.detailsMap.values()).sort((a, b) => String(b.date).localeCompare(String(a.date), 'ru'))
+      : [];
+    const point = {
+      displayNumber,
+      count: Number(machineData?.count || 0),
+      lat: coord.lat,
+      lon: coord.lon,
+      details
+    };
     allPoints.push(point);
   });
 
@@ -121,7 +152,7 @@ function buildOperationsHeatmap(fileName = '', options = {}) {
   const totalOperations = Array.from(aggregated.values()).reduce((sum, item) => sum + item.count, 0);
   const totalAvailableOperations = allPoints.reduce((sum, item) => sum + item.count, 0);
   const visibleOperations = points.reduce((sum, item) => sum + item.count, 0);
-  const data = { operationsFile: selected.name, files: listOperationsFiles(dataDir), vendingsFile: 'vendings.csv', selectedPolygon: polygon?.name || '', selectedPolygonGeometry: polygon?.geometry || null, polygons: listPolygonFiles(options.polygonsDir || DEFAULT_POLYGONS_DIR), cityScope: allowedCities, cityStats, availableCities: Array.from(availableCities).sort((a, b) => a.localeCompare(b, 'ru')), totalOperations, totalAvailableOperations, visibleOperations, matchedPoints: points.length, totalAvailablePoints: allPoints.length, maxCount, points };
+  const data = { operationsFile: selected.name, files: listOperationsFiles(dataDir), vendingsFile: 'vendings.csv', selectedPolygon: polygon?.name || '', selectedPolygonGeometry: polygon?.geometry || null, polygons: listPolygonFiles(options.polygonsDir || DEFAULT_POLYGONS_DIR), cityScope: [], cityStats, availableCities: Array.from(availableCities).sort((a, b) => a.localeCompare(b, 'ru')), totalOperations, totalAvailableOperations, visibleOperations, matchedPoints: points.length, totalAvailablePoints: allPoints.length, maxCount, points };
   cache = { key: cacheKey, data, ts: Date.now() };
   return data;
 }
