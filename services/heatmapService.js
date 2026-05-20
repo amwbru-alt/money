@@ -14,7 +14,13 @@ const REFILL_RULES = new Map([
   [6, 2]
 ]);
 
-function parseOperationsFileMeta(name) {
+function parseOperationsFileMeta(name, mtimeMs = 0) {
+  if (Number(mtimeMs) > 0) {
+    const date = new Date(Number(mtimeMs));
+    const pad = (n) => String(n).padStart(2, '0');
+    const displayDate = `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    return { name, isoDate: date.toISOString(), displayDate };
+  }
   const match = String(name || '').match(/operations_export_(\d{4})_(\d{2})_(\d{2})T(\d{2})_(\d{2})_(\d{2})/);
   if (!match) return { name, isoDate: '', displayDate: name };
   const [, y, m, d, hh, mm, ss] = match;

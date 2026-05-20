@@ -10,7 +10,15 @@ function latestByPattern(pattern) {
   if (!fs.existsSync(DATA_DIR)) return '';
   return fs.readdirSync(DATA_DIR).filter((name) => pattern.test(name)).sort().reverse()[0] || '';
 }
-router.get('/files', (req, res) => { const files = listOperationsFiles(); res.json({ files, meta: files.map(parseOperationsFileMeta) }); });
+router.get('/files', (req, res) => {
+  const files = listOperationsFiles();
+  const meta = files.map((name) => {
+    const fullPath = path.join(DATA_DIR, name);
+    const mtimeMs = fs.existsSync(fullPath) ? fs.statSync(fullPath).mtimeMs : 0;
+    return parseOperationsFileMeta(name, mtimeMs);
+  });
+  res.json({ files, meta });
+});
 router.get('/polygon', (req, res) => {
   try {
     const polygon = readPolygon(String(req.query.name || ''));
