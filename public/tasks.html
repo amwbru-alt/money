@@ -104,9 +104,11 @@ const requestJson = (url, options = {}) => AppRuntime.apiJson(url, options);
 const withTaskAction = (action, button, loadingText) => AppRuntime.withApiAction(action, { button, loadingText });
 
 function readTasksStateFromUrl(){
-  const state = window.UrlState?.read(['q','fStatus','fCategory','sort']) || {};
+  const state = (window.UrlState && typeof window.UrlState.read === 'function')
+    ? window.UrlState.read(['q','fStatus','fCategory','sort'])
+    : {};
   ['q','fStatus','fCategory','sort'].forEach((id)=>{
-    const target = window.el?.[id] || document.getElementById(id);
+    const target = (window.el && window.el[id]) || document.getElementById(id);
     if (target && state[id] !== undefined) target.value = state[id];
   });
 }
@@ -114,10 +116,10 @@ function readTasksStateFromUrl(){
 function writeTasksStateToUrl(){
   const values = {};
   ['q','fStatus','fCategory','sort'].forEach((id)=>{
-    const target = window.el?.[id] || document.getElementById(id);
+    const target = (window.el && window.el[id]) || document.getElementById(id);
     values[id] = target ? target.value : '';
   });
-  if (window.UrlState?.write) return window.UrlState.write(values);
+  if (window.UrlState && typeof window.UrlState.write === 'function') return window.UrlState.write(values);
   const params = new URLSearchParams();
   Object.entries(values).forEach(([key,value])=>{ if (value) params.set(key, value); });
   const query = params.toString();
@@ -209,7 +211,7 @@ function findHeaderIndex(headers, aliases = []) {
 function parseCsvRows(raw){
   const cleanRaw = raw.replace(/^\uFEFF/, '');
   const lines = cleanRaw.split(/\r?\n/).filter((x) => x.trim());
-/).filter((x) => x.trim());
+    return (best && best.delimiter) || ';';
   if(!lines.length) return [];
 
   const detectDelimiter = (line) => {
