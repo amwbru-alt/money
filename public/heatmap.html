@@ -18,6 +18,15 @@
       <select id="modeSelect" class="heatmap-control" aria-label="Режим карты"><option value="points">Точки</option><option value="heat">Heat</option></select>
       <select id="polygonSelect" class="heatmap-control" aria-label="Полигон"><option value="">Все полигоны</option></select>
       <select id="minCountSelect" class="heatmap-control" aria-label="Минимум операций"><option value="0">Все точки</option><option value="2">От 2</option><option value="5">От 5</option><option value="10">От 10</option></select>
+      <select id="taskFilterSelect" class="heatmap-control" aria-label="Фильтр точек">
+        <option value="all">Все</option>
+        <option value="refill">Пополнить</option>
+        <option value="unload">Разгрузить</option>
+        <option value="empty">Пустые</option>
+        <option value="full">Полные</option>
+        <option value="visited">Посещены</option>
+        <option value="not_visited">Не посещены</option>
+      </select>
       <button id="saveMapBtn" class="nrp-btn heatmap-btn" type="button">Сохранить скрин</button>
       <button id="downloadGeoJsonBtn" class="nrp-btn heatmap-btn" type="button">Скачать GeoJSON</button>
       <button id="resetMapBtn" class="nrp-btn heatmap-btn" type="button">Сбросить вид</button>

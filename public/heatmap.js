@@ -149,6 +149,7 @@ async function initHeatmap(){
   const modeSel=document.getElementById('modeSelect');
   const polygonSel=document.getElementById('polygonSelect');
   const minCountSel=document.getElementById('minCountSelect');
+  const taskFilterSel=document.getElementById('taskFilterSelect');
   const meta=document.getElementById('meta');
   const saveBtn=document.getElementById('saveMapBtn');
   const geoJsonBtn=document.getElementById('downloadGeoJsonBtn');
@@ -171,7 +172,7 @@ async function initHeatmap(){
 
   async function loadFiles() {
     setHidden(retryBtn, true);
-    setControlsDisabled(true, [fileSel, modeSel, polygonSel, minCountSel, saveBtn, geoJsonBtn]);
+    setControlsDisabled(true, [fileSel, modeSel, polygonSel, minCountSel, taskFilterSel, saveBtn, geoJsonBtn]);
     setStatus(meta, 'Загрузка списка файлов...', 'loading');
     try {
       const filesResp=await apiJson('/api/heatmap/files');
@@ -194,15 +195,17 @@ async function initHeatmap(){
         if (savedPolygon && polygons.includes(savedPolygon)) polygonSel.value = savedPolygon;
       const savedMinCount = (window.AppStorage?.get('heatmap:minCount', null) ?? localStorage.getItem('heatmap:minCount'));
       if (savedMinCount && minCountSel) minCountSel.value = savedMinCount;
+      const savedTaskFilter = (window.AppStorage?.get('heatmap:taskFilter', null) ?? localStorage.getItem('heatmap:taskFilter'));
+      if (savedTaskFilter && taskFilterSel) taskFilterSel.value = savedTaskFilter;
       }
-      setControlsDisabled(!filesMeta.length, [fileSel, modeSel, polygonSel, minCountSel, saveBtn, geoJsonBtn]);
+      setControlsDisabled(!filesMeta.length, [fileSel, modeSel, polygonSel, minCountSel, taskFilterSel, saveBtn, geoJsonBtn]);
       if (!filesMeta.length) {
         setStatus(meta, 'Файлы операций не найдены', 'error');
         return;
       }
       await render();
     } catch (error) {
-      setControlsDisabled(false, [fileSel, modeSel, polygonSel, minCountSel]);
+      setControlsDisabled(false, [fileSel, modeSel, polygonSel, minCountSel, taskFilterSel]);
       if (saveBtn) saveBtn.disabled = true;
       if (geoJsonBtn) geoJsonBtn.disabled = true;
       setHidden(retryBtn, false);
@@ -212,7 +215,7 @@ async function initHeatmap(){
 
   async function render(){
     setHidden(retryBtn, true);
-    setControlsDisabled(true, [fileSel, modeSel, polygonSel, minCountSel, saveBtn, geoJsonBtn]);
+    setControlsDisabled(true, [fileSel, modeSel, polygonSel, minCountSel, taskFilterSel, saveBtn, geoJsonBtn]);
     setStatus(meta, 'Загрузка данных...', 'loading');
     try {
       const params = new URLSearchParams();
@@ -227,17 +230,28 @@ async function initHeatmap(){
       if (window.AppStorage) window.AppStorage.set('heatmap:mode', modeSel.value || 'points'); else localStorage.setItem('heatmap:mode', modeSel.value || 'points');
       if (window.AppStorage) window.AppStorage.set('heatmap:polygon', polygonSel?.value || ''); else localStorage.setItem('heatmap:polygon', polygonSel?.value || '');
       if (window.AppStorage) window.AppStorage.set('heatmap:minCount', minCountSel?.value || '0'); else localStorage.setItem('heatmap:minCount', minCountSel?.value || '0');
+      if (window.AppStorage) window.AppStorage.set('heatmap:taskFilter', taskFilterSel?.value || 'all'); else localStorage.setItem('heatmap:taskFilter', taskFilterSel?.value || 'all');
       const minCount = Number(minCountSel?.value || 0);
       const rawPoints = data.points || [];
+      const taskFilter = taskFilterSel?.value || 'all';
+      const taskFilteredPoints = rawPoints.filter((point) => {
+        if (taskFilter === 'refill') return Boolean(point.needsAttention);
+        if (taskFilter === 'unload') return Boolean(point.needsUnload);
+        if (taskFilter === 'empty') return Boolean(point.isEmpty);
+        if (taskFilter === 'full') return Boolean(point.isFull);
+        if (taskFilter === 'visited') return Number(point.count || 0) > 0;
+        if (taskFilter === 'not_visited') return Number(point.count || 0) <= 0;
+        return true;
+      });
       const pointsMode = (modeSel?.value || 'points') === 'points';
-      let visiblePoints = pointsMode ? rawPoints : rawPoints.filter((point) => point.count >= minCount);
-      if (!pointsMode && rawPoints.length && !visiblePoints.length && minCount > 0) {
+      let visiblePoints = pointsMode ? taskFilteredPoints : taskFilteredPoints.filter((point) => point.count >= minCount);
+      if (!pointsMode && taskFilteredPoints.length && !visiblePoints.length && minCount > 0) {
         if (minCountSel) minCountSel.value = '0';
         if (window.AppStorage) window.AppStorage.set('heatmap:minCount', '0'); else localStorage.setItem('heatmap:minCount', '0');
-        visiblePoints = rawPoints;
+        visiblePoints = taskFilteredPoints;
         AppUI.notifyByType('⚠️ Фильтр скрыл все точки, фильтр сброшен', 'warning');
       }
-      const hiddenByMinCount = pointsMode ? 0 : (rawPoints.length - visiblePoints.length);
+      const hiddenByMinCount = pointsMode ? 0 : (taskFilteredPoints.length - visiblePoints.length);
       data.points = visiblePoints;
       lastSuccessData = data;
       const emptyPolygon = Boolean(data.selectedPolygon && data.matchedPoints === 0);
@@ -278,7 +292,7 @@ async function initHeatmap(){
       setStatus(meta, `${error.message || 'Ошибка загрузки карты'}. Попробуйте сменить файл или полигон.`, 'error');
       if (lastSuccessData) AppUI.notifyByType('ℹ️ Показаны последние успешно загруженные данные', 'info');
     } finally {
-      setControlsDisabled(false, [fileSel, modeSel, polygonSel, minCountSel]);
+      setControlsDisabled(false, [fileSel, modeSel, polygonSel, minCountSel, taskFilterSel]);
       if (saveBtn) saveBtn.disabled = !fileSel.value || !(lastSuccessData?.points || []).length;
       if (geoJsonBtn) geoJsonBtn.disabled = !fileSel.value || !(lastSuccessData?.points || []).length;
     }
@@ -355,6 +369,7 @@ async function initHeatmap(){
   fileSel.addEventListener('change', render);
   modeSel.addEventListener('change', render);
   minCountSel?.addEventListener('change', render);
+  taskFilterSel?.addEventListener('change', render);
   polygonSel?.addEventListener('change', render);
   if (saveBtn) saveBtn.addEventListener('click', saveMapSnapshot);
   if (geoJsonBtn) geoJsonBtn.addEventListener('click', downloadGeoJson);
