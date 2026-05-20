@@ -28,13 +28,17 @@ router.post('/upload', upload.fields([{ name: 'operations', maxCount: 1 }, { nam
     const operationsFile = req.files?.operations?.[0];
     const vendingsFile = req.files?.vendings?.[0];
     if (!operationsFile && !vendingsFile) return res.status(400).json({ error: 'Нужно приложить operations и/или vendings файл' });
+    const ts = new Date().toISOString().replace(/[-:]/g, '_').replace(/\..+/, '').replace('T', 'T');
     if (operationsFile) {
-      const ts = new Date().toISOString().replace(/[-:]/g, '_').replace(/\..+/, '').replace('T', 'T');
       const newName = `operations_export_${ts}.csv`;
       fs.readdirSync(DATA_DIR).filter((name) => /^operations_export_.*\.csv$/i.test(name)).forEach((name) => fs.unlinkSync(path.join(DATA_DIR, name)));
       fs.writeFileSync(path.join(DATA_DIR, newName), operationsFile.buffer);
     }
-    if (vendingsFile) fs.writeFileSync(path.join(DATA_DIR, 'vendings.csv'), vendingsFile.buffer);
+    if (vendingsFile) {
+      const newName = `vendings_${ts}.csv`;
+      fs.readdirSync(DATA_DIR).filter((name) => /^vendings(_.*)?\.csv$/i.test(name)).forEach((name) => fs.unlinkSync(path.join(DATA_DIR, name)));
+      fs.writeFileSync(path.join(DATA_DIR, newName), vendingsFile.buffer);
+    }
     return res.json({ success: true, files: listOperationsFiles() });
   } catch (error) { return res.status(500).json({ error: error.message }); }
 });

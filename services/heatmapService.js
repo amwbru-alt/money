@@ -25,6 +25,16 @@ function listOperationsFiles(dataDir = DEFAULT_DATA_DIR) {
   if (!fs.existsSync(dataDir)) return [];
   return fs.readdirSync(dataDir).filter((name) => /^operations_export_.*\.csv$/i.test(name)).sort().reverse();
 }
+function listVendingsFiles(dataDir = DEFAULT_DATA_DIR) {
+  if (!fs.existsSync(dataDir)) return [];
+  return fs.readdirSync(dataDir).filter((name) => /^vendings(_.*)?\.csv$/i.test(name)).sort().reverse();
+}
+function pickVendingsFile(dataDir = DEFAULT_DATA_DIR) {
+  const files = listVendingsFiles(dataDir);
+  if (!files.length) return null;
+  const preferred = files.find((name) => /^vendings_\d{4}_\d{2}_\d{2}T\d{2}_\d{2}_\d{2}\.csv$/i.test(name)) || files[0];
+  return { name: preferred, fullPath: path.join(dataDir, preferred) };
+}
 
 function pickOperationsFile(fileName = '', dataDir = DEFAULT_DATA_DIR) {
   const files = listOperationsFiles(dataDir);
@@ -99,16 +109,16 @@ function buildOperationsHeatmap(fileName = '', options = {}) {
   const dataDir = options.dataDir || DEFAULT_DATA_DIR;
   const polygon = readPolygon(options.polygon || '', options.polygonsDir || DEFAULT_POLYGONS_DIR);
   const selected = pickOperationsFile(fileName, dataDir);
-  const vendingsFile = path.join(dataDir, 'vendings.csv');
+  const vendingsSelected = pickVendingsFile(dataDir);
   if (!selected) throw new Error('Файл operations_export_*.csv не найден в /data');
-  if (!fs.existsSync(vendingsFile)) throw new Error('Файл vendings.csv не найден в /data');
+  if (!vendingsSelected || !fs.existsSync(vendingsSelected.fullPath)) throw new Error('Файл vendings*.csv не найден в /data');
 
 
-  const cacheKey = `${selected.name}:${fs.statSync(selected.fullPath).mtimeMs}:${fs.statSync(vendingsFile).mtimeMs}:${polygon?.name || ''}`;
+  const cacheKey = `${selected.name}:${fs.statSync(selected.fullPath).mtimeMs}:${vendingsSelected.name}:${fs.statSync(vendingsSelected.fullPath).mtimeMs}:${polygon?.name || ''}`;
   if (cache.data && cache.key === cacheKey && Date.now() - cache.ts < 60_000) return cache.data;
 
   const operationsRows = parseRows(selected.fullPath);
-  const vendingRows = parseRows(vendingsFile);
+  const vendingRows = parseRows(vendingsSelected.fullPath);
   const header = operationsRows[0] || [];
 
   const machineIdx = findColumnIndex(header, [/номер.*аппарат/, /аппарат/, /machine/], 6);
@@ -145,7 +155,7 @@ function buildOperationsHeatmap(fileName = '', options = {}) {
   });
 
   const coords = new Map();
-  const vendingsParsed = parseRowsWithHeaders(vendingsFile);
+  const vendingsParsed = parseRowsWithHeaders(vendingsSelected.fullPath);
   const displayNumberIdx = findHeaderIndex(vendingsParsed.headers, [/displaynumber/, /номер.*аппарат/, /^id.*вендинг/, /^machine/], -1);
   const latitudeIdx = findHeaderIndex(vendingsParsed.headers, [/locationlatitude/, /широт/, /latitude/], -1);
   const longitudeIdx = findHeaderIndex(vendingsParsed.headers, [/locationlongitude/, /долгот/, /longitude/], -1);
@@ -214,7 +224,7 @@ function buildOperationsHeatmap(fileName = '', options = {}) {
   const totalOperations = Array.from(aggregated.values()).reduce((sum, item) => sum + item.count, 0);
   const totalAvailableOperations = allPoints.reduce((sum, item) => sum + item.count, 0);
   const visibleOperations = points.reduce((sum, item) => sum + item.count, 0);
-  const data = { operationsFile: selected.name, files: listOperationsFiles(dataDir), vendingsFile: 'vendings.csv', selectedPolygon: polygon?.name || '', selectedPolygonGeometry: polygon?.geometry || null, polygons: listPolygonFiles(options.polygonsDir || DEFAULT_POLYGONS_DIR), cityScope: [], cityStats, availableCities: Array.from(availableCities).sort((a, b) => a.localeCompare(b, 'ru')), totalOperations, totalAvailableOperations, visibleOperations, matchedPoints: points.length, totalAvailablePoints: allPoints.length, maxCount, points };
+  const data = { operationsFile: selected.name, files: listOperationsFiles(dataDir), vendingsFile: vendingsSelected.name, selectedPolygon: polygon?.name || '', selectedPolygonGeometry: polygon?.geometry || null, polygons: listPolygonFiles(options.polygonsDir || DEFAULT_POLYGONS_DIR), cityScope: [], cityStats, availableCities: Array.from(availableCities).sort((a, b) => a.localeCompare(b, 'ru')), totalOperations, totalAvailableOperations, visibleOperations, matchedPoints: points.length, totalAvailablePoints: allPoints.length, maxCount, points };
   cache = { key: cacheKey, data, ts: Date.now() };
   return data;
 }
@@ -256,4 +266,4 @@ function pointInPolygonGeometry(lon, lat, geometry) {
   return true;
 }
 
-module.exports = { buildOperationsHeatmap, listOperationsFiles, parseOperationsFileMeta, listPolygonFiles, readPolygon, pointInPolygonGeometry };
+module.exports = { buildOperationsHeatmap, listOperationsFiles, listVendingsFiles, parseOperationsFileMeta, listPolygonFiles, readPolygon, pointInPolygonGeometry };
