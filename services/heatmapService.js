@@ -4,6 +4,15 @@ const { decodeCsvBuffer, parseCsvText } = require('./csvService');
 const DEFAULT_DATA_DIR = path.join(__dirname, '../data');
 const DEFAULT_POLYGONS_DIR = path.join(DEFAULT_DATA_DIR, 'polygons');
 let cache = { key: '', data: null, ts: 0 };
+const REFILL_RULES = new Map([
+  [48, 10],
+  [24, 4],
+  [18, 4],
+  [16, 4],
+  [12, 4],
+  [8, 2],
+  [6, 2]
+]);
 
 function parseOperationsFileMeta(name) {
   const match = String(name || '').match(/operations_export_(\d{4})_(\d{2})_(\d{2})T(\d{2})_(\d{2})_(\d{2})/);
@@ -44,6 +53,19 @@ function findHeaderIndex(headers, patterns, fallback = -1) {
 
 function normalizeNum(v) { return String(v || '').trim().replace(',', '.'); }
 function cityKey(v) { return String(v || '').trim().toLowerCase(); }
+function toNumberOrNaN(value) {
+  const parsed = Number(normalizeNum(value));
+  return Number.isFinite(parsed) ? parsed : Number.NaN;
+}
+function calculateRefillTouches(cellsTotal, freeCellsCount) {
+  const total = Number(cellsTotal);
+  const free = Number(freeCellsCount);
+  if (!Number.isFinite(total) || !Number.isFinite(free)) return 0;
+  const threshold = REFILL_RULES.get(total);
+  if (!Number.isFinite(threshold)) return 0;
+  if (free < threshold) return 0;
+  return Math.max(1, Math.round(free - threshold + 1));
+}
 
 function findColumnIndex(header, patterns, fallback) {
   const idx = header.findIndex((value) => patterns.some((pattern) => pattern.test(String(value || '').toLowerCase())));
@@ -110,23 +132,27 @@ function buildOperationsHeatmap(fileName = '', options = {}) {
   const displayNumberIdx = findHeaderIndex(vendingsParsed.headers, [/displaynumber/, /номер.*аппарат/, /^id.*вендинг/, /^machine/], -1);
   const latitudeIdx = findHeaderIndex(vendingsParsed.headers, [/locationlatitude/, /широт/, /latitude/], -1);
   const longitudeIdx = findHeaderIndex(vendingsParsed.headers, [/locationlongitude/, /долгот/, /longitude/], -1);
+  const cellsTotalIdx = findHeaderIndex(vendingsParsed.headers, [/cellstotal/, /cells total/, /всего.*ячеек/], -1);
+  const freeCellsIdx = findHeaderIndex(vendingsParsed.headers, [/freecellscount/, /free cells count/, /пуст.*ячеек/, /свободн.*ячеек/], -1);
   const canUseHeaderMode = vendingsParsed.rows.length && displayNumberIdx >= 0 && latitudeIdx >= 0 && longitudeIdx >= 0;
   if (canUseHeaderMode) {
     vendingsParsed.rows.forEach((row) => {
       const cells = row.values || [];
       const n = String(cells[displayNumberIdx] || '').trim();
-      const lat = Number(normalizeNum(cells[latitudeIdx]));
-      const lon = Number(normalizeNum(cells[longitudeIdx]));
+      const lat = toNumberOrNaN(cells[latitudeIdx]);
+      const lon = toNumberOrNaN(cells[longitudeIdx]);
       if (!n || Number.isNaN(lat) || Number.isNaN(lon)) return;
-      coords.set(n, { lat, lon });
+      const refillTouches = calculateRefillTouches(cells[cellsTotalIdx], cells[freeCellsIdx]);
+      coords.set(n, { lat, lon, refillTouches });
     });
   } else {
     vendingRows.forEach((cells) => {
       const n = String(cells[2] || '').trim();
-      const lat = Number(normalizeNum(cells[20]));
-      const lon = Number(normalizeNum(cells[21]));
+      const lat = toNumberOrNaN(cells[20]);
+      const lon = toNumberOrNaN(cells[21]);
       if (!n || Number.isNaN(lat) || Number.isNaN(lon)) return;
-      coords.set(n, { lat, lon });
+      const refillTouches = calculateRefillTouches(cells[4], cells[5]);
+      coords.set(n, { lat, lon, refillTouches });
     });
   }
 
@@ -138,7 +164,7 @@ function buildOperationsHeatmap(fileName = '', options = {}) {
       : [];
     const point = {
       displayNumber,
-      count: Number(machineData?.count || 0),
+      count: Number(machineData?.count || coord.refillTouches || 0),
       lat: coord.lat,
       lon: coord.lon,
       details
@@ -146,7 +172,9 @@ function buildOperationsHeatmap(fileName = '', options = {}) {
     allPoints.push(point);
   });
 
-  const points = allPoints.filter((point) => pointInPolygonGeometry(point.lon, point.lat, polygon?.geometry));
+  const points = allPoints
+    .filter((point) => point.count > 0)
+    .filter((point) => pointInPolygonGeometry(point.lon, point.lat, polygon?.geometry));
 
   const maxCount = points.reduce((max, item) => Math.max(max, item.count), 0);
   const totalOperations = Array.from(aggregated.values()).reduce((sum, item) => sum + item.count, 0);
