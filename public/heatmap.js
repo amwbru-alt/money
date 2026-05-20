@@ -49,6 +49,12 @@ function setStatus(meta, text, type = '') {
   meta.classList.remove('is-error', 'is-loading', 'is-success');
   if (type) meta.classList.add(`is-${type}`);
 }
+function notify(message, type = 'info') {
+  if (window.AppUI && typeof window.AppUI.notifyByType === 'function') return window.AppUI.notifyByType(message, type);
+  if (type === 'error') console.error(message);
+  else if (type === 'warning') console.warn(message);
+  else console.log(message);
+}
 
 function fillFileOptions(select, filesMeta) {
   select.replaceChildren();
@@ -251,7 +257,7 @@ async function initHeatmap(){
         if (minCountSel) minCountSel.value = '0';
         if (window.AppStorage) window.AppStorage.set('heatmap:minCount', '0'); else localStorage.setItem('heatmap:minCount', '0');
         visiblePoints = taskFilteredPoints;
-        AppUI.notifyByType('⚠️ Фильтр скрыл все точки, фильтр сброшен', 'warning');
+        notify('⚠️ Фильтр скрыл все точки, фильтр сброшен', 'warning');
       }
       const hiddenByMinCount = pointsMode ? 0 : (taskFilteredPoints.length - visiblePoints.length);
       data.points = visiblePoints;
@@ -293,7 +299,7 @@ async function initHeatmap(){
     } catch (error) {
       setHidden(retryBtn, false);
       setStatus(meta, `${error.message || 'Ошибка загрузки карты'}. Попробуйте сменить файл или полигон.`, 'error');
-      if (lastSuccessData) AppUI.notifyByType('ℹ️ Показаны последние успешно загруженные данные', 'info');
+      if (lastSuccessData) notify('ℹ️ Показаны последние успешно загруженные данные', 'info');
     } finally {
       setControlsDisabled(false, [fileSel, modeSel, polygonSel, minCountSel, taskFilterSel]);
       if (saveBtn) saveBtn.disabled = !fileSel.value || !(lastSuccessData?.points || []).length;
@@ -312,7 +318,7 @@ async function initHeatmap(){
       const minLat=Math.min(...lats), maxLat=Math.max(...lats), minLon=Math.min(...lons), maxLon=Math.max(...lons);
       data.points.forEach((p)=>{ const x=((p.lon-minLon)/(maxLon-minLon||1))*1100+50; const y=((maxLat-p.lat)/(maxLat-minLat||1))*700+50; ctx.fillStyle=markerColor(p.count); ctx.beginPath(); ctx.arc(x,y,4,0,Math.PI*2); ctx.fill(); });
       const a=document.createElement('a'); a.href=canvas.toDataURL('image/png'); a.download=`heatmap-points-${nowStamp()}.png`; a.click();
-      AppUI.notifyByType('✅ Скриншот карты сохранен', 'success');
+      notify('✅ Скриншот карты сохранен', 'success');
     } catch (error) {
       setStatus(meta, error.message || 'Ошибка сохранения скрина', 'error');
     } finally {
@@ -365,7 +371,7 @@ async function initHeatmap(){
     a.download = `heatmap-${mapData.operationsFile.replace(/\.csv$/i, '')}${polygonSuffix}-${nowStamp()}.geojson`; 
     a.click();
     URL.revokeObjectURL(url);
-    AppUI.notifyByType('✅ GeoJSON экспортирован', 'success');
+    notify('✅ GeoJSON экспортирован', 'success');
   }, { button: geoJsonBtn, loadingText: 'Экспортируем...' });
   }
 
@@ -380,7 +386,7 @@ async function initHeatmap(){
     const operationsFile = operationsUploadInput?.files?.[0];
     const vendingsFile = vendingsUploadInput?.files?.[0];
     if (!operationsFile && !vendingsFile) {
-      AppUI.notifyByType('⚠️ Выберите хотя бы один файл: operations или vendings', 'warning');
+      notify('⚠️ Выберите хотя бы один файл: operations или vendings', 'warning');
       return;
     }
     await withApiAction(async () => {
@@ -388,7 +394,7 @@ async function initHeatmap(){
       if (operationsFile) form.append('operations', operationsFile);
       if (vendingsFile) form.append('vendings', vendingsFile);
       await apiJson('/api/heatmap/upload', { method: 'POST', body: form });
-      AppUI.notifyByType('✅ Файлы обновлены', 'success');
+      notify('✅ Файлы обновлены', 'success');
       if (operationsUploadInput) operationsUploadInput.value = '';
       if (vendingsUploadInput) vendingsUploadInput.value = '';
       await loadFiles();
@@ -400,7 +406,7 @@ async function initHeatmap(){
     if (modeSel) modeSel.value = 'points';
     if (minCountSel) minCountSel.value = '0';
     await render();
-    AppUI.notifyByType('✅ Фильтры тепловой карты сброшены', 'success');
+    notify('✅ Фильтры тепловой карты сброшены', 'success');
   });
   if (retryBtn) retryBtn.addEventListener('click', () => withApiAction(() => loadFiles(), { button: retryBtn, loadingText: 'Повторяем...' }));
   await loadFiles();
