@@ -47,6 +47,13 @@ function filterRowsByUserCity(user, rows = [], cityGetter = (row) => row?.city) 
   return rows.filter((row) => allowed.has(cityKey(cityGetter(row))));
 }
 
+function assertManagerCityScope(role, cityScope = []) {
+  if (role !== "manager") return;
+  if (!Array.isArray(cityScope) || cityScope.length !== 1) {
+    throw new Error('Для менеджера должен быть выбран ровно один город');
+  }
+}
+
 function normalizePermissions(role, permissions = null) {
   const base = { ...(ROLE_PERMISSIONS[normalizeRole(role)] || ROLE_PERMISSIONS.viewer) };
   if (!permissions) return base;
@@ -276,12 +283,15 @@ async function createUser({ login, password, role, permissions, cityScope }) {
   if (!normalizedLogin) throw new Error('Логин обязателен');
   validatePasswordStrength(normalizedPassword);
 
+  const normalizedCityScope = normalizeCityScope(cityScope, normalizedRole);
+  assertManagerCityScope(normalizedRole, normalizedCityScope);
+
   const pool = await ensureAuthTable();
   const { salt, hash } = hashPassword(normalizedPassword);
   await pool.query(
     `INSERT INTO app_users (login, password_hash, password_salt, role, permissions_json, city_scope_json, is_active)
      VALUES (?, ?, ?, ?, ?, ?, 1)`,
-    [normalizedLogin, hash, salt, normalizedRole, JSON.stringify(normalizePermissions(normalizedRole, permissions)), JSON.stringify(normalizeCityScope(cityScope, normalizedRole))]
+    [normalizedLogin, hash, salt, normalizedRole, JSON.stringify(normalizePermissions(normalizedRole, permissions)), JSON.stringify(normalizedCityScope)]
   );
   return findActiveUser(normalizedLogin);
 }
@@ -299,6 +309,7 @@ async function updateUser(id, { password, role, isActive, permissions, cityScope
   const nextIsActive = typeof isActive === 'boolean' ? isActive : currentUser.isActive;
   const nextPermissions = normalizePermissions(nextRole, permissions || currentUser.permissions);
   const nextCityScope = normalizeCityScope(cityScope !== undefined ? cityScope : currentUser.cityScope, nextRole);
+  assertManagerCityScope(nextRole, nextCityScope);
   if (actorUser?.id === userId && (!nextIsActive || nextRole !== 'admin')) {
     throw new Error('Нельзя снять права администратора или отключить самого себя');
   }

@@ -23,6 +23,13 @@ function selectedCityScope(select) {
   return [...(select?.selectedOptions || [])].map((option) => option.value).filter(Boolean);
 }
 
+function ensureRoleCityScope(role, cities = []) {
+  if (role === "manager" && cities.length !== 1) {
+    throw new Error('Для менеджера выберите ровно один город');
+  }
+}
+
+
 function cityOptionsHtml(selected = []) {
   const chosen = new Set(Array.isArray(selected) ? selected : []);
   return cityOptions.map((city) => `<option value="${escapeHtml(city.name)}" ${chosen.has(city.name) ? 'selected' : ''}>${escapeHtml(city.name)}</option>`).join('');
@@ -93,7 +100,7 @@ document.getElementById('createUserForm').addEventListener('submit', async (even
         password: document.getElementById('newPassword').value,
         role: document.getElementById('newRole').value,
         permissions: rolePermissions[document.getElementById('newRole').value],
-        cityScope: selectedCityScope(document.getElementById('newCityScope'))
+        cityScope: (() => { const c = selectedCityScope(document.getElementById('newCityScope')); ensureRoleCityScope(document.getElementById('newRole').value, c); return c; })()
       })
     }), { button: event.submitter, loadingText: 'Добавляем...' });
     event.target.reset();
@@ -113,7 +120,7 @@ async function saveUser(event) {
     role: row.querySelector('[data-role]').value,
     isActive: row.querySelector('[data-active]').value === '1',
     permissions: collectPermissions(row),
-    cityScope: selectedCityScope(row.querySelector('[data-city-scope]'))
+    cityScope: (() => { const c = selectedCityScope(row.querySelector('[data-city-scope]')); ensureRoleCityScope(row.querySelector('[data-role]').value, c); return c; })()
   };
   const password = row.querySelector('[data-password]').value;
   if (password) payload.password = password;
