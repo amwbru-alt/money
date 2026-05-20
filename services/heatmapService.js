@@ -66,6 +66,14 @@ function calculateRefillTouches(cellsTotal, freeCellsCount) {
   if (free < threshold) return 0;
   return Math.max(1, Math.round(free - threshold + 1));
 }
+function isNeedsAttention(cellsTotal, freeCellsCount) {
+  const total = Number(cellsTotal);
+  const free = Number(freeCellsCount);
+  if (!Number.isFinite(total) || !Number.isFinite(free)) return false;
+  const threshold = REFILL_RULES.get(total);
+  if (!Number.isFinite(threshold)) return false;
+  return free >= threshold;
+}
 
 function findColumnIndex(header, patterns, fallback) {
   const idx = header.findIndex((value) => patterns.some((pattern) => pattern.test(String(value || '').toLowerCase())));
@@ -143,7 +151,8 @@ function buildOperationsHeatmap(fileName = '', options = {}) {
       const lon = toNumberOrNaN(cells[longitudeIdx]);
       if (!n || Number.isNaN(lat) || Number.isNaN(lon)) return;
       const refillTouches = calculateRefillTouches(cells[cellsTotalIdx], cells[freeCellsIdx]);
-      coords.set(n, { lat, lon, refillTouches });
+      const needsAttention = isNeedsAttention(cells[cellsTotalIdx], cells[freeCellsIdx]);
+      coords.set(n, { lat, lon, refillTouches, needsAttention });
     });
   } else {
     vendingRows.forEach((cells) => {
@@ -152,7 +161,8 @@ function buildOperationsHeatmap(fileName = '', options = {}) {
       const lon = toNumberOrNaN(cells[21]);
       if (!n || Number.isNaN(lat) || Number.isNaN(lon)) return;
       const refillTouches = calculateRefillTouches(cells[4], cells[5]);
-      coords.set(n, { lat, lon, refillTouches });
+      const needsAttention = isNeedsAttention(cells[4], cells[5]);
+      coords.set(n, { lat, lon, refillTouches, needsAttention });
     });
   }
 
@@ -164,7 +174,8 @@ function buildOperationsHeatmap(fileName = '', options = {}) {
       : [];
     const point = {
       displayNumber,
-      count: Number(machineData?.count || coord.refillTouches || 0),
+      count: Number(machineData?.count || 0),
+      needsAttention: Boolean(coord.needsAttention),
       lat: coord.lat,
       lon: coord.lon,
       details
@@ -173,7 +184,7 @@ function buildOperationsHeatmap(fileName = '', options = {}) {
   });
 
   const points = allPoints
-    .filter((point) => point.count > 0)
+    .filter((point) => point.count > 0 || point.needsAttention)
     .filter((point) => pointInPolygonGeometry(point.lon, point.lat, polygon?.geometry));
 
   const maxCount = points.reduce((max, item) => Math.max(max, item.count), 0);
