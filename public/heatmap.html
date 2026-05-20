@@ -32,6 +32,11 @@
       <button id="resetMapBtn" class="nrp-btn heatmap-btn" type="button">Сбросить вид</button>
       <button id="retryHeatmapBtn" class="nrp-btn heatmap-btn is-hidden" type="button">Повторить загрузку</button>
     </div>
+    <div class="heatmap-toolbar">
+      <label class="heatmap-control">operations CSV<input id="operationsUploadInput" type="file" accept=".csv,text/csv"></label>
+      <label class="heatmap-control">vendings CSV<input id="vendingsUploadInput" type="file" accept=".csv,text/csv"></label>
+      <button id="uploadHeatmapFilesBtn" class="nrp-btn heatmap-btn" type="button">Загрузить свежие файлы</button>
+    </div>
     <div id="meta" class="heatmap-status" role="status" aria-live="polite">Загрузка...</div>
     <div class="heatmap-explainer">
       <strong>Как читать сводку:</strong>

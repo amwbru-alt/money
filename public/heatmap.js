@@ -155,6 +155,9 @@ async function initHeatmap(){
   const geoJsonBtn=document.getElementById('downloadGeoJsonBtn');
   const resetBtn=document.getElementById('resetMapBtn');
   const retryBtn=document.getElementById('retryHeatmapBtn');
+  const operationsUploadInput=document.getElementById('operationsUploadInput');
+  const vendingsUploadInput=document.getElementById('vendingsUploadInput');
+  const uploadHeatmapFilesBtn=document.getElementById('uploadHeatmapFilesBtn');
   const legend=document.getElementById('legendText');
   let map;
   let lastSuccessData = null;
@@ -373,6 +376,24 @@ async function initHeatmap(){
   polygonSel?.addEventListener('change', render);
   if (saveBtn) saveBtn.addEventListener('click', saveMapSnapshot);
   if (geoJsonBtn) geoJsonBtn.addEventListener('click', downloadGeoJson);
+  if (uploadHeatmapFilesBtn) uploadHeatmapFilesBtn.addEventListener('click', async () => {
+    const operationsFile = operationsUploadInput?.files?.[0];
+    const vendingsFile = vendingsUploadInput?.files?.[0];
+    if (!operationsFile && !vendingsFile) {
+      AppUI.notifyByType('⚠️ Выберите хотя бы один файл: operations или vendings', 'warning');
+      return;
+    }
+    await withApiAction(async () => {
+      const form = new FormData();
+      if (operationsFile) form.append('operations', operationsFile);
+      if (vendingsFile) form.append('vendings', vendingsFile);
+      await apiJson('/api/heatmap/upload', { method: 'POST', body: form });
+      AppUI.notifyByType('✅ Файлы обновлены', 'success');
+      if (operationsUploadInput) operationsUploadInput.value = '';
+      if (vendingsUploadInput) vendingsUploadInput.value = '';
+      await loadFiles();
+    }, { button: uploadHeatmapFilesBtn, loadingText: 'Загружаем...' });
+  });
   if (resetBtn) resetBtn.addEventListener('click', async () => {
     if (window.AppStorage) window.AppStorage.remove('heatmap:polygon'); else localStorage.removeItem('heatmap:polygon');
     if (polygonSel) polygonSel.value = '';
