@@ -75,6 +75,14 @@ function isNeedsAttention(cellsTotal, freeCellsCount) {
   if (!Number.isFinite(threshold)) return false;
   return (free - threshold) >= 2;
 }
+function isNeedsUnload(cellsTotal, freeCellsCount) {
+  const total = Number(cellsTotal);
+  const free = Number(freeCellsCount);
+  if (!Number.isFinite(total) || !Number.isFinite(free)) return false;
+  const threshold = REFILL_RULES.get(total);
+  if (!Number.isFinite(threshold)) return false;
+  return (threshold - free) >= 2;
+}
 
 function findColumnIndex(header, patterns, fallback) {
   const idx = header.findIndex((value) => patterns.some((pattern) => pattern.test(String(value || '').toLowerCase())));
@@ -153,7 +161,9 @@ function buildOperationsHeatmap(fileName = '', options = {}) {
       if (!n || Number.isNaN(lat) || Number.isNaN(lon)) return;
       const refillTouches = calculateRefillTouches(cells[cellsTotalIdx], cells[freeCellsIdx]);
       const needsAttention = isNeedsAttention(cells[cellsTotalIdx], cells[freeCellsIdx]);
-      coords.set(n, { lat, lon, refillTouches, needsAttention });
+      const totalCells = Number(cells[cellsTotalIdx]);
+      const freeCells = Number(cells[freeCellsIdx]);
+      coords.set(n, { lat, lon, refillTouches, needsAttention, needsUnload: isNeedsUnload(totalCells, freeCells), totalCells, freeCells });
     });
   } else {
     vendingRows.forEach((cells) => {
@@ -163,7 +173,9 @@ function buildOperationsHeatmap(fileName = '', options = {}) {
       if (!n || Number.isNaN(lat) || Number.isNaN(lon)) return;
       const refillTouches = calculateRefillTouches(cells[4], cells[5]);
       const needsAttention = isNeedsAttention(cells[4], cells[5]);
-      coords.set(n, { lat, lon, refillTouches, needsAttention });
+      const totalCells = Number(cells[4]);
+      const freeCells = Number(cells[5]);
+      coords.set(n, { lat, lon, refillTouches, needsAttention, needsUnload: isNeedsUnload(totalCells, freeCells), totalCells, freeCells });
     });
   }
 
@@ -177,6 +189,11 @@ function buildOperationsHeatmap(fileName = '', options = {}) {
       displayNumber,
       count: Number(machineData?.count || 0),
       needsAttention: Boolean(coord.needsAttention),
+      needsUnload: Boolean(coord.needsUnload),
+      totalCells: Number.isFinite(coord.totalCells) ? coord.totalCells : null,
+      freeCells: Number.isFinite(coord.freeCells) ? coord.freeCells : null,
+      isFull: Number.isFinite(coord.totalCells) && Number.isFinite(coord.freeCells) ? coord.freeCells === 0 : false,
+      isEmpty: Number.isFinite(coord.totalCells) && Number.isFinite(coord.freeCells) ? coord.freeCells === coord.totalCells : false,
       lat: coord.lat,
       lon: coord.lon,
       details
@@ -185,7 +202,7 @@ function buildOperationsHeatmap(fileName = '', options = {}) {
   });
 
   const points = allPoints
-    .filter((point) => point.count > 0 || point.needsAttention)
+    .filter((point) => point.count > 0 || point.needsAttention || point.needsUnload)
     .filter((point) => pointInPolygonGeometry(point.lon, point.lat, polygon?.geometry));
 
   const maxCount = points.reduce((max, item) => Math.max(max, item.count), 0);

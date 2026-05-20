@@ -6,6 +6,12 @@ function markerPresetByRefillCount(count) {
   if (value <= 3) return 'islands#yellowStretchyIcon';
   return 'islands#greenStretchyIcon';
 }
+function markerOptionsByState(point) {
+  if (point?.isEmpty) return { preset: 'islands#circleDotIcon', iconColor: '#ff0033', iconGlyph: '⚠', iconGlyphColor: '#ffffff' };
+  if (point?.isFull) return { preset: 'islands#circleDotIcon', iconColor: '#ff69b4' };
+  if (point?.needsUnload) return { preset: 'islands#redStretchyIcon' };
+  return { preset: markerPresetByRefillCount(point?.count || 0) };
+}
 
 function safeParseJson(raw, fallback = null) {
   try { return JSON.parse(raw); } catch (_) { return fallback; }
@@ -70,7 +76,15 @@ function buildPointDetailsHtml(point) {
 }
 
 function buildBalloonContent(point) {
-  return `<strong>Аппарат ${point.displayNumber}</strong><br/>Перезарядок: ${point.count}<br/><ul>${buildPointDetailsHtml(point)}</ul>`;
+  const stateBits = [];
+  if (point?.isEmpty) stateBits.push('⚠️ Полностью пустой');
+  if (point?.isFull) stateBits.push('🩷 Полный (100%)');
+  if (point?.needsAttention) stateBits.push('Есть задача на пополнение');
+  if (point?.needsUnload) stateBits.push('Есть задача на разгрузку');
+  const cellsText = Number.isFinite(point?.totalCells) && Number.isFinite(point?.freeCells)
+    ? `<br/>Ячейки: ${point.freeCells} пустых из ${point.totalCells}`
+    : '';
+  return `<strong>Аппарат ${point.displayNumber}</strong><br/>Перезарядок: ${point.count}${cellsText}${stateBits.length ? `<br/>${stateBits.join(' · ')}` : ''}<br/><ul>${buildPointDetailsHtml(point)}</ul>`;
 }
 
 
@@ -247,7 +261,13 @@ async function initHeatmap(){
           data.points.forEach(p=>map.geoObjects.add(new ymaps.Circle([[p.lat,p.lon],150+Math.min(500,p.count*35)],{}, {fillColor:'rgba(239,68,68,0.2)',strokeWidth:0})));
         }else{
           const clusterer = new ymaps.Clusterer({ preset: 'islands#invertedBlueClusterIcons', groupByCoordinates: false, clusterDisableClickZoom: false });
-          const marks = data.points.map((p)=>new ymaps.Placemark([p.lat,p.lon],{hintContent:`Аппарат ${p.displayNumber}`,iconContent:String(p.count || 0),balloonContent:buildBalloonContent(p)},{preset: markerPresetByRefillCount(p.count)}));
+          const marks = data.points.map((p)=>{
+            const baseOptions = markerOptionsByState(p);
+            const options = p?.isEmpty
+              ? { ...baseOptions, iconImageSize: [34, 34] }
+              : baseOptions;
+            return new ymaps.Placemark([p.lat,p.lon],{hintContent:`Аппарат ${p.displayNumber}`,iconContent:String(p.count || 0),balloonContent:buildBalloonContent(p)},options);
+          });
           clusterer.add(marks);
           map.geoObjects.add(clusterer);
         }
