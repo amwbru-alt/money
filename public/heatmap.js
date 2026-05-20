@@ -55,6 +55,24 @@ function notify(message, type = 'info') {
   else if (type === 'warning') console.warn(message);
   else console.log(message);
 }
+function withButtonLoading(button, loadingText, action) {
+  if (!button) return action();
+  const prevText = button.textContent;
+  const prevDisabled = button.disabled;
+  let tick = 0;
+  button.disabled = true;
+  const timer = setInterval(() => {
+    tick = (tick + 1) % 4;
+    button.textContent = `${loadingText}${'.'.repeat(tick)}`;
+  }, 280);
+  return Promise.resolve()
+    .then(action)
+    .finally(() => {
+      clearInterval(timer);
+      button.textContent = prevText;
+      button.disabled = prevDisabled;
+    });
+}
 
 function fillFileOptions(select, filesMeta) {
   select.replaceChildren();
@@ -389,16 +407,18 @@ async function initHeatmap(){
       notify('⚠️ Выберите хотя бы один файл: operations или vendings', 'warning');
       return;
     }
-    await withApiAction(async () => {
-      const form = new FormData();
-      if (operationsFile) form.append('operations', operationsFile);
-      if (vendingsFile) form.append('vendings', vendingsFile);
-      await apiJson('/api/heatmap/upload', { method: 'POST', body: form });
-      notify('✅ Файлы обновлены', 'success');
-      if (operationsUploadInput) operationsUploadInput.value = '';
-      if (vendingsUploadInput) vendingsUploadInput.value = '';
-      await loadFiles();
-    }, { button: uploadHeatmapFilesBtn, loadingText: 'Загружаем...' });
+    await withButtonLoading(uploadHeatmapFilesBtn, 'Загружаем', async () => {
+      await withApiAction(async () => {
+        const form = new FormData();
+        if (operationsFile) form.append('operations', operationsFile);
+        if (vendingsFile) form.append('vendings', vendingsFile);
+        await apiJson('/api/heatmap/upload', { method: 'POST', body: form });
+        notify('✅ Файлы обновлены', 'success');
+        if (operationsUploadInput) operationsUploadInput.value = '';
+        if (vendingsUploadInput) vendingsUploadInput.value = '';
+        await loadFiles();
+      }, { button: uploadHeatmapFilesBtn, loadingText: 'Загружаем...' });
+    });
   });
   if (resetBtn) resetBtn.addEventListener('click', async () => {
     if (window.AppStorage) window.AppStorage.remove('heatmap:polygon'); else localStorage.removeItem('heatmap:polygon');
