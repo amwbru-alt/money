@@ -171,7 +171,7 @@ router.get('/', async (req, res) => {
         const storage = await nrpRepository.getStorageStatus();
         const cityScope = scopedCityFilter(req);
         if (cityScope === null) return res.status(403).json({ error: 'Нет доступа к городу NRP' });
-        const page = await nrpRepository.listPage({ page: req.query.page, size: req.query.size, tab: req.query.tab, query: req.query.q || req.query.search, cityScope });
+        const page = await nrpRepository.listPage({ page: req.query.page, size: req.query.size, tab: req.query.tab, query: req.query.q || req.query.search, cityScope, createdBy: req.query.createdBy, category: req.query.category });
         res.setHeader('X-NRP-Data-Source', storage.source);
         console.log(`📤 GET /api/nrp: returning ${page.items.length}/${page.total} records from ${storage.source}`);
         res.json({ ...page, source: storage.source });
@@ -374,7 +374,7 @@ router.get('/download', async (req, res) => {
         const requestTab = String(req.query.tab || 'all').trim();
         const cityScope = scopedCityFilter(req);
         if (cityScope === null) return res.status(403).json({ error: 'Нет доступа к городу NRP' });
-        const filtered = await nrpRepository.listForExport({ tab: requestTab, query: req.query.q || req.query.search, cityScope });
+        const filtered = await nrpRepository.listForExport({ tab: requestTab, query: req.query.q || req.query.search, cityScope, createdBy: req.query.createdBy, category: req.query.category });
         await logAudit({ entityType: 'nrp', entityId: 'download', action: 'export_csv', createdBy: currentLogin(req), after: { tab: requestTab, query: req.query.q || req.query.search || '', count: filtered.length } });
         const csv = toCsv(filtered);
         const suffix = new Date().toISOString().slice(0, 10);

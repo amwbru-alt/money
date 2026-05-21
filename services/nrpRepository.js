@@ -21,11 +21,11 @@ const TAB_STATUSES = {
 };
 const SEARCH_COLUMNS = ['display_number', 'place_name', 'address', 'city', 'reason', 'tracker', 'status', 'franchisee_name', 'b2b', 'created_by'];
 
-function normalizeListParams({ page = 1, size = 200, tab = 'tracker', query = '', cityScope = [] } = {}) {
+function normalizeListParams({ page = 1, size = 200, tab = 'tracker', query = '', cityScope = [], createdBy = '', category = '' } = {}) {
   const safePage = Math.max(1, Number(page) || 1);
   const safeSize = Math.max(1, Math.min(MAX_NRP_PAGE_SIZE, Number(size) || 200));
   const safeTab = Object.prototype.hasOwnProperty.call(TAB_STATUSES, tab) ? tab : 'tracker';
-  return { page: safePage, size: safeSize, tab: safeTab, query: String(query || '').trim(), cityScope: Array.isArray(cityScope) ? cityScope : [] };
+  return { page: safePage, size: safeSize, tab: safeTab, query: String(query || '').trim(), cityScope: Array.isArray(cityScope) ? cityScope : [], createdBy: String(createdBy || '').trim(), category: String(category || '').trim() };
 }
 
 function statusForTab(tab) {
@@ -54,13 +54,23 @@ function matchesSearch(record, query = '') {
     .includes(normalized);
 }
 
-function buildWhere({ tab, query, includeDeleted = false, cityScope = [] }) {
+function buildWhere({ tab, query, includeDeleted = false, cityScope = [], createdBy = '', category = '' }) {
   const clauses = [];
   const params = [];
   if (!includeDeleted) clauses.push('deleted_at IS NULL');
   if (Array.isArray(cityScope) && cityScope.length) {
     clauses.push(`city IN (${cityScope.map(() => '?').join(', ')})`);
     params.push(...cityScope);
+  }
+  if (createdBy) {
+    clauses.push('created_by = ?');
+    params.push(createdBy);
+  }
+  if (category && Object.values(TAB_STATUSES).includes(category)) {
+    if (category) {
+      clauses.push('processing_status = ?');
+      params.push(category);
+    }
   }
   const tabStatus = statusForTab(tab);
   if (!query && tabStatus) {

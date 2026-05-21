@@ -304,9 +304,20 @@ async function renderTables() {
     const city = currentNrpCityFilter();
     const params = new URLSearchParams({ page: String(nrpPage), size: String(nrpPageSize), tab: activeTab, q: query });
     if (city) params.set('city', city);
+    const userFilter = currentNrpUserFilter();
+    if (userFilter) params.set('createdBy', userFilter);
+    const categoryFilter = currentNrpCategoryFilter();
+    if (categoryFilter) params.set('category', categoryFilter);
     const data = await apiJson(`/api/nrp?${params.toString()}`);
     nrpDataSourceLabel = data.source ? `источник: ${data.source}` : 'актуальные данные';
     nrpRecordsCache = data.items || [];
+    const userSelect = document.getElementById('nrpUserFilterDesktop');
+    if (userSelect) {
+        const current = userSelect.value;
+        const users = [...new Set((data.items || []).map((item) => String(item.createdBy || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ru'));
+        userSelect.innerHTML = '<option value="">Все пользователи</option>' + users.map((u) => `<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join('');
+        if (current && users.includes(current)) userSelect.value = current;
+    }
     nrpPage = data.page || nrpPage;
     nrpTotalPages = data.pages || 1;
 
@@ -712,6 +723,12 @@ function currentNrpSearchQuery() {
 function currentNrpCityFilter() {
     return (document.getElementById('nrpCityFilterDesktop')?.value || document.getElementById('nrpCityFilterMobile')?.value || '').trim();
 }
+function currentNrpUserFilter() {
+    return (document.getElementById('nrpUserFilterDesktop')?.value || '').trim();
+}
+function currentNrpCategoryFilter() {
+    return (document.getElementById('nrpCategoryFilterDesktop')?.value || '').trim();
+}
 
 async function refreshStorageSourceHint() {
     try {
@@ -734,6 +751,10 @@ function downloadNrp() {
     if (query) params.set('q', query);
     const city = currentNrpCityFilter();
     if (city) params.set('city', city);
+    const userFilter = currentNrpUserFilter();
+    if (userFilter) params.set('createdBy', userFilter);
+    const categoryFilter = currentNrpCategoryFilter();
+    if (categoryFilter) params.set('category', categoryFilter);
     window.location.href = `/api/nrp/download?${params.toString()}`;
 }
 
@@ -893,3 +914,5 @@ document.getElementById('searchDisplayDesktop')?.addEventListener('input', ()=>w
 document.getElementById('searchDisplayMobile')?.addEventListener('input', ()=>window.renderTablesDebounced?.());
 document.getElementById('nrpCityFilterDesktop')?.addEventListener('change', () => { nrpPage = 1; renderTables(); });
 document.getElementById('nrpCityFilterMobile')?.addEventListener('change', () => { nrpPage = 1; renderTables(); });
+document.getElementById('nrpUserFilterDesktop')?.addEventListener('change', () => { nrpPage = 1; renderTables(); });
+document.getElementById('nrpCategoryFilterDesktop')?.addEventListener('change', () => { nrpPage = 1; renderTables(); });
