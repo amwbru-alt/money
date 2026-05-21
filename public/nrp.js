@@ -21,6 +21,7 @@ const nrpPageSize = 200;
 let nrpTotalPages = 1;
 let nrpUserContext = { login: '', role: '', editorsAndAdmins: [], cityScope: [] };
 let nrpRecordsCache = [];
+const nrpSelectedForBulkDelete = new Set();
 let nrpDataSourceLabel = 'актуальные данные';
 
 async function apiJson(url, options = {}) {
@@ -66,6 +67,7 @@ window.renderTablesDebounced = (() => {
 document.querySelectorAll('.nrp-tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
         activeTab = btn.getAttribute('data-tab') || 'tracker';
+        nrpSelectedForBulkDelete.clear();
         nrpPage = 1;
         document.querySelectorAll('.nrp-tab-btn').forEach((item) => item.classList.remove('active'));
         document.querySelectorAll(`.nrp-tab-btn[data-tab="${activeTab}"]`).forEach((item) => item.classList.add('active'));
@@ -74,6 +76,20 @@ document.querySelectorAll('.nrp-tab-btn').forEach((btn) => {
 });
 
 document.getElementById('nrpRetryBtn')?.addEventListener('click', () => renderTables());
+document.getElementById('nrpBulkDeleteNewBtn')?.addEventListener('click', async (event) => {
+    if (activeTab !== 'unprocessed') return;
+    const selected = [...nrpSelectedForBulkDelete];
+    if (!selected.length) return;
+    if (!(await AppUI.confirmDanger(`Удалить выбранные записи из раздела «Новые»: ${selected.length} шт.?`))) return;
+    await withNrpAction(async () => {
+        for (const display of selected) {
+            await apiJson(`/api/nrp/${encodeURIComponent(display)}`, { method: 'DELETE' });
+        }
+        nrpSelectedForBulkDelete.clear();
+        await renderTables();
+        AppUI.notifyByType(`✅ Удалено записей: ${selected.length}`, 'success');
+    }, event.currentTarget);
+});
 
 function escapeHtml(value) {
     return String(value || '').replace(/[&<>"']/g, (m) => ({
@@ -213,6 +229,14 @@ function updateNrpPaginationInfo() {
     document.getElementById('nrpNextPage')?.toggleAttribute('disabled', nextDisabled);
     document.getElementById('nrpNextPageDesktop')?.toggleAttribute('disabled', nextDisabled);
 }
+function updateBulkDeleteButtonVisibility() {
+    const btn = document.getElementById('nrpBulkDeleteNewBtn');
+    if (!btn) return;
+    const isNewTab = activeTab === 'unprocessed';
+    btn.hidden = !isNewTab;
+    btn.disabled = !isNewTab || nrpSelectedForBulkDelete.size === 0;
+    btn.textContent = `Удалить выбранные (Новые)${nrpSelectedForBulkDelete.size ? `: ${nrpSelectedForBulkDelete.size}` : ''}`;
+}
 
 function getNrpStatus(record) {
     if (statusOf(record) === 'observed') return { className: 'nrp-dot-observed', label: 'Наблюдение' };
@@ -304,12 +328,16 @@ async function renderTables() {
     const mobileStats = document.getElementById('nrpMobileStats');
     if (mobileStats) mobileStats.innerHTML = `<div><span>С трекером</span><b>${withTracker}</b></div><div><span>Ждут</span><b>${pendingTracker}</b></div><div><span>Важные</span><b>${importantCount}</b></div>`;
 
+    const isNewTab = activeTab === 'unprocessed';
     const rows = filtered.map(r => {
         const status = getNrpStatus(r);
         const trackerDisplay = getTrackerDisplay(r);
         const actionsHtml = buildActionsMenu(r);
+        const canBulkDelete = isNewTab && canEditNrpRecord(r);
+        const checkCell = canBulkDelete ? `<input type="checkbox" class="nrp-bulk-checkbox" data-display="${escapeHtml(r.displayNumber)}" ${nrpSelectedForBulkDelete.has(r.displayNumber) ? 'checked' : ''}>` : '';
 
         return `<tr>
+            <td>${checkCell}</td>
             <td class="nrp-status-cell"><span class="nrp-status-dot ${status.className}" title="${escapeHtml(status.label)}"></span></td>
             <td>${escapeHtml(r.displayNumber)}</td>
             <td>${escapeHtml(r.placeName)}</td>
@@ -333,7 +361,7 @@ async function renderTables() {
     }).join('');
 
     if (!filtered.length) {
-      const empty = '<tr><td colspan="8">Нет данных по текущему фильтру. Попробуйте сбросить фильтры или изменить вкладку.</td></tr>';
+      const empty = '<tr><td colspan="9">Нет данных по текущему фильтру. Попробуйте сбросить фильтры или изменить вкладку.</td></tr>';
       if (t1) t1.innerHTML = empty;
       if (t2) t2.innerHTML = empty;
       setTableStatus('Нет данных по текущему фильтру');
@@ -344,6 +372,7 @@ async function renderTables() {
 
     const html = `<thead>
         <tr>
+            <th>${isNewTab ? '<input type="checkbox" id="nrpBulkSelectAll">' : ''}</th>
             <th></th>
             <th>Номер аппарата</th>
             <th>PlaceName</th>
@@ -354,7 +383,7 @@ async function renderTables() {
             <th>Действия</th>
         </tr>
     </thead>
-    <tbody>${rows || '<tr><td colspan="8">Нет данных</td></tr>'}</tbody>`;
+    <tbody>${rows || '<tr><td colspan="9">Нет данных</td></tr>'}</tbody>`;
 
     const mobileRows = filtered.map((r, index) => {
         const status = getNrpStatus(r);
@@ -396,10 +425,12 @@ async function renderTables() {
     if (t2) t2.innerHTML = html;
     setTableStatus(`Показано записей: ${filtered.length} из ${data.total || filtered.length}`);
     updateNrpPaginationInfo();
+    updateBulkDeleteButtonVisibility();
 
     // Привязываем обработчики кнопок
     attachActionHandlers();
     attachMobileRowToggleHandlers();
+    attachBulkDeleteHandlers(filtered, isNewTab);
   } catch (e) {
     console.error('Error loading data:', e);
     const errorHtml = '<tbody><tr><td colspan="6">Ошибка загрузки данных</td></tr></tbody>';
@@ -409,6 +440,7 @@ async function renderTables() {
     updateNrpPaginationInfo();
   } finally {
     setNrpLoadingState(false);
+    updateBulkDeleteButtonVisibility();
   }
 }
 
@@ -421,6 +453,26 @@ function attachMobileRowToggleHandlers() {
             if (!detailRow) return;
             detailRow.classList.toggle('open');
         });
+    });
+}
+function attachBulkDeleteHandlers(filtered, isNewTab) {
+    document.querySelectorAll('.nrp-bulk-checkbox').forEach((el) => {
+        el.addEventListener('change', () => {
+            const display = el.getAttribute('data-display') || '';
+            if (!display) return;
+            if (el.checked) nrpSelectedForBulkDelete.add(display);
+            else nrpSelectedForBulkDelete.delete(display);
+            updateBulkDeleteButtonVisibility();
+        });
+    });
+    const selectAll = document.getElementById('nrpBulkSelectAll');
+    if (!selectAll || !isNewTab) return;
+    const editable = filtered.filter((item) => canEditNrpRecord(item)).map((item) => item.displayNumber);
+    selectAll.checked = editable.length > 0 && editable.every((display) => nrpSelectedForBulkDelete.has(display));
+    selectAll.addEventListener('change', () => {
+        if (selectAll.checked) editable.forEach((display) => nrpSelectedForBulkDelete.add(display));
+        else editable.forEach((display) => nrpSelectedForBulkDelete.delete(display));
+        renderTables();
     });
 }
 
