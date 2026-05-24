@@ -23,6 +23,7 @@ let nrpUserContext = { login: '', role: '', editorsAndAdmins: [], cityScope: [] 
 let nrpRecordsCache = [];
 const nrpSelectedForBulkDelete = new Set();
 let nrpDataSourceLabel = 'актуальные данные';
+const NRP_FILTER_EMPTY_HINT = 'Попробуйте сбросить фильтры или изменить вкладку';
 
 async function apiJson(url, options = {}) {
   if (window.AppRuntime?.apiJson) return window.AppRuntime.apiJson(url, options);
@@ -372,11 +373,12 @@ async function renderTables() {
     }).join('');
 
     if (!filtered.length) {
-      const empty = '<tr><td colspan="9">Нет данных по текущему фильтру. Попробуйте сбросить фильтры или изменить вкладку.</td></tr>';
+      const empty = '<tr><td colspan="9">Нет записей</td></tr>';
       if (t1) t1.innerHTML = empty;
       if (t2) t2.innerHTML = empty;
-      setTableStatus('Нет данных по текущему фильтру');
+      setTableStatus('По выбранным фильтрам записи не найдены');
       updateNrpPaginationInfo();
+      updateBulkDeleteButtonVisibility();
       attachActionHandlers();
       return;
     }
