@@ -289,7 +289,7 @@
   }
 
   function renderResults(root, data) {
-    const dayCards = data.days.map(day => `<div class="daily-card"><div class="daily-date"><span>📅 ${formatDate(day.date)}</span><span>${money(day.totalAmount)}</span></div><div class="daily-stats">${day.records.map(item => `<div class="daily-stat"><span><strong>${escapeHtml(item.fio)}</strong><br>${escapeHtml(item.specialization)} · ${escapeHtml(item.reason)}</span><span>${money(item.amount)}</span></div>`).join('')}</div></div>`).join('');
+    const dayCards = data.days.map(day => `<div class="daily-card"><div class="daily-date"><span>📅 ${formatDate(day.date)}</span><span>${money(day.totalAmount)}</span></div><div class="daily-stats">${day.records.map(item => `<div class="daily-stat"><span><strong>${escapeHtml(item.fio)}</strong><br>${escapeHtml(item.specialization)} · ${escapeHtml(item.reason)}<br>Внес: ${escapeHtml(item.createdBy || '—')}</span><span>${money(item.amount)}</span></div>`).join('')}</div></div>`).join('');
     const categoryHeaders = REASONS.map(reason => `<th>${escapeHtml(reason)}</th>`).join('');
     const employees = data.employees.map(item => {
       const categoryCells = REASONS.map(reason => `<td data-label="${escapeHtml(reason)}">${money((item.categories && item.categories[reason]) || 0)}</td>`).join('');

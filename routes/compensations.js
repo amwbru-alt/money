@@ -60,6 +60,7 @@ async function ensureCompensationsTable() {
         reason VARCHAR(128) NOT NULL,
         specialization VARCHAR(128) NOT NULL,
         amount DECIMAL(12,2) NOT NULL,
+        created_by VARCHAR(128) NOT NULL DEFAULT '',
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
         INDEX idx_compensations_date (compensation_date),
@@ -74,6 +75,10 @@ async function ensureCompensationsTable() {
       if (!indexes.length) {
         await pool.query('CREATE INDEX idx_compensations_date_fio_reason ON compensations (compensation_date, fio, reason)');
       }
+      const [columns] = await pool.query('SHOW COLUMNS FROM compensations');
+      if (!columns.some((column) => String(column.Field || '').toLowerCase() === 'created_by')) {
+        await pool.query("ALTER TABLE compensations ADD COLUMN created_by VARCHAR(128) NOT NULL DEFAULT '' AFTER amount");
+      }
     })().catch((error) => {
       compensationsTablePromise = null;
       throw error;
@@ -86,7 +91,7 @@ async function ensureCompensationsTable() {
 
 async function getCompensationById(pool, id) {
   const [rows] = await pool.query(
-    'SELECT id, compensation_date, fio, reason, specialization, amount, created_at, updated_at FROM compensations WHERE id = ?',
+    'SELECT id, compensation_date, fio, reason, specialization, amount, created_by, created_at, updated_at FROM compensations WHERE id = ?',
     [id]
   );
   return rows[0] ? mapRecord(rows[0]) : null;
@@ -100,6 +105,7 @@ function mapRecord(row) {
     reason: row.reason,
     specialization: row.specialization,
     amount: Number(row.amount || 0),
+    createdBy: row.created_by || '',
     createdAt: row.created_at,
     updatedAt: row.updated_at
   };
@@ -206,6 +212,7 @@ router.get('/stats', async (req, res) => {
     const pool = await ensureCompensationsTable();
     const [rows] = await pool.query(
       `SELECT id, compensation_date, fio, reason, specialization, amount, created_at, updated_at
+       , created_by
        FROM compensations
        WHERE compensation_date BETWEEN ? AND ?
        ORDER BY compensation_date DESC, created_at DESC, id DESC`,
@@ -264,6 +271,7 @@ router.get('/download', async (req, res) => {
     const pool = await ensureCompensationsTable();
     const [rows] = await pool.query(
       `SELECT id, compensation_date, fio, reason, specialization, amount, created_at, updated_at
+       , created_by
        FROM compensations
        WHERE compensation_date BETWEEN ? AND ?
        ORDER BY fio ASC, specialization ASC, reason ASC`,
@@ -301,12 +309,12 @@ router.post('/', async (req, res) => {
 
     const pool = await ensureCompensationsTable();
     const [result] = await pool.query(
-      'INSERT INTO compensations (compensation_date, fio, reason, specialization, amount) VALUES (?, ?, ?, ?, ?)',
-      [date, fio, reason, specialization, amount]
+      'INSERT INTO compensations (compensation_date, fio, reason, specialization, amount, created_by) VALUES (?, ?, ?, ?, ?, ?)',
+      [date, fio, reason, specialization, amount, auditUser(req)]
     );
 
     const [rows] = await pool.query(
-      'SELECT id, compensation_date, fio, reason, specialization, amount, created_at, updated_at FROM compensations WHERE id = ?',
+      'SELECT id, compensation_date, fio, reason, specialization, amount, created_by, created_at, updated_at FROM compensations WHERE id = ?',
       [result.insertId]
     );
     const record = mapRecord(rows[0]);
