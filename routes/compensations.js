@@ -91,7 +91,16 @@ async function ensureCompensationsTable() {
 
 async function getCompensationById(pool, id) {
   const [rows] = await pool.query(
-    'SELECT id, compensation_date, fio, reason, specialization, amount, created_by, created_at, updated_at FROM compensations WHERE id = ?',
+    `SELECT c.id, c.compensation_date, c.fio, c.reason, c.specialization, c.amount,
+            COALESCE(NULLIF(c.created_by, ''), (
+              SELECT al.created_by
+              FROM audit_logs al
+              WHERE al.entity_type = 'compensation' AND al.entity_id = CAST(c.id AS CHAR) AND al.action = 'create'
+              ORDER BY al.created_at DESC, al.id DESC LIMIT 1
+            ), '') AS created_by,
+            c.created_at, c.updated_at
+     FROM compensations c
+     WHERE c.id = ?`,
     [id]
   );
   return rows[0] ? mapRecord(rows[0]) : null;
@@ -211,9 +220,15 @@ router.get('/stats', async (req, res) => {
 
     const pool = await ensureCompensationsTable();
     const [rows] = await pool.query(
-      `SELECT id, compensation_date, fio, reason, specialization, amount, created_at, updated_at
-       , created_by
-       FROM compensations
+      `SELECT c.id, c.compensation_date, c.fio, c.reason, c.specialization, c.amount,
+              c.created_at, c.updated_at,
+              COALESCE(NULLIF(c.created_by, ''), (
+                SELECT al.created_by
+                FROM audit_logs al
+                WHERE al.entity_type = 'compensation' AND al.entity_id = CAST(c.id AS CHAR) AND al.action = 'create'
+                ORDER BY al.created_at DESC, al.id DESC LIMIT 1
+              ), '') AS created_by
+       FROM compensations c
        WHERE compensation_date BETWEEN ? AND ?
        ORDER BY compensation_date DESC, created_at DESC, id DESC`,
       [from, to]
@@ -270,9 +285,15 @@ router.get('/download', async (req, res) => {
 
     const pool = await ensureCompensationsTable();
     const [rows] = await pool.query(
-      `SELECT id, compensation_date, fio, reason, specialization, amount, created_at, updated_at
-       , created_by
-       FROM compensations
+      `SELECT c.id, c.compensation_date, c.fio, c.reason, c.specialization, c.amount,
+              c.created_at, c.updated_at,
+              COALESCE(NULLIF(c.created_by, ''), (
+                SELECT al.created_by
+                FROM audit_logs al
+                WHERE al.entity_type = 'compensation' AND al.entity_id = CAST(c.id AS CHAR) AND al.action = 'create'
+                ORDER BY al.created_at DESC, al.id DESC LIMIT 1
+              ), '') AS created_by
+       FROM compensations c
        WHERE compensation_date BETWEEN ? AND ?
        ORDER BY fio ASC, specialization ASC, reason ASC`,
       [from, to]
