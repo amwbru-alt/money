@@ -30,7 +30,7 @@
     .settings-message{min-height:22px;color:var(--text-secondary);font-size:14px;margin-top:10px}
     .settings-message.error{color:#c62828}.settings-message.ok{color:#2e7d32}
     @media(max-width:768px){
-      .desktop-container{display:block}.desktop-wrapper{display:block}.desktop-sidebar{display:none}.desktop-main{margin-left:0}.settings-wrap{padding:16px}.settings-grid{grid-template-columns:1fr}.settings-title{font-size:26px}
+      .desktop-container{display:block!important}.desktop-wrapper{display:block}.desktop-sidebar{display:none}.desktop-main{margin-left:0}.settings-wrap{padding:16px}.settings-grid{grid-template-columns:1fr}.settings-title{font-size:26px}
       .settings-head{margin-top:8px}.settings-card{padding:14px;border-radius:16px}.settings-card h2{font-size:18px;margin-top:0}
       .settings-table-wrap{overflow:visible}.settings-table,.settings-table thead,.settings-table tbody,.settings-table tr,.settings-table td{display:block;width:100%}.settings-table thead{display:none}.settings-table tr{background:#fff;border:1px solid var(--border-color);border-radius:14px;margin-bottom:10px;padding:10px}.settings-table td{border-bottom:0;padding:8px 0}.settings-table td::before{display:block;margin-bottom:4px;color:var(--text-secondary);font-size:11px;font-weight:800;text-transform:uppercase}.settings-table input,.settings-table select{width:100%;min-width:0}.permissions-grid{grid-template-columns:1fr}
       .users-settings-table td:nth-child(1)::before{content:'Логин'}.users-settings-table td:nth-child(2)::before{content:'Роль'}.users-settings-table td:nth-child(3)::before{content:'Права'}.users-settings-table td:nth-child(4)::before{content:'Статус'}.users-settings-table td:nth-child(5)::before{content:'Новый пароль'}.users-settings-table td:nth-child(6)::before{content:'Действия'}
@@ -49,6 +49,7 @@
           <div>
             <h1 class="settings-title">Настройки</h1>
             <div class="settings-subtitle">Пользователи, роли и доступ к функциям приложения</div>
+            <div class="settings-message" id="settingsAccessMessage" role="status" aria-live="polite"></div>
           </div>
         </div>
 
@@ -61,7 +62,7 @@
           </form>
         </section>
 
-        <section class="settings-card app-mobile-card">
+        <section class="settings-card app-mobile-card" data-admin-only>
           <h2>Добавить пользователя</h2>
           <form class="settings-grid app-mobile-filter-grid" id="createUserForm">
             <div class="settings-field"><label>Логин</label><input id="newLogin" required autocomplete="off"></div>
@@ -73,7 +74,7 @@
           <div class="settings-message" id="settingsMessage" role="status" aria-live="polite"></div>
         </section>
 
-        <section class="settings-card app-mobile-card">
+        <section class="settings-card app-mobile-card" data-admin-only>
           <h2>Пользователи</h2>
           <div class="settings-table-wrap">
             <table class="settings-table users-settings-table">
@@ -83,7 +84,7 @@
           </div>
         </section>
 
-        <section class="settings-card app-mobile-card">
+        <section class="settings-card app-mobile-card" data-admin-only>
           <h2>Настройки зарплаты</h2>
           <form class="settings-grid app-mobile-filter-grid" id="salarySettingsForm">
             <div class="settings-field"><label>Курьер ₽</label><input id="courierRate" type="number" min="0" step="1"></div>
@@ -97,7 +98,7 @@
           </form>
         </section>
 
-        <section class="settings-card app-mobile-card">
+        <section class="settings-card app-mobile-card" data-admin-only>
           <div class="settings-card-head">
             <div>
               <h2>Зоны расписания</h2>
