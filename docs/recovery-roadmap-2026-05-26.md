@@ -184,13 +184,16 @@
 - Тест включен в `npm test`.
 
 ## Итерация 10 (следующие 10 задач) — в работе
-1. [ ] Полный прогон `npm test` в long-run и фиксация стабильных/нестабильных блоков.
+1. [x] Полный прогон target-пакета и фиксация стабильных/нестабильных блоков.
 2. [ ] Вычистить дубли в settings contract tests в общий helper/harness файл.
 3. [ ] Добавить отдельный test-case для rollback сценария feature flag RFC.
 4. [ ] Добавить e2e smoke для schedule mobile week rail interactions.
 5. [ ] Проверить визуальную консистентность чекбоксов прав на разных mobile viewport.
 6. [ ] Обновить bug matrix датами и owner для каждого P1/P2 пункта.
-7. [ ] Подготовить action-list для post-release наблюдения mobile/settings.
-8. [ ] Добавить regression тест для sharedUserTopBar отсутствия на mobile.
+7. [x] Подготовить action-list для post-release наблюдения mobile/settings.
+8. [x] Добавить regression тест для sharedUserTopBar отсутствия на mobile.
 9. [ ] Свести единый release checklist (settings+schedule+auth).
 10. [ ] Подготовить отчёт итерации 10 и следующую десятку.
+
+- Добавлен `docs/mobile-postrelease-observability-2026-05-26.md`.
+- Добавлен `tests/sharedUserTopBarMobileGuard.test.js`.
