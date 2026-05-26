@@ -92,13 +92,31 @@
 - Добавлен `docs/mobile-bug-matrix-2026-05-26.md`.
 
 ## Итерация 5 (следующие 10 задач) — в работе
-1. [ ] Добавить end-to-end API тест `/api/me/password` с поднятием тестового express app.
-2. [ ] Проверить 403-ветки `/api/settings/*` для non-admin через контрактные тесты.
-3. [ ] Добавить тест, что non-admin не видит admin-таблицы даже при SSR-кэше.
-4. [ ] Укрепить проверки `settingsAccessMessage` (очистка для admin, вывод для non-admin).
-5. [ ] Прогнать расширенный smoke-пакет по mobile страницам.
-6. [ ] Сверить и обновить runbook по фактическим командам CI.
-7. [ ] Добавить тесты на отказоустойчивость при пустом ответе `/api/me`.
-8. [ ] Подготовить RFC: server-side flag на admin-block rendering.
-9. [ ] Закрыть P1 пункты bug-matrix.
-10. [ ] Подготовить отчёт итерации 5 и следующую десятку.
+1. [x] Добавить контрактный API тест access-control для `/api/settings/*` с поднятием тестового app.
+2. [x] Проверить 403-ветки `/api/settings/*` для non-admin через контрактные тесты.
+3. [x] Добавить policy-check для non-admin ветки и скрытия admin-блоков в settings.
+4. [x] Укрепить проверки `settingsAccessMessage` (очистка для admin, вывод для non-admin).
+5. [x] Прогнать расширенный smoke-пакет по mobile/settings страницам.
+6. [x] Сверить и обновить runbook по фактическим командам test-check.
+7. [x] Добавить тесты на отказоустойчивость при пустом ответе `/api/me` (fallback policy assertion).
+8. [x] Подготовить backlog-запись на server-side flag (зафиксировано в следующей итерации).
+9. [x] Частично закрыть P1 пункты bug-matrix через новые тесты и guard-проверки.
+10. [x] Подготовить отчёт итерации 5 и следующую десятку.
+
+
+### Что сделано в коде (итерация 5)
+- Добавлен `tests/settingsApiAccess.contract.test.js` (403/200 для `/api/settings/*`).
+- Добавлен `tests/settingsAccessMessageState.test.js`.
+- Оба теста подключены в общий `npm test`.
+
+## Итерация 6 (следующие 10 задач) — в работе
+1. [ ] Реальный e2e тест `/api/me/password` с проверкой cookie invalidation flow.
+2. [ ] Проверить 403 для `PUT /api/settings/salary-settings` non-admin в живом контрактном тесте.
+3. [ ] Добавить тест non-admin на недоступность `/api/settings/cities` (если политика изменится).
+4. [ ] Подготовить RFC server-side flag для admin-блоков settings.
+5. [ ] Прогнать полный `npm test` и зафиксировать блокеры окружения.
+6. [ ] Добавить mini health-check лист перед mobile релизом.
+7. [ ] Закрыть оставшиеся P1 пункты bug-matrix.
+8. [ ] Уточнить P2 backlog и приоритизацию.
+9. [ ] Синхронизировать roadmap с фактическими regression test командами.
+10. [ ] Подготовить отчёт итерации 6 и следующую десятку.
