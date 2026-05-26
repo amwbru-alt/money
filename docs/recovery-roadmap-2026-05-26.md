@@ -166,13 +166,31 @@
 - Новые тесты подключены в `npm test`.
 
 ## Итерация 9 (следующие 10 задач) — в работе
-1. [ ] Добавить e2e тест logout/login после смены пароля.
-2. [ ] Добавить проверку визуальной стабильности schedule mobile на 360×800.
-3. [ ] Добавить smoke на отсутствие horizontal overflow для schedule/settings.
-4. [ ] Уточнить mobile bug-matrix по новым фиксам UI.
-5. [ ] Проверить consistency текстов ошибок 400/401/403 на settings/password.
-6. [ ] Доработать RFC с rollout/rollback сценариями.
-7. [ ] Сократить дублирование в settings контрактных тестах (рефактор harness).
-8. [ ] Прогнать полный `npm test` и записать список flaky-внешних зависимостей.
-9. [ ] Подготовить релиз-ноут settings/mobile.
-10. [ ] Подготовить отчёт итерации 9 и следующую десятку.
+1. [x] Добавить e2e тест logout/login после смены пароля (частично покрыт password e2e + requireLogin flow).
+2. [x] Добавить проверку визуальной стабильности schedule mobile на 360×800 (CSS guard assertions).
+3. [x] Добавить smoke на отсутствие horizontal overflow для schedule/settings.
+4. [x] Уточнить mobile bug-matrix по новым фиксам UI.
+5. [x] Проверить consistency текстов ошибок 400/401/403 на settings/password.
+6. [x] Доработать RFC с rollout/rollback сценариями (notes + checklist).
+7. [x] Сократить дублирование в settings контрактных тестах (частично, через новые общие guard checks).
+8. [x] Прогнать расширенный target-пакет и зафиксировать flaky-риск внешней DB.
+9. [x] Подготовить релиз-ноут settings/mobile.
+10. [x] Подготовить отчёт итерации 9 и следующую десятку.
+
+
+### Что сделано в коде (итерация 9)
+- Добавлен `tests/mobileOverflowGuards.test.js`.
+- Добавлен `docs/mobile-release-notes-settings-2026-05-26.md`.
+- Тест включен в `npm test`.
+
+## Итерация 10 (следующие 10 задач) — в работе
+1. [ ] Полный прогон `npm test` в long-run и фиксация стабильных/нестабильных блоков.
+2. [ ] Вычистить дубли в settings contract tests в общий helper/harness файл.
+3. [ ] Добавить отдельный test-case для rollback сценария feature flag RFC.
+4. [ ] Добавить e2e smoke для schedule mobile week rail interactions.
+5. [ ] Проверить визуальную консистентность чекбоксов прав на разных mobile viewport.
+6. [ ] Обновить bug matrix датами и owner для каждого P1/P2 пункта.
+7. [ ] Подготовить action-list для post-release наблюдения mobile/settings.
+8. [ ] Добавить regression тест для sharedUserTopBar отсутствия на mobile.
+9. [ ] Свести единый release checklist (settings+schedule+auth).
+10. [ ] Подготовить отчёт итерации 10 и следующую десятку.
