@@ -78,6 +78,13 @@ async function request(baseUrl, route, options = {}) {
 
     res = await request(baseUrl, '/api/settings/audit', { headers: { Cookie: cookieFor(users.viewer) } });
     assert.strictEqual(res.status, 403);
+
+    res = await request(baseUrl, '/api/settings/salary-settings', {
+      method: 'PUT',
+      headers: { Cookie: cookieFor(users.viewer), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ engineeringRate: 700 })
+    });
+    assert.strictEqual(res.status, 403);
   } finally {
     server.close();
   }

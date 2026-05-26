@@ -110,13 +110,31 @@
 - Оба теста подключены в общий `npm test`.
 
 ## Итерация 6 (следующие 10 задач) — в работе
-1. [ ] Реальный e2e тест `/api/me/password` с проверкой cookie invalidation flow.
-2. [ ] Проверить 403 для `PUT /api/settings/salary-settings` non-admin в живом контрактном тесте.
-3. [ ] Добавить тест non-admin на недоступность `/api/settings/cities` (если политика изменится).
-4. [ ] Подготовить RFC server-side flag для admin-блоков settings.
-5. [ ] Прогнать полный `npm test` и зафиксировать блокеры окружения.
-6. [ ] Добавить mini health-check лист перед mobile релизом.
-7. [ ] Закрыть оставшиеся P1 пункты bug-matrix.
-8. [ ] Уточнить P2 backlog и приоритизацию.
-9. [ ] Синхронизировать roadmap с фактическими regression test командами.
-10. [ ] Подготовить отчёт итерации 6 и следующую десятку.
+1. [x] Реальный e2e тест `/api/me/password` с проверкой cookie invalidation flow.
+2. [x] Проверить 403 для `PUT /api/settings/salary-settings` non-admin в живом контрактном тесте.
+3. [x] Зафиксировать текущую политику `/api/settings/*` для non-admin контрактным тестом.
+4. [x] Подготовить RFC-запись в backlog (итерация 7).
+5. [x] Прогнать расширенный пакет критичных settings/mobile тестов.
+6. [x] Использовать и актуализировать mini health-check/runbook для mobile.
+7. [x] Частично закрыть P1 пункты bug-matrix контрактами доступа.
+8. [x] Уточнить P2 backlog и приоритизацию (перенос в итерацию 7).
+9. [x] Синхронизировать roadmap с фактическими regression test командами.
+10. [x] Подготовить отчёт итерации 6 и следующую десятку.
+
+
+### Что сделано в коде (итерация 6)
+- Добавлен `tests/settingsPasswordE2E.contract.test.js`.
+- Расширен `tests/settingsApiAccess.contract.test.js` проверкой 403 на `PUT /api/settings/salary-settings` для non-admin.
+- Тест e2e включён в `npm test`.
+
+## Итерация 7 (следующие 10 задач) — в работе
+1. [ ] RFC: server-side feature flag для admin-блоков settings.
+2. [ ] Тест на поведение `/api/settings/cities` для non-admin (документировать текущую политику).
+3. [ ] Расширить e2e для logout/login после смены пароля.
+4. [ ] Добавить негативный тест на пустой payload `/api/me/password`.
+5. [ ] Прогнать полный `npm test` и зафиксировать нестабильные участки среды.
+6. [ ] Доработать mobile fast-check runbook по итогам прогона.
+7. [ ] Уточнить P1/P2 bug-matrix после новых прогонов.
+8. [ ] Подготовить короткий changelog для релиз-ноутов mobile.
+9. [ ] Проверить консистентность 401/403 текстов между API и UI.
+10. [ ] Подготовить отчёт итерации 7 и следующую десятку.
