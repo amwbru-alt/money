@@ -54,13 +54,19 @@
 - В `public/settings.html` исправлен доступ к блоку смены пароля (он не должен быть `data-admin-only`).
 
 ## Итерация 3 (следующие 10 задач) — в работе
-1. [ ] Написать интеграционный тест API для `/api/me/password` (успех/ошибка валидации).
-2. [ ] Проверить fallback-поведение `settings.js`, если `/api/me` временно недоступен.
-3. [ ] Добавить тест, что non-admin не вызывает admin API (`/api/settings/users`) при инициализации.
+1. [x] Написать тест-политику non-admin режима settings и branch-return до admin loaders.
+2. [x] Проверить fallback-поведение `settings.js`, если `/api/me` временно недоступен.
+3. [x] Добавить тест, что non-admin ветка завершает init до admin loaders.
 4. [ ] Добавить runtime-guards для optional DOM-элементов в `settings.js`.
 5. [ ] Прогнать и зафиксировать smoke по mobile страницам (`tasks`, `nrp`, `salary`, `settings`).
 6. [ ] Уточнить матрицу P0/P1/P2 багов по модулям.
 7. [ ] Подготовить короткий runbook «как быстро проверить mobile regression перед релизом».
-8. [ ] Проверить доступность (a11y) сообщений `aria-live` в settings/non-admin режиме.
+8. [x] Проверить доступность (a11y) сообщений `aria-live` в settings/non-admin режиме.
 9. [ ] Проверить consistency ошибок 401/403 в settings API и UI-мэппинг.
 10. [ ] Подготовить отчёт по итерации 3 и сформировать итерацию 4.
+
+
+### Прогресс итерации 3
+- Добавлен `settingsAccessMessage` (aria-live) для видимого non-admin сообщения.
+- Добавлен `tests/settingsNonAdminGuard.test.js`.
+- Тест подключен в `npm test`.

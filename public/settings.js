@@ -47,6 +47,13 @@ function formatCityScope(cities = [], role = '') {
 
 function setMessage(text, type = '') {
   const el = document.getElementById('settingsMessage');
+  if (!el) return;
+  el.textContent = text || '';
+  el.className = `settings-message ${type}`.trim();
+}
+function setAccessMessage(text, type = '') {
+  const el = document.getElementById('settingsAccessMessage');
+  if (!el) return;
   el.textContent = text || '';
   el.className = `settings-message ${type}`.trim();
 }
@@ -290,9 +297,10 @@ async function initSettingsPage() {
     el.hidden = !isAdmin;
   });
   if (!isAdmin) {
-    setMessage('Доступны только личные настройки (смена пароля). Для управления пользователями нужен администратор.', 'ok');
+    setAccessMessage('Доступны только личные настройки (смена пароля). Для управления пользователями нужен администратор.', 'ok');
     return;
   }
+  setAccessMessage('');
   await loadUsers();
   await loadSalarySettings();
   await loadZones();
