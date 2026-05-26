@@ -85,20 +85,36 @@ async function loadUsers() {
     if (zoneCity) zoneCity.innerHTML = singleCityOptionsHtml('Москва');
     const zoneFilterCity = document.getElementById('zoneFilterCity');
     if (zoneFilterCity) zoneFilterCity.innerHTML = singleCityOptionsHtml(zoneFilterCity.value || '', true);
-    const rows = (data.users || []).map(renderUserRow).join('');
+    const rowRenderer = window.AppSettingsUsersRenderer?.renderUserRow || renderUserRowFallback;
+    const rows = (data.users || []).map((user) => rowRenderer(user, {
+      ROLE_LABELS,
+      roleOptions,
+      cityOptionsHtml,
+      formatCityScope,
+      permissionCheckboxes,
+      permissionBulkActions,
+      escapeHtml
+    })).join('');
     document.getElementById('usersBody').innerHTML = rows || '<tr><td colspan="7">Пользователей нет</td></tr>';
   } catch (error) {
     document.getElementById('usersBody').innerHTML = `<tr><td colspan="7">${escapeHtml(error.message)}</td></tr>`;
   }
 }
 
-function renderUserRow(user) {
+function renderUserRowFallback(user, context = {}) {
+  const ROLE_LABELS_LOCAL = context.ROLE_LABELS || ROLE_LABELS;
+  const roleOptionsLocal = context.roleOptions || roleOptions;
+  const cityOptionsHtmlLocal = context.cityOptionsHtml || cityOptionsHtml;
+  const formatCityScopeLocal = context.formatCityScope || formatCityScope;
+  const permissionCheckboxesLocal = context.permissionCheckboxes || permissionCheckboxes;
+  const permissionBulkActionsLocal = context.permissionBulkActions || permissionBulkActions;
+  const escapeHtmlLocal = context.escapeHtml || escapeHtml;
   return `
       <tr data-user-id="${user.id}" data-current-role="${user.role}" data-current-active="${user.isActive ? '1' : '0'}">
-        <td><b>${escapeHtml(user.login)}</b><br><span class="role-pill">${ROLE_LABELS[user.role] || user.role}</span></td>
-        <td><select data-role>${roleOptions(user.role)}</select></td>
-        <td><select data-city-scope multiple size="3" aria-label="Города пользователя">${cityOptionsHtml(user.cityScope || [])}</select><br><span class="settings-subtitle">${escapeHtml(formatCityScope(user.cityScope, user.role))}</span></td>
-        <td>${permissionCheckboxes(user.permissions || {})}${permissionBulkActions()}</td>
+        <td><b>${escapeHtmlLocal(user.login)}</b><br><span class="role-pill">${ROLE_LABELS_LOCAL[user.role] || user.role}</span></td>
+        <td><select data-role>${roleOptionsLocal(user.role)}</select></td>
+        <td><select data-city-scope multiple size="3" aria-label="Города пользователя">${cityOptionsHtmlLocal(user.cityScope || [])}</select><br><span class="settings-subtitle">${escapeHtmlLocal(formatCityScopeLocal(user.cityScope, user.role))}</span></td>
+        <td>${permissionCheckboxesLocal(user.permissions || {})}${permissionBulkActionsLocal()}</td>
         <td><select data-active><option value="1" ${user.isActive ? 'selected' : ''}>Активен</option><option value="0" ${!user.isActive ? 'selected' : ''}>Отключен</option></select></td>
         <td><input data-password type="password" placeholder="Оставить прежний" autocomplete="new-password"></td>
         <td><button class="settings-btn secondary" type="button" data-save>Сохранить</button></td>
