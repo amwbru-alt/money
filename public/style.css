@@ -192,6 +192,7 @@ button.app-mobile-action {
 @media (max-width: 768px) {
     .app-mobile-card {
         border-radius: var(--mobile-card-radius);
+        padding: var(--mobile-space-md);
     }
 
     .app-mobile-actions {
@@ -203,6 +204,18 @@ button.app-mobile-action {
     button.app-mobile-action {
         width: 100%;
     }
+
+    .app-mobile-filter-grid {
+        grid-template-columns: 1fr;
+        gap: var(--mobile-space-sm);
+    }
+
+    .app-mobile-filter-grid input,
+    .app-mobile-filter-grid select,
+    .app-mobile-input,
+    .app-mobile-select {
+        font-size: 16px;
+    }
 }
 
 /* ==================== MOBILE VERSION ==================== */
@@ -212,11 +225,11 @@ button.app-mobile-action {
     width: 100%;
     min-height: 100vh;
     background: var(--bg-app);
-    padding-bottom: 20px;
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
 }
 
 .mobile-header {
-    padding: 16px;
+    padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
     background: var(--bg-app);
     display: flex;
     align-items: center;
