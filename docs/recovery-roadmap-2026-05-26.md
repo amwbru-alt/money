@@ -192,8 +192,10 @@
 6. [ ] Обновить bug matrix датами и owner для каждого P1/P2 пункта.
 7. [x] Подготовить action-list для post-release наблюдения mobile/settings.
 8. [x] Добавить regression тест для sharedUserTopBar отсутствия на mobile.
-9. [ ] Свести единый release checklist (settings+schedule+auth).
-10. [ ] Подготовить отчёт итерации 10 и следующую десятку.
+9. [x] Свести единый release checklist (settings+schedule+auth).
+10. [x] Подготовить отчёт итерации 10 и следующую десятку.
 
 - Добавлен `docs/mobile-postrelease-observability-2026-05-26.md`.
 - Добавлен `tests/sharedUserTopBarMobileGuard.test.js`.
+
+- Добавлен `tests/mobileReleaseChecklistCoverage.test.js` для контроля release docs coverage.
