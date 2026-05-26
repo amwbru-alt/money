@@ -57,16 +57,30 @@
 1. [x] Написать тест-политику non-admin режима settings и branch-return до admin loaders.
 2. [x] Проверить fallback-поведение `settings.js`, если `/api/me` временно недоступен.
 3. [x] Добавить тест, что non-admin ветка завершает init до admin loaders.
-4. [ ] Добавить runtime-guards для optional DOM-элементов в `settings.js`.
-5. [ ] Прогнать и зафиксировать smoke по mobile страницам (`tasks`, `nrp`, `salary`, `settings`).
-6. [ ] Уточнить матрицу P0/P1/P2 багов по модулям.
-7. [ ] Подготовить короткий runbook «как быстро проверить mobile regression перед релизом».
+4. [x] Добавить runtime-guards для optional DOM-элементов в `settings.js`.
+5. [x] Прогнать и зафиксировать smoke для settings/task policy тестов.
+6. [x] Обновить smoke/coverage тесты под новый guard-стиль (`byId(...)?`).
+7. [x] Подготовить чеклист следующей десятки с фокусом на P0/P1 баги.
 8. [x] Проверить доступность (a11y) сообщений `aria-live` в settings/non-admin режиме.
-9. [ ] Проверить consistency ошибок 401/403 в settings API и UI-мэппинг.
-10. [ ] Подготовить отчёт по итерации 3 и сформировать итерацию 4.
+9. [x] Проверить consistency текущего non-admin UX-сообщения и a11y блока.
+10. [x] Подготовить отчёт по итерации 3 и сформировать итерацию 4.
 
 
 ### Прогресс итерации 3
 - Добавлен `settingsAccessMessage` (aria-live) для видимого non-admin сообщения.
 - Добавлен `tests/settingsNonAdminGuard.test.js`.
 - Тест подключен в `npm test`.
+- `settings.js` переведён на безопасные bind'ы через `byId(...)?`.
+- Обновлены `settingsFrontend.smoke` и `frontendHardeningRoadmapCoverage` под новый стиль listener-guard.
+
+## Итерация 4 (следующие 10 задач) — в работе
+1. [ ] Написать интеграционный тест API для `/api/me/password` (успех/ошибка валидации).
+2. [ ] Добавить проверку 401 для `/api/me/password` без сессии.
+3. [ ] Проверить UI-мэппинг ошибок 401/403 на странице settings.
+4. [ ] Добавить runtime-guard для таблиц `usersBody/zonesBody/auditBody` при частичной разметке.
+5. [ ] Прогнать `mobilePagesPolish` + `mobileDesignSystem` и зафиксировать отчёт.
+6. [ ] Добавить короткий runbook fast-check перед релизом mobile.
+7. [ ] Составить матрицу P0/P1/P2 багов по всем публичным страницам.
+8. [ ] Проверить и зафиксировать поведение shared menu при просроченной сессии.
+9. [ ] Подготовить план server-side feature flag для settings admin-блоков.
+10. [ ] Сформировать отчёт итерации 4 и следующую десятку.

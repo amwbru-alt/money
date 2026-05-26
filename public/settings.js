@@ -5,6 +5,7 @@ let roles = ['admin', 'manager', 'viewer'];
 let permissions = Object.keys(PERMISSION_LABELS);
 let rolePermissions = {};
 let cityOptions = [{ name: 'Москва' }];
+const byId = (id) => document.getElementById(id);
 
 function roleOptions(selected) {
   return roles.map((role) => `<option value="${role}" ${role === selected ? 'selected' : ''}>${ROLE_LABELS[role] || role}</option>`).join('');
@@ -46,13 +47,13 @@ function formatCityScope(cities = [], role = '') {
 }
 
 function setMessage(text, type = '') {
-  const el = document.getElementById('settingsMessage');
+  const el = byId('settingsMessage');
   if (!el) return;
   el.textContent = text || '';
   el.className = `settings-message ${type}`.trim();
 }
 function setAccessMessage(text, type = '') {
-  const el = document.getElementById('settingsAccessMessage');
+  const el = byId('settingsAccessMessage');
   if (!el) return;
   el.textContent = text || '';
   el.className = `settings-message ${type}`.trim();
@@ -95,7 +96,7 @@ function escapeHtml(value) {
   return String(value || '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[char]));
 }
 
-document.getElementById('createUserForm').addEventListener('submit', async (event) => {
+byId('createUserForm')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   setMessage('');
   try {
@@ -103,16 +104,16 @@ document.getElementById('createUserForm').addEventListener('submit', async (even
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        login: document.getElementById('newLogin').value,
-        password: document.getElementById('newPassword').value,
-        role: document.getElementById('newRole').value,
-        permissions: rolePermissions[document.getElementById('newRole').value],
-        cityScope: (() => { const c = selectedCityScope(document.getElementById('newCityScope')); ensureRoleCityScope(document.getElementById('newRole').value, c); return c; })()
+        login: byId('newLogin').value,
+        password: byId('newPassword').value,
+        role: byId('newRole').value,
+        permissions: rolePermissions[byId('newRole').value],
+        cityScope: (() => { const c = selectedCityScope(byId('newCityScope')); ensureRoleCityScope(byId('newRole').value, c); return c; })()
       })
     }), { button: event.submitter, loadingText: 'Добавляем...' });
     event.target.reset();
-    document.getElementById('newRole').value = 'manager';
-    document.getElementById('newCityScope').innerHTML = cityOptionsHtml(['Москва']);
+    byId('newRole').value = 'manager';
+    byId('newCityScope').innerHTML = cityOptionsHtml(['Москва']);
     setMessage('Пользователь добавлен', 'ok');
     await loadUsers();
     await loadAudit();
@@ -152,15 +153,15 @@ async function saveUser(event) {
 }
 
 
-document.getElementById('changePasswordForm').addEventListener('submit', async (event) => {
+byId('changePasswordForm')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   try {
     await withApiAction(() => apiJson('/api/me/password', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        currentPassword: document.getElementById('currentPassword').value,
-        newPassword: document.getElementById('myNewPassword').value
+        currentPassword: byId('currentPassword').value,
+        newPassword: byId('myNewPassword').value
       })
     }), { button: event.submitter, loadingText: 'Меняем...' });
     event.target.reset();
@@ -179,10 +180,10 @@ async function loadSalarySettings() {
   });
 }
 
-document.getElementById('salarySettingsForm').addEventListener('submit', async (event) => {
+byId('salarySettingsForm')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   try {
-    const payload = Object.fromEntries(['courierRate','engineeringRate','moverRate','iotRate','moverFixedPay','moverFixedMin','moverFixedMax'].map((id) => [id, Number(document.getElementById(id).value)]));
+    const payload = Object.fromEntries(['courierRate','engineeringRate','moverRate','iotRate','moverFixedPay','moverFixedMin','moverFixedMax'].map((id) => [id, Number(byId(id).value)]));
     await withApiAction(() => apiJson('/api/settings/salary-settings', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -197,7 +198,7 @@ document.getElementById('salarySettingsForm').addEventListener('submit', async (
 
 
 function setZonesMessage(text, type = '') {
-  const el = document.getElementById('zonesMessage');
+  const el = byId('zonesMessage');
   el.textContent = text || '';
   el.className = `settings-message ${type}`.trim();
 }
@@ -222,10 +223,10 @@ async function loadZones() {
   }
 }
 
-document.getElementById('zoneFilterRole').addEventListener('change', loadZones);
-document.getElementById('zoneFilterCity')?.addEventListener('change', loadZones);
+byId('zoneFilterRole')?.addEventListener('change', loadZones);
+byId('zoneFilterCity')?.addEventListener('change', loadZones);
 
-document.getElementById('zoneForm').addEventListener('submit', async (event) => {
+byId('zoneForm')?.addEventListener('submit', async (event) => {
   event.preventDefault();
   setZonesMessage('');
   try {
@@ -279,12 +280,12 @@ async function loadAudit() {
 }
 
 
-document.getElementById('usersBody').addEventListener('click', (event) => {
+byId('usersBody')?.addEventListener('click', (event) => {
   const button = event.target.closest('[data-save]');
   if (button) saveUser({ currentTarget: button });
 });
 
-document.getElementById('zonesBody').addEventListener('click', (event) => {
+byId('zonesBody')?.addEventListener('click', (event) => {
   const button = event.target.closest('[data-delete-zone]');
   if (button) deleteZone({ currentTarget: button });
 });
