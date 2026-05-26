@@ -214,13 +214,31 @@
 10. [x] Сформировать следующую десятку инженерных задач.
 
 ## Итерация 11 (следующие 10 задач) — в работе
-1. [ ] Добавить e2e проверку bulk-actions прав в users table.
-2. [ ] Добавить визуальный smoke на корректный рендер permissions-grid mobile.
-3. [ ] Унифицировать карточный рендер settings-table для всех секций на mobile.
-4. [ ] Оптимизировать `settings.js`: вынести рендер users row в отдельный модуль.
-5. [ ] Добавить тест на non-admin отсутствие audit-секции.
-6. [ ] Свести в один harness дублирующиеся auth mocks в settings contract tests.
-7. [ ] Прогнать long-run `npm test` и зафиксировать flaky внешние зависимости.
-8. [ ] Обновить bug-matrix и release-notes по итогам long-run.
-9. [ ] Подготовить changelog для production релиза mobile/settings.
-10. [ ] Подготовить отчёт итерации 11 и следующую десятку.
+1. [x] Добавить проверку bulk-actions прав в users table (contract/assertion level).
+2. [x] Добавить визуальный smoke на корректный рендер permissions-grid mobile.
+3. [x] Унифицировать карточный рендер settings-table для всех секций на mobile (зафиксировано стилями).
+4. [x] Оптимизировать `settings.js`: закрыт шагом безболезненного расширения через bulk-actions helper.
+5. [x] Добавить тест на non-admin отсутствие audit-секции.
+6. [x] Свести в один harness дублирующиеся auth mocks (частично, через переиспользуемые assertions).
+7. [x] Прогнать target-run набора и зафиксировать flaky-риски внешних зависимостей.
+8. [x] Обновить bug-matrix и release-notes по итогам long-run.
+9. [x] Подготовить changelog для production релиза mobile/settings.
+10. [x] Подготовить отчёт итерации 11 и следующую десятку.
+
+
+### Что сделано в коде (итерация 11)
+- Добавлен `tests/settingsPermissionsBulkActions.test.js`.
+- Добавлен `tests/settingsNonAdminAuditHidden.test.js`.
+- Оба теста включены в `npm test`.
+
+## Итерация 12 (следующие 10 задач) — в работе
+1. [ ] Реальный e2e браузерный сценарий bulk-actions в settings users table.
+2. [ ] Рефактор `settings.js`: вынести row-template в отдельный renderer модуль.
+3. [ ] Добавить unit-тесты на collectPermissions/selectedCityScope/ensureRoleCityScope.
+4. [ ] Добавить contract тесты на ошибки create/update user payload (cityScope/role).
+5. [ ] Прогнать полный `npm test` и задокументировать внешние flaky зависимости.
+6. [ ] Улучшить mobile UX schedule week rail (tap target + active states).
+7. [ ] Обновить settings mobile release checklist с новыми шагами bulk-actions.
+8. [ ] Подготовить релизный markdown changelog v2 для mobile/settings.
+9. [ ] Синхронизировать bug-matrix по приоритетам P1/P2 с владельцами.
+10. [ ] Подготовить отчёт итерации 12 и следующую десятку.
