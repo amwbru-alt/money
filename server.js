@@ -203,9 +203,6 @@ async function requirePageAuth(req, res, next) {
         const user = await getSessionUser(req);
         if (setRequestUser(req, user)) {
             if (req.path.startsWith('/uploads/')) return next();
-            if (req.path === '/settings.html' && !canManageUsers(user)) {
-                return sendAccessDenied(req, res, 'Недостаточно прав: нужны права администратора');
-            }
             const moduleName = moduleForPath(req.path);
             if (moduleName && !canAccessModule(user, moduleName)) {
                 return sendAccessDenied(req, res, 'Нет доступа к разделу');
@@ -399,7 +396,7 @@ app.get('/consumables', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'consumables.html'));
 });
 
-app.get('/settings', requireAdminPage, (req, res) => {
+app.get('/settings', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'settings.html'));
 });
 

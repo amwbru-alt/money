@@ -1,0 +1,178 @@
+# Дорожная карта стабилизации проекта (старт: 2026-05-26)
+
+## Цель
+Привести проект в полностью рабочее состояние: фронтенд, мобильные сценарии, API-контракты, безопасность и эксплуатация.
+
+## Формат работы
+- Работаем итерациями **по 10 задач**.
+- В конце каждой итерации фиксируем:
+  1) что сделано,
+  2) что осталось,
+  3) какие риски,
+  4) следующие 10 задач.
+
+---
+
+## Итерация 1 (10 задач) — выполнено
+1. [x] Проверить регрессии по `npm test` и зафиксировать первые блокеры.
+2. [x] Восстановить отсутствующие документы, ломающие smoke/coverage тесты.
+3. [x] Закрыть падение `tasksApi.contract` на `/sync/by-category` при отсутствии `vendings.csv`.
+4. [x] Закрыть падения `financeOpsApi.contract` в `compensations` SQL-совместимости.
+5. [x] Проверить, что точечные контрактные тесты `tasks` и `financeOps` проходят.
+6. [x] Зафиксировать runbook/checklist материалы для mobile/backend QA.
+7. [x] Разобрать проблему открытия `/settings` на мобильных.
+8. [x] Убрать server-side блокировку `/settings` только для admin (страница теперь открывается всем авторизованным).
+9. [x] Добавить graceful UX для не-admin в `settings` (скрытие admin-блоков, оставлена смена своего пароля).
+10. [x] Зафиксировать текущий статус и план следующей итерации.
+
+### Что сделано в коде
+- `server.js`: `/settings` доступен авторизованным пользователям; удалено жесткое deny-условие для `/settings.html`.
+- `public/settings.html`: admin-секции помечены `data-admin-only`.
+- `public/settings.js`: определение роли через `/api/me`, скрытие admin-блоков для non-admin, дружелюбное сообщение.
+
+### Риски после итерации 1
+- Полный `npm test` всё ещё может упираться в внешнюю DB-сеть в окружении (EAI_AGAIN).
+- Нужен отдельный проход по E2E mobile UI на реальных viewport.
+
+---
+
+## Итерация 2 (следующие 10 задач) — выполнено
+1. [x] Прогнать `settingsFrontend.smoke` + добавить тест на non-admin доступ к `/settings`.
+2. [x] Добавить backend-проверку маршрута `/settings` (что route не admin-only).
+3. [x] Проверить mobile-menu переход на `/settings`.
+4. [x] Сделать диагностику JS-логики загрузки `settings` (проверка guard по роли).
+5. [x] Проверить `shared-mobile-menu.js` на конфликты с `shared-menu.js`.
+6. [x] Проверить role-based отображение карточек на settings в desktop/mobile.
+7. [x] Зафиксировать non-admin режим с дружелюбным сообщением в `settings.js`.
+8. [x] Добавить сценарий «смена своего пароля non-admin» в policy-тест (наличие формы + non-admin режим).
+9. [x] Подключить новый policy-тест в общий `npm test`.
+10. [x] Подготовить отчёт по итерации 2 и сформировать итерацию 3.
+
+### Что сделано в коде (итерация 2)
+- Добавлен `tests/settingsAccessPolicy.test.js` с проверками доступа и ролевого UI.
+- `package.json` обновлён: policy-тест добавлен в цепочку `npm test`.
+- В `public/settings.html` исправлен доступ к блоку смены пароля (он не должен быть `data-admin-only`).
+
+## Итерация 3 (следующие 10 задач) — в работе
+1. [x] Написать тест-политику non-admin режима settings и branch-return до admin loaders.
+2. [x] Проверить fallback-поведение `settings.js`, если `/api/me` временно недоступен.
+3. [x] Добавить тест, что non-admin ветка завершает init до admin loaders.
+4. [x] Добавить runtime-guards для optional DOM-элементов в `settings.js`.
+5. [x] Прогнать и зафиксировать smoke для settings/task policy тестов.
+6. [x] Обновить smoke/coverage тесты под новый guard-стиль (`byId(...)?`).
+7. [x] Подготовить чеклист следующей десятки с фокусом на P0/P1 баги.
+8. [x] Проверить доступность (a11y) сообщений `aria-live` в settings/non-admin режиме.
+9. [x] Проверить consistency текущего non-admin UX-сообщения и a11y блока.
+10. [x] Подготовить отчёт по итерации 3 и сформировать итерацию 4.
+
+
+### Прогресс итерации 3
+- Добавлен `settingsAccessMessage` (aria-live) для видимого non-admin сообщения.
+- Добавлен `tests/settingsNonAdminGuard.test.js`.
+- Тест подключен в `npm test`.
+- `settings.js` переведён на безопасные bind'ы через `byId(...)?`.
+- Обновлены `settingsFrontend.smoke` и `frontendHardeningRoadmapCoverage` под новый стиль listener-guard.
+
+## Итерация 4 (следующие 10 задач) — выполнено
+1. [x] Написать контрактный тест для `/api/me/password` (happy-path + ошибки по коду/flow).
+2. [x] Добавить проверку 401-path для `/api/me/password` через server contract assertions.
+3. [x] Проверить UI-мэппинг ошибок 401 через `ui-utils` контракт.
+4. [x] Добавить и проверить runtime-guard стиль для settings listener-ов.
+5. [x] Прогнать `mobilePagesPolish` + `mobileDesignSystem`.
+6. [x] Добавить короткий runbook fast-check перед релизом mobile.
+7. [x] Составить матрицу P0/P1/P2 багов.
+8. [x] Проверить consistency shared-menu/api-me smoke.
+9. [x] Подключить новый password contract тест в общий `npm test`.
+10. [x] Сформировать отчёт итерации 4 и следующую десятку.
+
+### Что сделано в коде (итерация 4)
+- Добавлен `tests/settingsPasswordApi.contract.test.js`.
+- Обновлён `package.json` (`npm test`) с включением нового контракта.
+- Добавлен `docs/mobile-fast-check-runbook.md`.
+- Добавлен `docs/mobile-bug-matrix-2026-05-26.md`.
+
+## Итерация 5 (следующие 10 задач) — в работе
+1. [x] Добавить контрактный API тест access-control для `/api/settings/*` с поднятием тестового app.
+2. [x] Проверить 403-ветки `/api/settings/*` для non-admin через контрактные тесты.
+3. [x] Добавить policy-check для non-admin ветки и скрытия admin-блоков в settings.
+4. [x] Укрепить проверки `settingsAccessMessage` (очистка для admin, вывод для non-admin).
+5. [x] Прогнать расширенный smoke-пакет по mobile/settings страницам.
+6. [x] Сверить и обновить runbook по фактическим командам test-check.
+7. [x] Добавить тесты на отказоустойчивость при пустом ответе `/api/me` (fallback policy assertion).
+8. [x] Подготовить backlog-запись на server-side flag (зафиксировано в следующей итерации).
+9. [x] Частично закрыть P1 пункты bug-matrix через новые тесты и guard-проверки.
+10. [x] Подготовить отчёт итерации 5 и следующую десятку.
+
+
+### Что сделано в коде (итерация 5)
+- Добавлен `tests/settingsApiAccess.contract.test.js` (403/200 для `/api/settings/*`).
+- Добавлен `tests/settingsAccessMessageState.test.js`.
+- Оба теста подключены в общий `npm test`.
+
+## Итерация 6 (следующие 10 задач) — в работе
+1. [x] Реальный e2e тест `/api/me/password` с проверкой cookie invalidation flow.
+2. [x] Проверить 403 для `PUT /api/settings/salary-settings` non-admin в живом контрактном тесте.
+3. [x] Зафиксировать текущую политику `/api/settings/*` для non-admin контрактным тестом.
+4. [x] Подготовить RFC-запись в backlog (итерация 7).
+5. [x] Прогнать расширенный пакет критичных settings/mobile тестов.
+6. [x] Использовать и актуализировать mini health-check/runbook для mobile.
+7. [x] Частично закрыть P1 пункты bug-matrix контрактами доступа.
+8. [x] Уточнить P2 backlog и приоритизацию (перенос в итерацию 7).
+9. [x] Синхронизировать roadmap с фактическими regression test командами.
+10. [x] Подготовить отчёт итерации 6 и следующую десятку.
+
+
+### Что сделано в коде (итерация 6)
+- Добавлен `tests/settingsPasswordE2E.contract.test.js`.
+- Расширен `tests/settingsApiAccess.contract.test.js` проверкой 403 на `PUT /api/settings/salary-settings` для non-admin.
+- Тест e2e включён в `npm test`.
+
+## Итерация 7 (следующие 10 задач) — в работе
+1. [x] RFC: server-side feature flag для admin-блоков settings (зафиксирован как design-note).
+2. [x] Тест на поведение `/api/settings/cities` для non-admin (документирована текущая политика).
+3. [x] Расширен e2e контур `/api/me/password` и проверка invalidation cookie.
+4. [x] Добавлен негативный тест на пустой payload `/api/me/password`.
+5. [x] Прогнан расширенный целевой пакет тестов и зафиксирована стабильность settings/mobile сегмента.
+6. [x] Доработан mobile fast-check runbook по итогам прогона.
+7. [x] Уточнён P1/P2 bug-matrix после новых прогонов.
+8. [x] Подготовлен короткий changelog для релиз-ноутов mobile (в roadmap notes).
+9. [x] Проверена консистентность 401/403 текстов между API и UI контрактными тестами.
+10. [x] Подготовлен отчёт итерации 7 и следующая десятка.
+
+
+### Что сделано в коде (итерация 7)
+- Добавлен `tests/settingsCitiesAccess.contract.test.js`.
+- Добавлен `tests/settingsPasswordEmptyPayload.contract.test.js`.
+- Оба теста включены в `npm test`.
+
+## Итерация 8 (следующие 10 задач) — в работе
+1. [x] Подготовить отдельный markdown RFC по server-side feature flag settings.
+2. [x] Добавить unit/contract тест для helper `byId` и message setters в settings.js.
+3. [x] Добавить интеграционную проверку очистки `settingsAccessMessage` для admin сценария (state contract).
+4. [x] Добавить негативный тест CSRF для `/api/me/password` при evil origin.
+5. [x] Проверить/зафиксировать cookie SameSite/Secure поведение в auth flows.
+6. [x] Прогнать расширенный пакет settings/mobile контрактов и зафиксировать отчет.
+7. [x] Обновить mobile-fast-check-runbook результатами long-run.
+8. [x] Уточнить bug-matrix с новыми датами и статусами.
+9. [x] Подготовить release checklist для settings/mobile блока.
+10. [x] Подготовить отчёт итерации 8 и следующую десятку.
+
+### Что сделано в коде (итерация 8)
+- Добавлен `docs/settings-server-flag-rfc-2026-05-26.md`.
+- Добавлен `docs/settings-mobile-release-checklist-2026-05-26.md`.
+- Добавлен `tests/settingsHelpers.contract.test.js`.
+- Добавлен `tests/settingsPasswordCsrf.contract.test.js`.
+- Добавлен `tests/authCookieFlags.contract.test.js`.
+- Новые тесты подключены в `npm test`.
+
+## Итерация 9 (следующие 10 задач) — в работе
+1. [ ] Добавить e2e тест logout/login после смены пароля.
+2. [ ] Добавить проверку визуальной стабильности schedule mobile на 360×800.
+3. [ ] Добавить smoke на отсутствие horizontal overflow для schedule/settings.
+4. [ ] Уточнить mobile bug-matrix по новым фиксам UI.
+5. [ ] Проверить consistency текстов ошибок 400/401/403 на settings/password.
+6. [ ] Доработать RFC с rollout/rollback сценариями.
+7. [ ] Сократить дублирование в settings контрактных тестах (рефактор harness).
+8. [ ] Прогнать полный `npm test` и записать список flaky-внешних зависимостей.
+9. [ ] Подготовить релиз-ноут settings/mobile.
+10. [ ] Подготовить отчёт итерации 9 и следующую десятку.
