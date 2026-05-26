@@ -6,26 +6,17 @@ let permissions = Object.keys(PERMISSION_LABELS);
 let rolePermissions = {};
 let cityOptions = [{ name: 'Москва' }];
 const byId = (id) => document.getElementById(id);
-const PERMISSION_GROUPS = [
-  { key: 'ops', label: 'Операционные', items: ['slots', 'nrp', 'heatmap'] },
-  { key: 'finance', label: 'Финансы', items: ['salary', 'compensations', 'consumables'] },
-  { key: 'security', label: 'Безопасность', items: ['csvExport', 'deleteRecords'] }
-];
 
 function roleOptions(selected) {
   return roles.map((role) => `<option value="${role}" ${role === selected ? 'selected' : ''}>${ROLE_LABELS[role] || role}</option>`).join('');
 }
 
 function permissionCheckboxes(userPermissions = {}) {
-  const grouped = PERMISSION_GROUPS.map((group) => {
-    const groupItems = group.items.filter((permission) => permissions.includes(permission));
-    if (!groupItems.length) return '';
-    return `<div class="permissions-group"><div class="permissions-group-title">${group.label}</div>${groupItems.map((permission) => `
-      <label><input type="checkbox" data-permission="${permission}" ${userPermissions[permission] ? 'checked' : ''}>${PERMISSION_LABELS[permission] || permission}</label>`).join('')}</div>`;
-  }).join('');
-  const ungrouped = permissions.filter((p) => !PERMISSION_GROUPS.some((g) => g.items.includes(p)));
-  const extra = ungrouped.map((permission) => `<label><input type="checkbox" data-permission="${permission}" ${userPermissions[permission] ? 'checked' : ''}>${PERMISSION_LABELS[permission] || permission}</label>`).join('');
-  return `<div class="permissions-grid">${grouped}${extra}</div>`;
+  if (window.AppSettingsPermissions?.renderPermissionCheckboxes) {
+    return window.AppSettingsPermissions.renderPermissionCheckboxes(permissions, PERMISSION_LABELS, userPermissions);
+  }
+  return `<div class="permissions-grid">${permissions.map((permission) => `
+    <label><input type="checkbox" data-permission="${permission}" ${userPermissions[permission] ? 'checked' : ''}>${PERMISSION_LABELS[permission] || permission}</label>`).join('')}</div>`;
 }
 function permissionBulkActions() {
   return `<div class="permissions-bulk-actions">
@@ -141,6 +132,17 @@ byId('createUserForm')?.addEventListener('submit', async (event) => {
     await loadAudit();
   } catch (error) {
     setMessage(error.message, 'error');
+  }
+});
+
+byId('newRole')?.addEventListener('change', () => {
+  const role = byId('newRole')?.value || '';
+  const citySelect = byId('newCityScope');
+  if (!citySelect) return;
+  citySelect.disabled = role === 'admin';
+  if (role === 'manager') {
+    const first = citySelect.options[0]?.value || '';
+    citySelect.innerHTML = cityOptionsHtml(first ? [first] : []);
   }
 });
 
@@ -317,6 +319,20 @@ byId('usersBody')?.addEventListener('click', (event) => {
   }
   const button = event.target.closest('[data-save]');
   if (button) saveUser({ currentTarget: button });
+});
+
+byId('usersBody')?.addEventListener('change', (event) => {
+  const roleSelect = event.target.closest('[data-role]');
+  if (!roleSelect) return;
+  const row = roleSelect.closest('tr');
+  const cityScopeSelect = row?.querySelector('[data-city-scope]');
+  if (!cityScopeSelect) return;
+  const role = roleSelect.value;
+  cityScopeSelect.disabled = role === 'admin';
+  if (role === 'manager') {
+    const first = cityScopeSelect.options[0]?.value || '';
+    cityScopeSelect.innerHTML = cityOptionsHtml(first ? [first] : []);
+  }
 });
 
 byId('zonesBody')?.addEventListener('click', (event) => {

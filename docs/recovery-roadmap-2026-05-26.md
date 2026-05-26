@@ -292,3 +292,28 @@
 8. [ ] Обновить release notes по итерации 14.
 9. [ ] Обновить bug-matrix owners/status.
 10. [ ] Подготовить отчёт итерации 14 и следующую десятку.
+
+
+### Факт по итерации 14 (10 задач разработки)
+1. [x] Вынести renderer прав доступа в отдельный модуль `settings-permissions.js`.
+2. [x] Подключить модуль прав в `settings.html` перед `settings.js`.
+3. [x] Добавить fallback-рендер прав в `settings.js` при отсутствии модуля.
+4. [x] Упростить `settings.js` за счёт использования `AppSettingsPermissions`.
+5. [x] Добавить UX-логику роли в форме создания пользователя (admin disable cityScope).
+6. [x] Добавить auto-предвыбор города для manager в форме создания.
+7. [x] Добавить role-change обработчик в таблице пользователей.
+8. [x] Добавить disable cityScope для admin в таблице пользователей.
+9. [x] Добавить auto single-city поведение для manager в таблице пользователей.
+10. [x] Зафиксировать следующую десятку задач (итерация 15).
+
+## Итерация 15 (следующие 10 задач) — в работе
+1. [ ] Добавить unit-тесты collectPermissions/selectedCityScope/ensureRoleCityScope.
+2. [ ] Добавить контрактные тесты create/update user с manager cityScope валидацией.
+3. [ ] Добавить e2e сценарий bulk-actions + save user.
+4. [ ] Вынести renderer user row в отдельный файл (полный split).
+5. [ ] Добавить mobile UX polish для таблицы пользователей (sticky actions).
+6. [ ] Упростить и переиспользовать auth mock harness в settings contracts.
+7. [ ] Прогнать long-run `npm test` и зафиксировать flaky externals.
+8. [ ] Обновить release notes/bug-matrix по итогам итерации.
+9. [ ] Подготовить prod checklist v2 для settings/schedule/auth.
+10. [ ] Подготовить отчёт итерации 15 и следующую десятку.
