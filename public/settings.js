@@ -283,6 +283,16 @@ document.getElementById('zonesBody').addEventListener('click', (event) => {
 });
 
 async function initSettingsPage() {
+  const me = await apiJson('/api/me').catch(() => ({ user: null }));
+  const role = me?.user?.role || '';
+  const isAdmin = role === 'admin';
+  document.querySelectorAll('[data-admin-only]').forEach((el) => {
+    el.hidden = !isAdmin;
+  });
+  if (!isAdmin) {
+    setMessage('Доступны только личные настройки (смена пароля). Для управления пользователями нужен администратор.', 'ok');
+    return;
+  }
   await loadUsers();
   await loadSalarySettings();
   await loadZones();

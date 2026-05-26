@@ -52,7 +52,7 @@
           </div>
         </div>
 
-        <section class="settings-card app-mobile-card">
+        <section class="settings-card app-mobile-card" data-admin-only>
           <h2>Сменить мой пароль</h2>
           <form class="settings-grid app-mobile-filter-grid" id="changePasswordForm">
             <div class="settings-field"><label>Текущий пароль</label><input id="currentPassword" type="password" required autocomplete="current-password"></div>
@@ -61,7 +61,7 @@
           </form>
         </section>
 
-        <section class="settings-card app-mobile-card">
+        <section class="settings-card app-mobile-card" data-admin-only>
           <h2>Добавить пользователя</h2>
           <form class="settings-grid app-mobile-filter-grid" id="createUserForm">
             <div class="settings-field"><label>Логин</label><input id="newLogin" required autocomplete="off"></div>
@@ -73,7 +73,7 @@
           <div class="settings-message" id="settingsMessage" role="status" aria-live="polite"></div>
         </section>
 
-        <section class="settings-card app-mobile-card">
+        <section class="settings-card app-mobile-card" data-admin-only>
           <h2>Пользователи</h2>
           <div class="settings-table-wrap">
             <table class="settings-table users-settings-table">
@@ -83,7 +83,7 @@
           </div>
         </section>
 
-        <section class="settings-card app-mobile-card">
+        <section class="settings-card app-mobile-card" data-admin-only>
           <h2>Настройки зарплаты</h2>
           <form class="settings-grid app-mobile-filter-grid" id="salarySettingsForm">
             <div class="settings-field"><label>Курьер ₽</label><input id="courierRate" type="number" min="0" step="1"></div>
@@ -97,7 +97,7 @@
           </form>
         </section>
 
-        <section class="settings-card app-mobile-card">
+        <section class="settings-card app-mobile-card" data-admin-only>
           <div class="settings-card-head">
             <div>
               <h2>Зоны расписания</h2>
