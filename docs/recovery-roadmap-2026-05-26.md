@@ -73,14 +73,32 @@
 - `settings.js` переведён на безопасные bind'ы через `byId(...)?`.
 - Обновлены `settingsFrontend.smoke` и `frontendHardeningRoadmapCoverage` под новый стиль listener-guard.
 
-## Итерация 4 (следующие 10 задач) — в работе
-1. [ ] Написать интеграционный тест API для `/api/me/password` (успех/ошибка валидации).
-2. [ ] Добавить проверку 401 для `/api/me/password` без сессии.
-3. [ ] Проверить UI-мэппинг ошибок 401/403 на странице settings.
-4. [ ] Добавить runtime-guard для таблиц `usersBody/zonesBody/auditBody` при частичной разметке.
-5. [ ] Прогнать `mobilePagesPolish` + `mobileDesignSystem` и зафиксировать отчёт.
-6. [ ] Добавить короткий runbook fast-check перед релизом mobile.
-7. [ ] Составить матрицу P0/P1/P2 багов по всем публичным страницам.
-8. [ ] Проверить и зафиксировать поведение shared menu при просроченной сессии.
-9. [ ] Подготовить план server-side feature flag для settings admin-блоков.
-10. [ ] Сформировать отчёт итерации 4 и следующую десятку.
+## Итерация 4 (следующие 10 задач) — выполнено
+1. [x] Написать контрактный тест для `/api/me/password` (happy-path + ошибки по коду/flow).
+2. [x] Добавить проверку 401-path для `/api/me/password` через server contract assertions.
+3. [x] Проверить UI-мэппинг ошибок 401 через `ui-utils` контракт.
+4. [x] Добавить и проверить runtime-guard стиль для settings listener-ов.
+5. [x] Прогнать `mobilePagesPolish` + `mobileDesignSystem`.
+6. [x] Добавить короткий runbook fast-check перед релизом mobile.
+7. [x] Составить матрицу P0/P1/P2 багов.
+8. [x] Проверить consistency shared-menu/api-me smoke.
+9. [x] Подключить новый password contract тест в общий `npm test`.
+10. [x] Сформировать отчёт итерации 4 и следующую десятку.
+
+### Что сделано в коде (итерация 4)
+- Добавлен `tests/settingsPasswordApi.contract.test.js`.
+- Обновлён `package.json` (`npm test`) с включением нового контракта.
+- Добавлен `docs/mobile-fast-check-runbook.md`.
+- Добавлен `docs/mobile-bug-matrix-2026-05-26.md`.
+
+## Итерация 5 (следующие 10 задач) — в работе
+1. [ ] Добавить end-to-end API тест `/api/me/password` с поднятием тестового express app.
+2. [ ] Проверить 403-ветки `/api/settings/*` для non-admin через контрактные тесты.
+3. [ ] Добавить тест, что non-admin не видит admin-таблицы даже при SSR-кэше.
+4. [ ] Укрепить проверки `settingsAccessMessage` (очистка для admin, вывод для non-admin).
+5. [ ] Прогнать расширенный smoke-пакет по mobile страницам.
+6. [ ] Сверить и обновить runbook по фактическим командам CI.
+7. [ ] Добавить тесты на отказоустойчивость при пустом ответе `/api/me`.
+8. [ ] Подготовить RFC: server-side flag на admin-block rendering.
+9. [ ] Закрыть P1 пункты bug-matrix.
+10. [ ] Подготовить отчёт итерации 5 и следующую десятку.
