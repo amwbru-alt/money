@@ -17,8 +17,8 @@ function permissionCheckboxes(userPermissions = {}) {
 }
 function permissionBulkActions() {
   return `<div class="permissions-bulk-actions">
-    <button type="button" class="settings-btn secondary" data-permissions-all>Все права</button>
-    <button type="button" class="settings-btn secondary" data-permissions-none>Снять всё</button>
+    <button type="button" class="settings-btn secondary" data-permissions-all aria-label="Отметить все права пользователя">Все права</button>
+    <button type="button" class="settings-btn secondary" data-permissions-none aria-label="Снять все права пользователя">Снять всё</button>
   </div>`;
 }
 
