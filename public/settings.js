@@ -15,6 +15,12 @@ function permissionCheckboxes(userPermissions = {}) {
   return `<div class="permissions-grid">${permissions.map((permission) => `
     <label><input type="checkbox" data-permission="${permission}" ${userPermissions[permission] ? 'checked' : ''}>${PERMISSION_LABELS[permission] || permission}</label>`).join('')}</div>`;
 }
+function permissionBulkActions() {
+  return `<div class="permissions-bulk-actions">
+    <button type="button" class="settings-btn secondary" data-permissions-all>Все права</button>
+    <button type="button" class="settings-btn secondary" data-permissions-none>Снять всё</button>
+  </div>`;
+}
 
 function collectPermissions(root) {
   return Object.fromEntries([...root.querySelectorAll('[data-permission]')].map((input) => [input.dataset.permission, input.checked]));
@@ -81,7 +87,7 @@ async function loadUsers() {
         <td><b>${escapeHtml(user.login)}</b><br><span class="role-pill">${ROLE_LABELS[user.role] || user.role}</span></td>
         <td><select data-role>${roleOptions(user.role)}</select></td>
         <td><select data-city-scope multiple size="3" aria-label="Города пользователя">${cityOptionsHtml(user.cityScope || [])}</select><br><span class="settings-subtitle">${escapeHtml(formatCityScope(user.cityScope, user.role))}</span></td>
-        <td>${permissionCheckboxes(user.permissions || {})}</td>
+        <td>${permissionCheckboxes(user.permissions || {})}${permissionBulkActions()}</td>
         <td><select data-active><option value="1" ${user.isActive ? 'selected' : ''}>Активен</option><option value="0" ${!user.isActive ? 'selected' : ''}>Отключен</option></select></td>
         <td><input data-password type="password" placeholder="Оставить прежний" autocomplete="new-password"></td>
         <td><button class="settings-btn secondary" type="button" data-save>Сохранить</button></td>
@@ -281,6 +287,18 @@ async function loadAudit() {
 
 
 byId('usersBody')?.addEventListener('click', (event) => {
+  const allBtn = event.target.closest('[data-permissions-all]');
+  if (allBtn) {
+    const row = allBtn.closest('tr');
+    row?.querySelectorAll('[data-permission]')?.forEach((input) => { input.checked = true; });
+    return;
+  }
+  const noneBtn = event.target.closest('[data-permissions-none]');
+  if (noneBtn) {
+    const row = noneBtn.closest('tr');
+    row?.querySelectorAll('[data-permission]')?.forEach((input) => { input.checked = false; });
+    return;
+  }
   const button = event.target.closest('[data-save]');
   if (button) saveUser({ currentTarget: button });
 });

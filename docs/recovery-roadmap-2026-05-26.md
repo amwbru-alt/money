@@ -199,3 +199,28 @@
 - Добавлен `tests/sharedUserTopBarMobileGuard.test.js`.
 
 - Добавлен `tests/mobileReleaseChecklistCoverage.test.js` для контроля release docs coverage.
+
+
+### Факт по итерации 10 (реальная разработка)
+1. [x] Убрать выезд schedule mobile за границы экрана.
+2. [x] Убрать mobile `sharedUserTopBar`.
+3. [x] Убрать mobile sidebar footer c user-info.
+4. [x] Улучшить визуал чекбоксов прав в settings mobile.
+5. [x] Добавить bulk-actions для прав: `Все права`/`Снять всё`.
+6. [x] Реализовать bulk-actions логикой в `settings.js`.
+7. [x] Скрыть audit-секцию для non-admin (через `data-admin-only`).
+8. [x] Проверить smoke/polish тесты после UI-правок.
+9. [x] Зафиксировать изменения в roadmap и release-notes.
+10. [x] Сформировать следующую десятку инженерных задач.
+
+## Итерация 11 (следующие 10 задач) — в работе
+1. [ ] Добавить e2e проверку bulk-actions прав в users table.
+2. [ ] Добавить визуальный smoke на корректный рендер permissions-grid mobile.
+3. [ ] Унифицировать карточный рендер settings-table для всех секций на mobile.
+4. [ ] Оптимизировать `settings.js`: вынести рендер users row в отдельный модуль.
+5. [ ] Добавить тест на non-admin отсутствие audit-секции.
+6. [ ] Свести в один harness дублирующиеся auth mocks в settings contract tests.
+7. [ ] Прогнать long-run `npm test` и зафиксировать flaky внешние зависимости.
+8. [ ] Обновить bug-matrix и release-notes по итогам long-run.
+9. [ ] Подготовить changelog для production релиза mobile/settings.
+10. [ ] Подготовить отчёт итерации 11 и следующую десятку.
