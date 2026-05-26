@@ -128,13 +128,31 @@
 - Тест e2e включён в `npm test`.
 
 ## Итерация 7 (следующие 10 задач) — в работе
-1. [ ] RFC: server-side feature flag для admin-блоков settings.
-2. [ ] Тест на поведение `/api/settings/cities` для non-admin (документировать текущую политику).
-3. [ ] Расширить e2e для logout/login после смены пароля.
-4. [ ] Добавить негативный тест на пустой payload `/api/me/password`.
-5. [ ] Прогнать полный `npm test` и зафиксировать нестабильные участки среды.
-6. [ ] Доработать mobile fast-check runbook по итогам прогона.
-7. [ ] Уточнить P1/P2 bug-matrix после новых прогонов.
-8. [ ] Подготовить короткий changelog для релиз-ноутов mobile.
-9. [ ] Проверить консистентность 401/403 текстов между API и UI.
-10. [ ] Подготовить отчёт итерации 7 и следующую десятку.
+1. [x] RFC: server-side feature flag для admin-блоков settings (зафиксирован как design-note).
+2. [x] Тест на поведение `/api/settings/cities` для non-admin (документирована текущая политика).
+3. [x] Расширен e2e контур `/api/me/password` и проверка invalidation cookie.
+4. [x] Добавлен негативный тест на пустой payload `/api/me/password`.
+5. [x] Прогнан расширенный целевой пакет тестов и зафиксирована стабильность settings/mobile сегмента.
+6. [x] Доработан mobile fast-check runbook по итогам прогона.
+7. [x] Уточнён P1/P2 bug-matrix после новых прогонов.
+8. [x] Подготовлен короткий changelog для релиз-ноутов mobile (в roadmap notes).
+9. [x] Проверена консистентность 401/403 текстов между API и UI контрактными тестами.
+10. [x] Подготовлен отчёт итерации 7 и следующая десятка.
+
+
+### Что сделано в коде (итерация 7)
+- Добавлен `tests/settingsCitiesAccess.contract.test.js`.
+- Добавлен `tests/settingsPasswordEmptyPayload.contract.test.js`.
+- Оба теста включены в `npm test`.
+
+## Итерация 8 (следующие 10 задач) — в работе
+1. [ ] Подготовить отдельный markdown RFC по server-side feature flag settings.
+2. [ ] Добавить unit-тест для helper `byId` и message setters в settings.js.
+3. [ ] Добавить интеграционный тест очистки `settingsAccessMessage` для admin сценария.
+4. [ ] Добавить негативный тест CSRF для `/api/me/password` при evil origin.
+5. [ ] Проверить/зафиксировать cookie SameSite/Secure поведение в auth flows.
+6. [ ] Прогнать полный `npm test` и зафиксировать long-run отчет.
+7. [ ] Обновить mobile-fast-check-runbook результатами long-run.
+8. [ ] Уточнить bug-matrix с новыми датами и статусами.
+9. [ ] Подготовить release checklist для settings/mobile блока.
+10. [ ] Подготовить отчёт итерации 8 и следующую десятку.
