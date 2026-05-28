@@ -317,3 +317,20 @@
 8. [ ] Обновить release notes/bug-matrix по итогам итерации.
 9. [ ] Подготовить prod checklist v2 для settings/schedule/auth.
 10. [ ] Подготовить отчёт итерации 15 и следующую десятку.
+
+
+## Обновление фокуса (кросс-модульно)
+По запросу: фокус roadmap расширен с одного settings на все ключевые модули.
+Базовая матрица: `docs/module-health-matrix-2026-05-26.md`.
+
+## Итерация 16 (следующие 10 задач разработки, кросс-модульно) — в работе
+1. [ ] Schedule: упростить mobile day-card визуал и сократить визуальный шум.
+2. [ ] Salary: унифицировать mobile actions/filter-grid под общие токены.
+3. [ ] Tasks: улучшить UX статусов/ошибок import/sync и подсказок.
+4. [ ] NRP: улучшить mobile pagination и поведение поискового блока.
+5. [ ] Compensations: привести ошибки create/delete к единому UX формату.
+6. [ ] Consumables: улучшить mobile table readability (data-label spacing).
+7. [ ] Red-list: унифицировать фильтры и состояние indicator rollback UX.
+8. [ ] Report Form admin: усилить mobile фильтры/статусы и sticky actions.
+9. [ ] Heatmap/Availability: улучшить fallback UX при недоступном источнике данных.
+10. [ ] Подготовить общий cross-module отчёт (что сделано/риски/следующая 10).
