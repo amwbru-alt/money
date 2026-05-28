@@ -249,7 +249,7 @@ function getNrpStatus(record) {
 
 function matchesNrpSearch(record, query) {
     if (!query) return true;
-    const haystack = [
+    const fields = [
         record.displayNumber,
         record.placeName,
         record.address,
@@ -258,8 +258,12 @@ function matchesNrpSearch(record, query) {
         record.status,
         record.franchiseeName,
         record.b2b,
-        record.createdBy
-    ].map((value) => String(value || '').toLowerCase()).join(' ');
+        record.createdBy,
+        record.city,
+        record.dataSource
+    ];
+    if (window.SharedSearch?.matchesAnyField(query, fields)) return true;
+    const haystack = fields.map((value) => String(value || '').toLowerCase()).join(' ');
     return haystack.includes(query.toLowerCase());
 }
 
@@ -300,7 +304,7 @@ async function renderTables() {
   setTableStatus('Загрузка данных...');
   setNrpLoadingState(true);
   try {
-    const query = (document.getElementById('searchDisplayDesktop')?.value || document.getElementById('searchDisplayMobile')?.value || '').trim();
+    const query = window.SharedSearch?.normalizeSearchText(document.getElementById('searchDisplayDesktop')?.value || document.getElementById('searchDisplayMobile')?.value || '') || (document.getElementById('searchDisplayDesktop')?.value || document.getElementById('searchDisplayMobile')?.value || '').trim();
     writeNrpStateToUrl(query);
     const city = currentNrpCityFilter();
     const params = new URLSearchParams({ page: String(nrpPage), size: String(nrpPageSize), tab: activeTab, q: query });

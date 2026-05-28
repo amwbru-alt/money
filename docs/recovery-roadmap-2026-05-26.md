@@ -393,3 +393,21 @@
 ### Что сделано в коде (итерация 17)
 - Точечный mobile polish в `public/schedule.html`.
 - Точечный mobile polish в `public/tasks.html`.
+
+## Итерация 18 (следующие 10 задач разработки) — выполнено
+1. [x] NRP: подключен общий `shared-search` helper перед основным модулем.
+2. [x] NRP: поиск нормализуется через общий helper перед запросом к API.
+3. [x] NRP: расширен поиск по городу и источнику данных в клиентском fallback matching.
+4. [x] NRP: mobile/desktop search controls приведены к `app-mobile-input`/`app-mobile-select` токенам.
+5. [x] Consumables: подключен общий `shared-search` helper.
+6. [x] Consumables: поиск расширен до ФИО + расходник + статус.
+7. [x] Consumables: filter controls приведены к mobile tokens.
+8. [x] Red-list: подключен общий `shared-search` helper.
+9. [x] Red-list: поиск расширен до ФИО + причина + специализация + индикатор.
+10. [x] Report-form admin: верхний фильтр закреплен mobile-sticky и query нормализуется через shared-search.
+
+### Что сделано в коде (итерация 18)
+- `public/nrp.html`/`public/nrp.js`: общий поиск и mobile control tokens.
+- `public/consumables.html`: общий поиск, расширенные поля и mobile control tokens.
+- `public/red-list.html`: общий поиск, расширенные поля и mobile control tokens.
+- `public/report-form-admin.html`/`public/report-form-admin.js`: sticky filters + нормализация query.
