@@ -1,5 +1,6 @@
 const assert = require('assert');
 const path = require('path');
+const fs = require('fs');
 const express = require('express');
 
 const dbModulePath = path.resolve(__dirname, '../services/db.js');
@@ -17,6 +18,9 @@ console.log = (...args) => {
   if (message.includes('📤 GET /api/nrp:')) return;
   originalConsoleLog(...args);
 };
+
+const vendingsCsvPath = path.resolve(__dirname, '../data/vendings.csv');
+const originalVendingsCsv = fs.existsSync(vendingsCsvPath) ? fs.readFileSync(vendingsCsvPath) : null;
 
 const records = new Map();
 const auditLogs = [];
@@ -187,6 +191,8 @@ async function request(baseUrl, route, options = {}) {
   const server = await listen(app);
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
   try {
+    fs.mkdirSync(path.dirname(vendingsCsvPath), { recursive: true });
+    fs.writeFileSync(vendingsCsvPath, 'A,B,DisplayNumber,D,E,F,G,H,Status\n1,2,123,4,5,6,7,8,ok\n1,2,124,4,5,6,7,8,not_responding\n');
     let res = await request(baseUrl, '/api/nrp', { method: 'POST', body: { displayNumber: '123', placeName: 'Точка', address: 'Адрес' } });
     assert.strictEqual(res.status, 200);
     assert.strictEqual(res.data.record.displayNumber, '123');
@@ -268,7 +274,16 @@ async function request(baseUrl, route, options = {}) {
     assert.strictEqual(res.status, 200);
     assert.ok(res.data.items.some((item) => item.displayNumber === '201'));
     assert.strictEqual(res.data.filters.query, 'Особый');
+
+    res = await request(baseUrl, '/api/nrp?tab=online&page=1&size=20');
+    assert.strictEqual(res.status, 200);
+    assert.ok(res.data.items.some((item) => item.displayNumber === '123' && item.onlineStatus === 'ok'));
+    assert.ok(!res.data.items.some((item) => item.displayNumber === '124'));
+    assert.strictEqual(res.data.counts.online, 1);
+    assert.strictEqual(res.data.filters.tab, 'online');
   } finally {
+    if (originalVendingsCsv) fs.writeFileSync(vendingsCsvPath, originalVendingsCsv);
+    else if (fs.existsSync(vendingsCsvPath)) fs.unlinkSync(vendingsCsvPath);
     server.close();
   }
 })().then(() => {

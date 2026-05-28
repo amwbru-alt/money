@@ -411,3 +411,20 @@
 - `public/consumables.html`: общий поиск, расширенные поля и mobile control tokens.
 - `public/red-list.html`: общий поиск, расширенные поля и mobile control tokens.
 - `public/report-form-admin.html`/`public/report-form-admin.js`: sticky filters + нормализация query.
+
+## Итерация 19 (следующие 10 задач разработки) — выполнено
+1. [x] NRP: убрана пользовательская кнопка `Синхронизировать JSON` из desktop UI.
+2. [x] NRP: добавлена кнопка проверки онлайн по `data/vendings.csv` на desktop.
+3. [x] NRP: добавлена кнопка проверки онлайн по `data/vendings.csv` на mobile.
+4. [x] NRP: добавлена отдельная вкладка `Онлайн` в mobile tabs.
+5. [x] NRP: добавлена отдельная вкладка `Онлайн` в desktop tabs.
+6. [x] Backend: добавлен парсинг `data/vendings.csv` по `DisplayNumber` (колонка C fallback) и `Status` (колонка I fallback).
+7. [x] Backend: `GET /api/nrp?tab=online` возвращает только аппараты NRP со статусом `ok` в vendings.
+8. [x] Backend: CSV-экспорт NRP поддерживает вкладку `online`.
+9. [x] Frontend: online-записи получают статус `Онлайн по vendings.csv` и участвуют в bulk delete.
+10. [x] Frontend: bulk delete теперь работает для вкладок `Новые` и `Онлайн` с корректным текстом подтверждения.
+
+### Что сделано в коде (итерация 19)
+- `routes/nrp.js`: проверка онлайн-аппаратов через `data/vendings.csv`, вкладка/экспорт online.
+- `public/nrp.html`: кнопки проверки онлайн и вкладка `Онлайн`, удалена кнопка JSON sync.
+- `public/nrp.js`: переключение во вкладку online, отображение online-счетчика и bulk delete для online.
