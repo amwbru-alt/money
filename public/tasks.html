@@ -8,6 +8,7 @@
   <style>
     .task-wrap{padding:16px}
     .task-card{background:#fff;border:1px solid var(--border-color);border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:var(--shadow-sm)}
+    .task-card h3{margin:0 0 8px;font-size:17px}
     .task-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
     .task-grid input,.task-grid select,.task-filter input,.task-filter select,.task-action-panel input,.task-import-grid select{width:100%;padding:13px 14px;border:1px solid var(--border-color);border-radius:14px;background:var(--bg-input);font-size:15px;line-height:1.25;box-shadow:inset 0 1px 0 rgba(255,255,255,.72)}
     .task-grid input::placeholder,.task-filter input::placeholder,.task-action-panel input::placeholder{color:var(--text-tertiary)}
@@ -40,6 +41,7 @@
     .task-title-wrap{display:flex;align-items:center;gap:10px}
     .task-plus{width:38px;height:38px;border-radius:12px;border:0;background:var(--yellow);font-size:28px;line-height:1;cursor:pointer}
     .task-filter{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:10px}
+    .task-filter select,.task-filter input{min-height:44px}
     .task-toolbar-spaced{margin-top:10px}
 
     .task-modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;z-index:10000}
@@ -70,8 +72,8 @@
       .task-modal .task-grid{grid-template-columns:1fr}
       .task-table,.task-table tbody,.task-table tr,.task-table td{display:block;width:100%;box-sizing:border-box}
       .task-table tr:first-child{display:none}
-      .task-table tr{background:#fff;border:1px solid var(--border-color);border-radius:14px;margin-bottom:10px;padding:10px;box-shadow:var(--shadow-sm)}
-      .task-table td{border-bottom:0;padding:7px 0}.task-table td::before{display:block;margin-bottom:3px;color:var(--text-secondary);font-size:11px;font-weight:800;text-transform:uppercase}
+      .task-table tr{background:#fff;border:1px solid var(--border-color);border-radius:14px;margin-bottom:10px;padding:10px;box-shadow:var(--shadow-sm);overflow:hidden}
+      .task-table td{border-bottom:0;padding:7px 0}.task-table td::before{display:block;margin-bottom:3px;color:var(--text-secondary);font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.04em}
       .task-table td:nth-child(1)::before{content:'Заявка'} .task-table td:nth-child(2)::before{content:'ID'} .task-table td:nth-child(3)::before{content:'Номер'} .task-table td:nth-child(4)::before{content:'Заведение'} .task-table td:nth-child(5)::before{content:'Адрес'} .task-table td:nth-child(6)::before{content:'Статус'} .task-table td:nth-child(7)::before{content:'Категория'} .task-table td:nth-child(8)::before{content:'Действия'}
     }
   </style>

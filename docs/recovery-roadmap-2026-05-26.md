@@ -377,3 +377,19 @@
 - `public/schedule.js` переведен на shared-search и расширенные поля фильтрации.
 - `public/tasks.html` расширен frontend поиск по задачам.
 - `routes/tasks.js` получил параметр `q` для серверной фильтрации.
+
+## Итерация 17 (следующие 10 задач разработки) — выполнено
+1. [x] Schedule: уменьшена визуальная плотность mobile day-card (padding/radius/min-height).
+2. [x] Schedule: улучшен контраст active-day в week rail для читаемости.
+3. [x] Schedule: увеличена ширина day-chip в week rail для стабильного тапа.
+4. [x] Schedule: включен `word-break` для названий зон в mobile слотах.
+5. [x] Tasks: улучшена типографика заголовков карточек на мобильном.
+6. [x] Tasks: усилена читаемость label-префиксов в mobile table-cards.
+7. [x] Tasks: добавлен `overflow:hidden` для карточек таблицы на мобильном.
+8. [x] Tasks: унифицирован минимальный touch-size filter controls (44px).
+9. [x] Проведен cross-module mobile readability pass (schedule + tasks).
+10. [x] Зафиксирован следующий фокус: NRP/Consumables/Report-form mobile consistency.
+
+### Что сделано в коде (итерация 17)
+- Точечный mobile polish в `public/schedule.html`.
+- Точечный mobile polish в `public/tasks.html`.
