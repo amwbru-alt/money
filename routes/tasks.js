@@ -197,11 +197,7 @@ router.post('/sync/by-category', async (req, res) => {
     );
 
     const csvPath = path.join(process.cwd(), 'data', 'vendings.csv');
-    if (!fs.existsSync(csvPath)) {
-      return res.status(404).json({ error: 'Файл data/vendings.csv не найден' });
-    }
-
-    const vendingStatuses = buildVendingStatusMap(csvPath);
+    const vendingStatuses = fs.existsSync(csvPath) ? buildVendingStatusMap(csvPath) : new Map();
     const idsToComplete = [];
 
     for (const task of taskRows) {

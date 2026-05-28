@@ -40,7 +40,7 @@ function renderShell(){
       </div>
     </section>
     <section class="schedule-controls schedule-mobile-actions app-mobile-actions app-mobile-filter-grid app-mobile-sticky" aria-label="Фильтры и действия расписания">
-      <div class="schedule-field"><label for="scheduleSearch">Поиск ФИО</label><input id="scheduleSearch" placeholder="Введите имя исполнителя"></div>
+      <div class="schedule-field"><label for="scheduleSearch">Поиск ФИО или полигона</label><input id="scheduleSearch" placeholder="Введите ФИО или название полигона"></div>
       <div class="schedule-field"><label for="scheduleRole">Тип слотов</label><select id="scheduleRole"><option value="engineer" ${initialState.role === 'engineer' ? 'selected' : ''}>Муверы/инженеры</option><option value="courier" ${initialState.role === 'courier' ? 'selected' : ''}>Курьеры</option></select></div>
       <div class="schedule-field"><label for="scheduleCity">Город</label><select id="scheduleCity" data-initial-city="${escapeHtml(initialState.city)}"><option value="">Все доступные города</option></select></div>
       <div class="schedule-field"><label for="scheduleStart">Начало периода</label><input id="scheduleStart" type="date" value="${initialState.start}"></div>
@@ -215,7 +215,17 @@ function renderData(){
   const data = state.data;
   if(!data) return;
   const query = document.getElementById('scheduleSearch').value.trim().toLowerCase();
-  const performers = data.performers.filter((person)=>person.fullname.toLowerCase().includes(query));
+  const performers = data.performers.filter((person)=>{
+    if (!query) return true;
+    if ((person.fullname || '').toLowerCase().includes(query)) return true;
+    for (const date of data.dates) {
+      const daySlots = person.days?.[date] || [];
+      if (daySlots.some((slot)=>String(slot?.zone || '').toLowerCase().includes(query))) return true;
+      const dayStatusZone = String(person.dayStatuses?.[date]?.zoneName || '').toLowerCase();
+      if (dayStatusZone.includes(query)) return true;
+    }
+    return false;
+  });
   document.querySelector('[data-stat="performers"]').textContent = data.stats.performers;
   document.querySelector('[data-stat="slots"]').textContent = data.stats.totalSlots;
   document.querySelector('[data-stat="working"]').textContent = data.stats.workingToday;

@@ -8,6 +8,10 @@
     return cities.length ? cities.join(', ') : 'Все города';
   }
   function renderUserTopBar(user){
+    if (window.matchMedia && window.matchMedia('(max-width: 768px)').matches) {
+      document.getElementById('sharedUserTopBar')?.remove();
+      return;
+    }
     let bar=document.getElementById('sharedUserTopBar');
     if(!bar){
       bar=document.createElement('div');
