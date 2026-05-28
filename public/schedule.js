@@ -214,15 +214,16 @@ function collectOverlapZones(data, performers){
 function renderData(){
   const data = state.data;
   if(!data) return;
-  const query = document.getElementById('scheduleSearch').value.trim().toLowerCase();
+  const query = window.SharedSearch?.normalizeSearchText(document.getElementById('scheduleSearch').value) || document.getElementById('scheduleSearch').value.trim().toLowerCase();
   const performers = data.performers.filter((person)=>{
     if (!query) return true;
+    if (window.SharedSearch?.matchesAnyField(query, [person.fullname])) return true;
     if ((person.fullname || '').toLowerCase().includes(query)) return true;
     for (const date of data.dates) {
       const daySlots = person.days?.[date] || [];
-      if (daySlots.some((slot)=>String(slot?.zone || '').toLowerCase().includes(query))) return true;
+      if (daySlots.some((slot)=>window.SharedSearch?.matchesAnyField(query, [slot?.zone, slot?.timeRange, slot?.status]) || String(slot?.zone || '').toLowerCase().includes(query))) return true;
       const dayStatusZone = String(person.dayStatuses?.[date]?.zoneName || '').toLowerCase();
-      if (dayStatusZone.includes(query)) return true;
+      if ((window.SharedSearch?.matchesAnyField(query, [dayStatusZone, person.dayStatuses?.[date]?.timeRange, person.dayStatuses?.[date]?.status])) || dayStatusZone.includes(query)) return true;
     }
     return false;
   });
@@ -317,7 +318,7 @@ function renderMobileCards(data, performers, overlaps){
   week.innerHTML = renderMobileWeek(data);
   setScheduleSkeletonVisible(false);
   if (!performers.length) {
-    list.innerHTML = '<div class="schedule-empty schedule-mobile-empty">По фильтру никого не найдено. Очистите поиск или смените тип слотов.</div>';
+    list.innerHTML = '<div class="schedule-empty schedule-mobile-empty">По фильтру никого не найдено. Ищите по ФИО, полигону, времени слота или смените тип слотов.</div>';
     attachMobileHandlers();
     return;
   }

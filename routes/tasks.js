@@ -93,11 +93,15 @@ router.post('/categories', async (req, res) => {
 router.get('/', async (req, res) => {
   try {
     const pool = await ensureTasksTables();
-    const [rows] = await pool.query(`SELECT t.id, t.display_number, t.place_name, t.address, t.status, t.category_id, c.name AS category_name,
+    const q = String(req.query?.q || '').trim();
+    const wildcard = `%${q}%`;
+    const baseSql = `SELECT t.id, t.display_number, t.place_name, t.address, t.status, t.category_id, c.name AS category_name,
       t.created_at, t.updated_at
       FROM tasks t
-      INNER JOIN task_categories c ON c.id = t.category_id
-      ORDER BY t.created_at DESC`);
+      INNER JOIN task_categories c ON c.id = t.category_id`;
+    const [rows] = q
+      ? await pool.query(`${baseSql} WHERE t.display_number LIKE ? OR t.place_name LIKE ? OR t.address LIKE ? OR t.status LIKE ? OR c.name LIKE ? ORDER BY t.created_at DESC`, [wildcard, wildcard, wildcard, wildcard, wildcard])
+      : await pool.query(`${baseSql} ORDER BY t.created_at DESC`);
     res.json(rows);
   } catch (error) {
     res.status(500).json({ error: error.message });
