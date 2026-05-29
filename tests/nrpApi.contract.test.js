@@ -170,6 +170,7 @@ app.use('/api/nrp', nrpRouter);
 records.set('200', { ...rowFromValues(['200', 'Точка 200', 'Адрес 200', 'Москва', '', '', '', '', '', '', 'Причина', '', '', 'pending_tracker', '', 0, 0, 1, 0, 'admin', null, null]), updated_at: '2026-05-15T00:01:00.000Z' });
 records.set('201', { ...rowFromValues(['201', 'Важная точка', 'Особый адрес', 'Москва', '', '', '', '', '', '', 'Важно', '', '', 'important', '', 0, 1, 0, 0, 'manager', null, null]), updated_at: '2026-05-15T00:01:01.000Z' });
 records.set('202', { ...rowFromValues(['202', 'Архив', 'Адрес 202', 'Москва', '', '', '', '', '', '', '', '', '', 'archived', '', 0, 0, 0, 0, 'manager', null, null]), updated_at: '2026-05-15T00:01:02.000Z' });
+records.set('203', { ...rowFromValues(['203', 'Складская точка', 'Адрес склада', 'Москва', '', '', '', '', '', '', '', '', '', 'warehouse', '', 0, 0, 0, 0, 'admin', null, null]), updated_at: '2026-05-15T00:01:03.000Z' });
 
 function listen(app) {
   return new Promise((resolve) => {
@@ -274,6 +275,12 @@ async function request(baseUrl, route, options = {}) {
     assert.strictEqual(res.status, 200);
     assert.ok(res.data.items.some((item) => item.displayNumber === '201'));
     assert.strictEqual(res.data.filters.query, 'Особый');
+
+    res = await request(baseUrl, '/api/nrp?tab=warehouse&page=1&size=5');
+    assert.strictEqual(res.status, 200);
+    assert.ok(res.data.items.some((item) => item.displayNumber === '203'));
+    assert.strictEqual(res.data.filters.tab, 'warehouse');
+    assert.ok(res.data.counts.warehouse >= 1);
 
     res = await request(baseUrl, '/api/nrp?tab=online&page=1&size=20');
     assert.strictEqual(res.status, 200);

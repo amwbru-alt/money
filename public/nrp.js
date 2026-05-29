@@ -117,7 +117,7 @@ function canEditNrpRecord(record) {
 
 function currentStatusLabel(record) {
     const map = {
-        new: 'Новый', pending_tracker: 'Ждет трекер', tracker: 'С трекером', observed: 'Наблюдение', important: 'Важное', archived: 'Архив', repair: 'Ремонт', done: 'Готово'
+        new: 'Новый', pending_tracker: 'Ждет трекер', tracker: 'С трекером', observed: 'Наблюдение', important: 'Важное', archived: 'Архив', warehouse: 'На складе', repair: 'Ремонт', done: 'Готово'
     };
     return map[statusOf(record)] || statusOf(record);
 }
@@ -132,6 +132,7 @@ function buildActionsMenu(record) {
                         <button class="menu-btn create-tracker-btn" data-display="${display}" data-create-tracker="${current === 'pending_tracker' ? '1' : '0'}">${current === 'pending_tracker' ? '↩️ В новые' : '🧾 Создать трекер'}</button>
                         <button class="menu-btn tracker-task-btn" data-display="${display}" data-tracker-task="${current === 'tracker' ? '1' : '0'}">${current === 'tracker' ? '↩️ В новые' : '✅ С трекером'}</button>
                         <button class="menu-btn observe-row-btn" data-display="${display}" data-observed="${current === 'observed' ? '1' : '0'}">${current === 'observed' ? '👁️ Снять наблюдение' : '👁️ Наблюдать'}</button>
+                        <button class="menu-btn warehouse-row-btn" data-display="${display}" data-warehouse="${current === 'warehouse' ? '1' : '0'}">${current === 'warehouse' ? '↩️ В новые' : '🏬 На складе'}</button>
                         <button class="menu-btn archive-row-btn" data-display="${display}" data-archived="${current === 'archived' ? '1' : '0'}">${current === 'archived' ? '📤 Достать из архива' : '📥 В архив'}</button>${historyButton}
                         <button class="menu-btn delete-row-btn" data-display="${display}">🗑️ Удалить строку</button>`;
 }
@@ -247,6 +248,7 @@ function getNrpStatus(record) {
     if (statusOf(record) === 'observed') return { className: 'nrp-dot-observed', label: 'Наблюдение' };
     if (statusOf(record) === 'pending_tracker') return { className: 'nrp-dot-tracker-task', label: 'Ждет создания трекера' };
     if (statusOf(record) === 'tracker') return { className: 'nrp-dot-has-tracker', label: 'Есть трекер' };
+    if (statusOf(record) === 'warehouse') return { className: 'nrp-dot-warehouse', label: 'На складе' };
     if (statusOf(record) === 'important' || statusOf(record) === 'new') return { className: 'nrp-dot-needs-action', label: 'Нужно действие' };
     return { className: 'nrp-dot-default', label: 'Обычная запись' };
 }
@@ -342,12 +344,13 @@ async function renderTables() {
     const observedCount = counts.observed || 0;
     const importantCount = counts.important || 0;
     const archivedCount = counts.archived || 0;
+    const warehouseCount = counts.warehouse || 0;
     const newCount = counts.unprocessed || 0;
     const onlineCount = counts.online || 0;
     const stats = document.getElementById('apStats');
-    if (stats) stats.innerHTML = `<span>С трекером <b>${withTracker}</b></span><span>Ждут трекер <b>${pendingTracker}</b></span><span>Наблюдать <b>${observedCount}</b></span><span>Важные <b>${importantCount}</b></span><span>Архив <b>${archivedCount}</b></span><span>Новые <b>${newCount}</b></span><span>Онлайн <b>${onlineCount}</b></span>`;
+    if (stats) stats.innerHTML = `<span>С трекером <b>${withTracker}</b></span><span>Ждут трекер <b>${pendingTracker}</b></span><span>Наблюдать <b>${observedCount}</b></span><span>Важные <b>${importantCount}</b></span><span>Архив <b>${archivedCount}</b></span><span>На складе <b>${warehouseCount}</b></span><span>Новые <b>${newCount}</b></span><span>Онлайн <b>${onlineCount}</b></span>`;
     const mobileStats = document.getElementById('nrpMobileStats');
-    if (mobileStats) mobileStats.innerHTML = `<div><span>С трекером</span><b>${withTracker}</b></div><div><span>Ждут</span><b>${pendingTracker}</b></div><div><span>Онлайн</span><b>${onlineCount}</b></div>`;
+    if (mobileStats) mobileStats.innerHTML = `<div><span>С трекером</span><b>${withTracker}</b></div><div><span>Ждут</span><b>${pendingTracker}</b></div><div><span>Склад</span><b>${warehouseCount}</b></div>`;
 
     const isBulkDeleteTab = NRP_BULK_DELETE_TABS.has(activeTab);
     const rows = filtered.map(r => {
@@ -506,6 +509,7 @@ function attachActionHandlers() {
         ['.create-tracker-btn', handleCreateTracker],
         ['.tracker-task-btn', handleTrackerTask],
         ['.observe-row-btn', handleObserve],
+        ['.warehouse-row-btn', handleWarehouse],
         ['.archive-row-btn', handleArchive],
         ['.history-row-btn', handleHistory],
         ['.delete-row-btn', handleDelete]
@@ -560,6 +564,12 @@ function handleObserve(e) {
     const display = eventDisplay(e);
     const observed = eventFlag(e, 'data-observed');
     withNrpAction(() => toggleObserve(display, !observed), e.currentTarget);
+}
+
+async function handleWarehouse(e) {
+    const display = eventDisplay(e);
+    const warehouse = eventFlag(e, 'data-warehouse');
+    await withNrpAction(() => toggleWarehouse(display, !warehouse), e.currentTarget);
 }
 
 async function handleArchive(e) {
@@ -860,6 +870,11 @@ async function toggleTrackerTask(displayNumber, value) {
 
 async function toggleObserve(displayNumber, value) {
     await updateNrpRecord(displayNumber, { processingStatus: value ? 'observed' : 'new' });
+    await renderTables();
+}
+
+async function toggleWarehouse(displayNumber, value) {
+    await updateNrpRecord(displayNumber, { processingStatus: value ? 'warehouse' : 'new' });
     await renderTables();
 }
 

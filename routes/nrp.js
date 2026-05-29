@@ -199,13 +199,14 @@ async function onlineCountForScope(cityScope, onlineStatuses) {
 
 function filterNrpRecords(records, { tab = 'tracker', query = '' } = {}) {
     const requestTab = String(getFirstQueryValue(tab) || 'tracker');
-    const normalizedTab = ['tracker', 'pending_tracker', 'observed', 'important', 'archived', 'unprocessed'].includes(requestTab) ? requestTab : 'tracker';
+    const normalizedTab = ['tracker', 'pending_tracker', 'observed', 'important', 'archived', 'warehouse', 'unprocessed'].includes(requestTab) ? requestTab : 'tracker';
     const normalizedQuery = String(getFirstQueryValue(query) || '').trim();
     const source = normalizedQuery ? records : records.filter((record) => {
         if (normalizedTab === 'pending_tracker') return statusOf(record) === 'pending_tracker';
         if (normalizedTab === 'observed') return statusOf(record) === 'observed';
         if (normalizedTab === 'important') return statusOf(record) === 'important';
         if (normalizedTab === 'archived') return statusOf(record) === 'archived';
+        if (normalizedTab === 'warehouse') return statusOf(record) === 'warehouse';
         if (normalizedTab === 'unprocessed') return isUnprocessed(record);
         return isTrackerGroup(record);
     });
@@ -438,7 +439,7 @@ router.get('/download', async (req, res) => {
         await logAudit({ entityType: 'nrp', entityId: 'download', action: 'export_csv', createdBy: currentLogin(req), after: { tab: requestTab, query: req.query.q || req.query.search || '', count: filtered.length } });
         const csv = toCsv(filtered);
         const suffix = new Date().toISOString().slice(0, 10);
-        const tabName = ({ all: 'all', tracker: 'tracker', pending_tracker: 'pending_tracker', observed: 'observed', important: 'important', archived: 'archived', unprocessed: 'new', online: 'online' }[requestTab] || 'tracker');
+        const tabName = ({ all: 'all', tracker: 'tracker', pending_tracker: 'pending_tracker', observed: 'observed', important: 'important', archived: 'archived', warehouse: 'warehouse', unprocessed: 'new', online: 'online' }[requestTab] || 'tracker');
         res.setHeader('Content-Type', 'text/csv; charset=utf-8');
         res.setHeader('Content-Disposition', `attachment; filename="nrp_${tabName}_${suffix}.csv"`);
         res.send(csv);
