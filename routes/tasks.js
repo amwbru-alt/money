@@ -149,6 +149,26 @@ router.put('/:id', async (req, res) => {
   }
 });
 
+
+router.delete('/bulk', async (req, res) => {
+  try {
+    const ids = Array.isArray(req.body?.ids)
+      ? [...new Set(req.body.ids.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0))]
+      : [];
+    if (!ids.length) return res.status(400).json({ error: 'ids обязателен', code: 'TASK_BULK_DELETE_VALIDATION_ERROR' });
+    if (ids.length > 500) return res.status(400).json({ error: 'Нельзя удалить больше 500 задач за раз', code: 'TASK_BULK_DELETE_LIMIT' });
+
+    const pool = await ensureTasksTables();
+    const placeholders = ids.map(() => '?').join(',');
+    const [result] = await pool.query(`DELETE FROM tasks WHERE id IN (${placeholders})`, ids);
+    const deleted = Number(result?.affectedRows || 0);
+    await logAudit({ entityType: 'task', entityId: 'bulk', action: 'bulk_delete', createdBy: auditUser(req), after: { ids, requested: ids.length, deleted } });
+    res.json({ success: true, requested: ids.length, deleted });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 router.delete('/:id', async (req, res) => {
   try {
     const taskId = Number(req.params.id);

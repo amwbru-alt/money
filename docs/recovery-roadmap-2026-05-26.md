@@ -428,3 +428,20 @@
 - `routes/nrp.js`: проверка онлайн-аппаратов через `data/vendings.csv`, вкладка/экспорт online.
 - `public/nrp.html`: кнопки проверки онлайн и вкладка `Онлайн`, удалена кнопка JSON sync.
 - `public/nrp.js`: переключение во вкладку online, отображение online-счетчика и bulk delete для online.
+
+## Итерация 20 (следующие 10 задач разработки) — выполнено
+1. [x] Tasks: добавлена кнопка массового удаления выбранных задач в toolbar фильтров.
+2. [x] Tasks: добавлен selection state для выбранных задач без перезагрузки страницы.
+3. [x] Tasks: добавлен checkbox выбора строки в таблице задач.
+4. [x] Tasks: добавлен checkbox `Выбрать все` для текущего фильтра.
+5. [x] Tasks: bulk delete button показывает количество выбранных задач и выключен без выбора.
+6. [x] Tasks: выбор очищается после успешного импорта задач, чтобы не удалить устаревшие записи.
+7. [x] Tasks: мобильные labels таблицы обновлены под новую колонку выбора.
+8. [x] Backend: добавлен `DELETE /api/tasks/bulk` для массового удаления задач.
+9. [x] Backend: bulk delete валидирует ids, убирает дубли и ограничивает batch до 500 задач.
+10. [x] Backend: массовое удаление пишет audit action `bulk_delete` с requested/deleted статистикой.
+
+### Что сделано в коде (итерация 20)
+- `public/tasks.html`: UI выбора строк, `select all`, bulk delete button и обработчики массового удаления.
+- `routes/tasks.js`: endpoint `DELETE /api/tasks/bulk` с валидацией и аудитом.
+- `tests/tasks*.test.js`: покрытие frontend markers и contract-проверка bulk delete.
