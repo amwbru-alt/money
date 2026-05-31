@@ -2041,8 +2041,18 @@ textarea:focus,
 .polygon-stats-toolbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
 .polygon-stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;}
 .polygon-stat-card{background:linear-gradient(135deg,#eff6ff,#fff);border:1px solid rgba(37,99,235,.14);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:6px;}
+.polygon-stat-card.is-good{background:linear-gradient(135deg,#ecfdf5,#fff);border-color:rgba(22,163,74,.28);box-shadow:inset 4px 0 0 #22c55e;}
+.polygon-stat-card.is-warning{background:linear-gradient(135deg,#fffbeb,#fff);border-color:rgba(245,158,11,.32);box-shadow:inset 4px 0 0 #f59e0b;}
+.polygon-stat-card.is-danger{background:linear-gradient(135deg,#fef2f2,#fff);border-color:rgba(220,38,38,.34);box-shadow:inset 4px 0 0 #dc2626;}
 .polygon-stat-card span{font-size:13px;color:#64748b;font-weight:700;}
 .polygon-stat-card strong{font-size:28px;color:#0f172a;}
 .polygon-stat-card small{color:#64748b;}
+.polygon-stat-card.is-danger strong,.polygon-stats-norm-grid .is-danger{color:#b91c1c;}
+.polygon-stat-card.is-warning strong,.polygon-stats-norm-grid .is-warning{color:#b45309;}
+.polygon-stat-card.is-good strong,.polygon-stats-norm-grid .is-good{color:#15803d;}
+.polygon-stats-norms h2{margin:0 0 12px;}
+.polygon-stats-norms p{margin:12px 0 0;color:#64748b;}
+.polygon-stats-norm-grid{display:grid;grid-template-columns:minmax(130px,1fr) repeat(3,minmax(90px,.65fr));gap:8px;align-items:center;}
+.polygon-stats-norm-grid span,.polygon-stats-norm-grid b{border:1px solid rgba(15,23,42,.08);border-radius:12px;background:#f8fafc;padding:10px 12px;}
 .polygon-stats-table-wrap{width:100%;overflow:auto;max-height:calc(100vh - 420px);min-height:360px;}
-@media(max-width:768px){.polygon-stats-wrap{min-height:auto;padding:12px 10px 96px;}.polygon-stats-hero{display:block;}.polygon-stats-hero h1{font-size:24px;}.polygon-stats-toolbar{display:block;}.polygon-stats-grid{grid-template-columns:1fr 1fr;}.polygon-stat-card{padding:12px;}.polygon-stat-card strong{font-size:22px;}}
+@media(max-width:768px){.polygon-stats-wrap{min-height:auto;padding:12px 10px 96px;}.polygon-stats-hero{display:block;}.polygon-stats-hero h1{font-size:24px;}.polygon-stats-toolbar{display:block;}.polygon-stats-grid{grid-template-columns:1fr 1fr;}.polygon-stats-norm-grid{grid-template-columns:1fr 1fr;}.polygon-stat-card{padding:12px;}.polygon-stat-card strong{font-size:22px;}}

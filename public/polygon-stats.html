@@ -23,6 +23,16 @@
       <div id="polygonStatsStatus" class="nrp-table-status" role="status" aria-live="polite">Загружаем список полигонов...</div>
     </div>
     <div class="polygon-stats-grid" id="polygonStatsCards"></div>
+    <div class="polygon-stats-card polygon-stats-norms" aria-label="Нормы подсветки статистики">
+      <h2>Нормы подсветки</h2>
+      <div class="polygon-stats-norm-grid">
+        <span>Показатель</span><b class="is-danger">Красный</b><b class="is-warning">Жёлтый</b><b class="is-good">Зелёный</b>
+        <span>Полные</span><b class="is-danger">10%</b><b class="is-warning">7%</b><b class="is-good">5%</b>
+        <span>Пустые</span><b class="is-danger">1,20%</b><b class="is-warning">1%</b><b class="is-good">0,60%</b>
+        <span>Доступность</span><b class="is-danger">93%</b><b class="is-warning">94%</b><b class="is-good">95%</b>
+      </div>
+      <p>Доступность ниже 93% подсвечивается красным; полные выше 10% и пустые выше 1,20% тоже считаются красной зоной.</p>
+    </div>
     <div class="polygon-stats-card">
       <h2>Аппараты в выборке</h2>
       <div class="polygon-stats-table-wrap"><table class="nrp-table" id="polygonStatsTable"></table></div>

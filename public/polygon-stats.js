@@ -4,6 +4,11 @@
   const fmt = (value) => Number(value || 0).toLocaleString('ru-RU');
   const pct = (value) => `${Number(value || 0).toLocaleString('ru-RU', { maximumFractionDigits: 2 })}%`;
   const escapeHtml = (value) => String(value || '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m]));
+  const METRIC_LIMITS = {
+    availabilityPercent: { direction: 'min', danger: 93, warning: 94, good: 95, label: 'норма 93% / 94% / 95%' },
+    emptyPercent: { direction: 'max', danger: 1.2, warning: 1, good: 0.6, label: 'норма 1,20% / 1% / 0,60%' },
+    fullPercent: { direction: 'max', danger: 10, warning: 7, good: 5, label: 'норма 10% / 7% / 5%' }
+  };
 
   function setStatus(text, type = '') {
     const el = byId('polygonStatsStatus');
@@ -12,8 +17,28 @@
     el.className = `nrp-table-status ${type ? `is-${type}` : ''}`.trim();
   }
 
-  function statCard(label, value, hint) {
-    return `<article class="polygon-stat-card"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong><small>${escapeHtml(hint || '')}</small></article>`;
+  function metricTone(metric, value) {
+    const limits = METRIC_LIMITS[metric];
+    const current = Number(value || 0);
+    if (!limits) return '';
+    if (limits.direction === 'min') {
+      if (current < limits.danger) return 'danger';
+      if (current < limits.good) return 'warning';
+      return 'good';
+    }
+    if (current > limits.danger) return 'danger';
+    if (current > limits.good) return 'warning';
+    return 'good';
+  }
+
+  function metricHint(metric, baseHint) {
+    const limits = METRIC_LIMITS[metric];
+    return [baseHint, limits?.label].filter(Boolean).join(' · ');
+  }
+
+  function statCard(label, value, hint, tone = '') {
+    const toneClass = tone ? ` is-${tone}` : '';
+    return `<article class="polygon-stat-card${toneClass}"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong><small>${escapeHtml(hint || '')}</small></article>`;
   }
 
   function renderSummary(data) {
@@ -23,9 +48,9 @@
     if (cards) {
       cards.innerHTML = [
         statCard('Всего аппаратов', fmt(stats.total), data.selectedPolygon || 'Все полигоны'),
-        statCard('Доступность', pct(stats.availabilityPercent), `${fmt(stats.online)} ok / ${fmt(stats.total)} всего`),
-        statCard('Пустые', pct(stats.emptyPercent), `${fmt(stats.empty)} с запыленностью 0%`),
-        statCard('Полные', pct(stats.fullPercent), `${fmt(stats.full)} с запыленностью 100%`),
+        statCard('Доступность', pct(stats.availabilityPercent), metricHint('availabilityPercent', `${fmt(stats.online)} ok / ${fmt(stats.total)} всего`), metricTone('availabilityPercent', stats.availabilityPercent)),
+        statCard('Пустые', pct(stats.emptyPercent), metricHint('emptyPercent', `${fmt(stats.empty)} с запыленностью 0%`), metricTone('emptyPercent', stats.emptyPercent)),
+        statCard('Полные', pct(stats.fullPercent), metricHint('fullPercent', `${fmt(stats.full)} с запыленностью 100%`), metricTone('fullPercent', stats.fullPercent)),
         statCard('Исключено', fmt((excluded.machinePrefix || 0) + (excluded.hiddenLocation || 0)), `ldx/nas_rus: ${fmt(excluded.machinePrefix)}, @: ${fmt(excluded.hiddenLocation)}`),
         statCard('Вне полигона', fmt(excluded.outsidePolygon || 0), `Файл: ${data.vendingsFile || '—'}`)
       ].join('');
