@@ -12,9 +12,9 @@ fs.writeFileSync(path.join(polygonsDir, 'center.geojson'), JSON.stringify({
   features: [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[37.60, 55.70], [37.60, 55.80], [37.70, 55.80], [37.70, 55.70], [37.60, 55.70]]] } }]
 }));
 fs.writeFileSync(path.join(dir, 'vendings.csv'), [
-  'DisplayNumber;PlaceName;CellsTotal;FreeCellsCount;Status;LocationLatitude;LocationLongitude',
-  '1001;Точка пустая;10;10;ok;55.75;37.61',
-  '1002;Точка полная;10;0;ok;55.76;37.62',
+  'DisplayNumber;PlaceName;CellsTotal;FreeCellsCount;Status;LocationLatitude;LocationLongitude;DustinessPercent',
+  '1001;Точка пустая;10;5;ok;55.75;37.61;0',
+  '1002;Точка полная;10;5;ok;55.76;37.62;100',
   '1003;Точка частичная;10;5;not_responding;55.77;37.63',
   'ldx-77;Тех аппарат;10;5;ok;55.75;37.61',
   'nas_rus_88;NAS аппарат;10;5;ok;55.75;37.61',
@@ -25,7 +25,9 @@ fs.writeFileSync(path.join(dir, 'vendings.csv'), [
 const rows = parseVendingsForPolygonStats(path.join(dir, 'vendings.csv'));
 assert.strictEqual(rows.length, 7);
 assert.strictEqual(rows[0].displayNumber, '1001');
+assert.strictEqual(rows[0].dustPercent, 0);
 assert.strictEqual(rows[0].isEmpty, true);
+assert.strictEqual(rows[1].dustPercent, 100);
 assert.strictEqual(rows[1].isFull, true);
 
 const data = buildPolygonStats({ dataDir: dir, polygonsDir, polygon: 'center.geojson' });

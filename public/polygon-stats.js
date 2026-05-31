@@ -24,8 +24,8 @@
       cards.innerHTML = [
         statCard('Всего аппаратов', fmt(stats.total), data.selectedPolygon || 'Все полигоны'),
         statCard('Доступность', pct(stats.availabilityPercent), `${fmt(stats.online)} ok / ${fmt(stats.total)} всего`),
-        statCard('Пустые', pct(stats.emptyPercent), `${fmt(stats.empty)} от общего количества`),
-        statCard('Полные', pct(stats.fullPercent), `${fmt(stats.full)} от общего количества`),
+        statCard('Пустые', pct(stats.emptyPercent), `${fmt(stats.empty)} с запыленностью 0%`),
+        statCard('Полные', pct(stats.fullPercent), `${fmt(stats.full)} с запыленностью 100%`),
         statCard('Исключено', fmt((excluded.machinePrefix || 0) + (excluded.hiddenLocation || 0)), `ldx/nas_rus: ${fmt(excluded.machinePrefix)}, @: ${fmt(excluded.hiddenLocation)}`),
         statCard('Вне полигона', fmt(excluded.outsidePolygon || 0), `Файл: ${data.vendingsFile || '—'}`)
       ].join('');
@@ -41,9 +41,9 @@
       table.innerHTML = '<tbody><tr><td>По выбранному полигону аппараты не найдены</td></tr></tbody>';
       return;
     }
-    table.innerHTML = `<thead><tr><th>Аппарат</th><th>Локация</th><th>Статус</th><th>Ячейки</th><th>Состояние</th></tr></thead><tbody>${machines.map((item) => {
+    table.innerHTML = `<thead><tr><th>Аппарат</th><th>Локация</th><th>Статус</th><th>Ячейки</th><th>Запыленность</th><th>Состояние</th></tr></thead><tbody>${machines.map((item) => {
       const state = item.isEmpty ? 'Пустой' : item.isFull ? 'Полный' : 'Частично заполнен';
-      return `<tr><td>${escapeHtml(item.displayNumber)}</td><td>${escapeHtml(item.placeName || '—')}</td><td>${escapeHtml(item.status || '—')}</td><td>${fmt(item.freeCells)}/${fmt(item.totalCells)}</td><td>${state}</td></tr>`;
+      return `<tr><td>${escapeHtml(item.displayNumber)}</td><td>${escapeHtml(item.placeName || '—')}</td><td>${escapeHtml(item.status || '—')}</td><td>${fmt(item.freeCells)}/${fmt(item.totalCells)}</td><td>${item.dustPercent === null ? '—' : pct(item.dustPercent)}</td><td>${state}</td></tr>`;
     }).join('')}</tbody>`;
   }
 

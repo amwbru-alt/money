@@ -22,7 +22,7 @@ async function request(baseUrl, route) {
   const polygonsDir = path.join(dir, 'polygons');
   fs.mkdirSync(polygonsDir, { recursive: true });
   fs.writeFileSync(path.join(polygonsDir, 'zone.geojson'), JSON.stringify({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [[[37,55],[37,56],[38,56],[38,55],[37,55]]] }, properties: {} }));
-  fs.writeFileSync(path.join(dir, 'vendings.csv'), 'DisplayNumber;PlaceName;CellsTotal;FreeCellsCount;Status;LocationLatitude;LocationLongitude\n2001;Точка;8;0;ok;55.5;37.5\n');
+  fs.writeFileSync(path.join(dir, 'vendings.csv'), 'DisplayNumber;PlaceName;CellsTotal;FreeCellsCount;Status;LocationLatitude;LocationLongitude;DustinessPercent\n2001;Точка;8;4;ok;55.5;37.5;100\n');
   const app = express();
   app.locals.polygonStatsDataDir = dir;
   app.locals.polygonStatsPolygonsDir = polygonsDir;

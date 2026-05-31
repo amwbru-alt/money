@@ -21,6 +21,21 @@ function percent(part, total) {
   return Number(((Number(part || 0) / total) * 100).toFixed(2));
 }
 
+function normalizePercent(value) {
+  const raw = String(value ?? '').trim().replace('%', '').replace(',', '.');
+  if (!raw) return Number.NaN;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed)) return Number.NaN;
+  return Math.max(0, Math.min(100, Number(parsed.toFixed(2))));
+}
+
+function calculateDustPercent(totalCells, freeCells, explicitValue = '') {
+  const explicit = normalizePercent(explicitValue);
+  if (Number.isFinite(explicit)) return explicit;
+  if (!Number.isFinite(totalCells) || !Number.isFinite(freeCells) || totalCells <= 0) return Number.NaN;
+  return percent(Math.max(0, totalCells - freeCells), totalCells);
+}
+
 function pickVendingsFile(dataDir = DEFAULT_DATA_DIR) {
   const files = listVendingsFiles(dataDir);
   if (!files.length) return null;
@@ -54,11 +69,13 @@ function parseVendingsForPolygonStats(filePath) {
   const lonIdx = findHeaderIndex(headers, [/locationlongitude/, /longitude/, /долгот/], 21);
   const totalIdx = findHeaderIndex(headers, [/cellstotal/, /cells total/, /всего.*ячеек/, /total.*cell/], 4);
   const freeIdx = findHeaderIndex(headers, [/freecellscount/, /free cells count/, /пуст.*ячеек/, /свободн.*ячеек/, /free.*cell/], 5);
+  const dustIdx = findHeaderIndex(headers, [/запыл/, /dust/, /fill.*percent/, /filled.*percent/, /occupancy.*percent/, /процент.*заполн/], -1);
 
   return rows.map((row) => {
     const cells = row.values || [];
     const totalCells = normalizeNumber(cells[totalIdx]);
     const freeCells = normalizeNumber(cells[freeIdx]);
+    const dustPercent = calculateDustPercent(totalCells, freeCells, dustIdx >= 0 ? cells[dustIdx] : '');
     return {
       displayNumber: normalizeText(cells[displayIdx]),
       placeName: normalizeText(cells[placeIdx]),
@@ -67,8 +84,9 @@ function parseVendingsForPolygonStats(filePath) {
       lon: normalizeNumber(cells[lonIdx]),
       totalCells,
       freeCells,
-      isEmpty: Number.isFinite(totalCells) && Number.isFinite(freeCells) && totalCells > 0 && freeCells === totalCells,
-      isFull: Number.isFinite(totalCells) && Number.isFinite(freeCells) && totalCells > 0 && freeCells === 0
+      dustPercent: Number.isFinite(dustPercent) ? dustPercent : null,
+      isEmpty: Number.isFinite(dustPercent) && dustPercent === 0,
+      isFull: Number.isFinite(dustPercent) && dustPercent === 100
     };
   });
 }
@@ -118,6 +136,7 @@ function buildPolygonStats({ polygon = '', dataDir = DEFAULT_DATA_DIR, polygonsD
       status: row.status,
       totalCells: Number.isFinite(row.totalCells) ? row.totalCells : null,
       freeCells: Number.isFinite(row.freeCells) ? row.freeCells : null,
+      dustPercent: Number.isFinite(row.dustPercent) ? row.dustPercent : null,
       isEmpty: row.isEmpty,
       isFull: row.isFull,
       lat: row.lat,
