@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Статистика полигонов</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body data-page="polygon-stats">
+<div class="mobile-container"></div>
+<div class="desktop-container"><div class="desktop-wrapper"><aside class="desktop-sidebar" id="sharedDesktopSidebar"></aside><main class="desktop-main">
+  <section class="polygon-stats-wrap">
+    <div class="polygon-stats-card polygon-stats-hero">
+      <div>
+        <p class="polygon-stats-kicker">Vendings · Polygons</p>
+        <h1>Статистика по полигону</h1>
+        <p>Выберите полигон: модуль берет аппараты из <b>data/vendings*.csv</b>, исключает <b>ldx</b>, <b>nas_rus</b> и локации с <b>@</b>, затем считает доступность, пустые и полные аппараты.</p>
+      </div>
+      <button id="polygonStatsRefreshBtn" class="nrp-btn app-mobile-action" type="button">Обновить</button>
+    </div>
+    <div class="polygon-stats-card polygon-stats-toolbar">
+      <label class="app-field">Полигон<select id="polygonStatsSelect" class="app-mobile-select"><option value="">Все полигоны</option></select></label>
+      <div id="polygonStatsStatus" class="nrp-table-status" role="status" aria-live="polite">Загружаем список полигонов...</div>
+    </div>
+    <div class="polygon-stats-grid" id="polygonStatsCards"></div>
+    <div class="polygon-stats-card">
+      <h2>Аппараты в выборке</h2>
+      <div class="polygon-stats-table-wrap"><table class="nrp-table" id="polygonStatsTable"></table></div>
+    </div>
+  </section>
+</main></div></div>
+<script src="/apiClient.js"></script>
+<script src="/shared-menu.js"></script>
+<script src="/polygon-stats.js"></script>
+</body>
+</html>
