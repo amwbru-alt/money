@@ -105,6 +105,14 @@ function nrpStatusAuditAction(beforeStatus, afterStatus) {
     return `status_change_${beforeStatus || 'unknown'}_to_${afterStatus || 'unknown'}`;
 }
 
+const NRP_BULK_STATUS_TARGETS = new Set(['new', 'warehouse']);
+const NRP_BULK_LIMIT = 500;
+
+function normalizeBulkDisplayNumbers(value) {
+    const source = Array.isArray(value) ? value : [];
+    return [...new Set(source.map((item) => String(item || '').trim()).filter(Boolean))].slice(0, NRP_BULK_LIMIT);
+}
+
 function applyTrackerStatusFromEdit(current, body = {}) {
     if (!hasOwn(body, 'tracker') || bodyHasStatusOverride(body)) return body;
 
@@ -248,6 +256,40 @@ router.get('/source', async (req, res) => {
         res.json(await nrpRepository.getStorageStatus());
     } catch (error) {
         sendNrpError(res, error);
+    }
+});
+
+router.post('/bulk/status', async (req, res) => {
+    try {
+        const displayNumbers = normalizeBulkDisplayNumbers(req.body?.displayNumbers || req.body?.ids);
+        const processingStatus = String(req.body?.processingStatus || '').trim();
+        if (!displayNumbers.length) return res.status(400).json({ error: 'Выберите аппараты NRP для массового действия' });
+        if (!NRP_BULK_STATUS_TARGETS.has(processingStatus)) return res.status(400).json({ error: 'Недопустимый массовый статус NRP' });
+        const updated = [];
+        const skipped = [];
+        const candidates = [];
+        for (const displayNumber of displayNumbers) {
+            const before = await nrpRepository.findActiveByDisplayNumber(displayNumber);
+            if (!before) {
+                skipped.push({ displayNumber, reason: 'not_found' });
+                continue;
+            }
+            assertCanEditNrpRecord(req, before);
+            if (!canAccessCity(req.authUser, before.city)) return denyNrpCity(req, res, before.city, displayNumber);
+            candidates.push({ displayNumber, before });
+        }
+        for (const { displayNumber, before } of candidates) {
+            const after = await nrpRepository.updateRecord(displayNumber, { processingStatus });
+            if (after) {
+                updated.push(after);
+                await logAudit({ entityType: 'nrp', entityId: displayNumber, action: nrpStatusAuditAction(before.processingStatus, after.processingStatus), createdBy: currentLogin(req), before, after });
+            }
+        }
+        await logAudit({ entityType: 'nrp', entityId: 'bulk_status', action: `bulk_status_${processingStatus}`, createdBy: currentLogin(req), after: { requested: displayNumbers.length, updated: updated.length, skipped: skipped.length, processingStatus } });
+        res.json({ success: true, requested: displayNumbers.length, updated: updated.length, skipped, processingStatus });
+    } catch (error) {
+        console.error('❌ Error in POST /bulk/status:', error.message);
+        sendNrpError(res, error, req.file?.originalname);
     }
 });
 

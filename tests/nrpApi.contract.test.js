@@ -282,6 +282,20 @@ async function request(baseUrl, route, options = {}) {
     assert.strictEqual(res.data.filters.tab, 'warehouse');
     assert.ok(res.data.counts.warehouse >= 1);
 
+    res = await request(baseUrl, '/api/nrp/bulk/status', { method: 'POST', body: { displayNumbers: ['200', '201', '201'], processingStatus: 'warehouse' } });
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.data.updated, 2);
+    assert.strictEqual(records.get('200').processing_status, 'warehouse');
+    assert.strictEqual(records.get('201').processing_status, 'warehouse');
+    assert.ok(auditLogs.some((log) => log.action === 'bulk_status_warehouse'));
+
+    res = await request(baseUrl, '/api/nrp/bulk/status', { method: 'POST', body: { displayNumbers: ['200'], processingStatus: 'new' } });
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(records.get('200').processing_status, 'new');
+
+    res = await request(baseUrl, '/api/nrp/bulk/status', { method: 'POST', body: { displayNumbers: ['200'], processingStatus: 'forbidden' } });
+    assert.strictEqual(res.status, 400);
+
     res = await request(baseUrl, '/api/nrp?tab=online&page=1&size=20');
     assert.strictEqual(res.status, 200);
     assert.ok(res.data.items.some((item) => item.displayNumber === '123' && item.onlineStatus === 'ok'));

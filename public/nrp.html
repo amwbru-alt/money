@@ -369,6 +369,11 @@
         <div class="nrp-card app-mobile-card nrp-table-wrap nrp-list-card">
             <div id="nrpTableStatus" class="nrp-table-status" aria-live="polite"></div>
             <div class="nrp-list-head"><div><span>Активный список</span><h3>Список NRP</h3></div></div>
+            <div class="nrp-bulk-toolbar app-mobile-actions" id="nrpBulkToolbarMobile" hidden>
+                <button class="nrp-btn app-mobile-action" id="nrpBulkWarehouseBtnMobile" type="button">На склад</button>
+                <button class="nrp-btn app-mobile-action" id="nrpBulkNewBtnMobile" type="button">В новые</button>
+                <button class="nrp-btn app-mobile-action" id="nrpBulkDeleteBtnMobile" type="button">Удалить</button>
+            </div>
             <div class="nrp-tabs app-mobile-chip-rail">
                 <button class="nrp-tab-btn app-mobile-chip active" type="button" data-tab="tracker">С трекером<span class="tab-count" data-count="tracker">0</span></button>
                 <button class="nrp-tab-btn app-mobile-chip" type="button" data-tab="pending_tracker">Ждут трекер<span class="tab-count" data-count="pending_tracker">0</span></button>
@@ -403,7 +408,7 @@
                 <div class="ap-header">
                     <h2 class="ap-title">Аппараты NRP</h2>
                     <button class="ap-plus" type="button" id="openUploadModalBtn">+</button>
-                    <input class="ap-search app-mobile-input" id="searchDisplayDesktop" placeholder="Поиск по номеру, названию, адресу, трекеру, причине"><select class="ap-search app-mobile-select" id="nrpCityFilterDesktop"><option value="">Все доступные города</option></select><select class="ap-search app-mobile-select" id="nrpUserFilterDesktop"><option value="">Все пользователи</option></select><select class="ap-search app-mobile-select" id="nrpCategoryFilterDesktop"><option value="">Все категории</option><option value="tracker">С трекером</option><option value="pending_tracker">Ждут трекер</option><option value="observed">Наблюдать</option><option value="important">Важные</option><option value="archived">Архив</option><option value="warehouse">На складе</option><option value="new">Новые</option></select><button class="chip-btn" id="nrpRetryBtn" type="button">Повторить</button><button class="chip-btn" id="nrpBulkDeleteNewBtn" type="button" hidden>Удалить выбранные</button>
+                    <input class="ap-search app-mobile-input" id="searchDisplayDesktop" placeholder="Поиск по номеру, названию, адресу, трекеру, причине"><select class="ap-search app-mobile-select" id="nrpCityFilterDesktop"><option value="">Все доступные города</option></select><select class="ap-search app-mobile-select" id="nrpUserFilterDesktop"><option value="">Все пользователи</option></select><select class="ap-search app-mobile-select" id="nrpCategoryFilterDesktop"><option value="">Все категории</option><option value="tracker">С трекером</option><option value="pending_tracker">Ждут трекер</option><option value="observed">Наблюдать</option><option value="important">Важные</option><option value="archived">Архив</option><option value="warehouse">На складе</option><option value="new">Новые</option></select><button class="chip-btn" id="nrpRetryBtn" type="button">Повторить</button><button class="chip-btn" id="nrpBulkWarehouseBtn" type="button" hidden>На склад</button><button class="chip-btn" id="nrpBulkNewBtn" type="button" hidden>В новые</button><button class="chip-btn" id="nrpBulkDeleteNewBtn" type="button" hidden>Удалить выбранные</button>
                 </div>
                 <div class="ap-stats" id="apStats"><span>Всего <b>0</b></span><span>С трекером <b>0</b></span><span>Без трекера <b>0</b></span></div>
                 <div class="nrp-card app-mobile-card nrp-card-head">
