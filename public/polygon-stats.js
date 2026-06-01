@@ -9,6 +9,7 @@
     emptyPercent: { direction: 'max', danger: 1.2, warning: 1, good: 0.6, label: 'норма 1,20% / 1% / 0,60%', title: 'Пустые' },
     fullPercent: { direction: 'max', danger: 10, warning: 7, good: 5, label: 'норма 10% / 7% / 5%', title: 'Полные' }
   };
+  const WEEKDAY_LABELS = ['ВС', 'ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ'];
   const CHART_METRICS = [
     { key: 'availabilityPercent', label: 'Доступность', className: 'is-availability', color: '#2563eb' },
     { key: 'emptyPercent', label: 'Пустые', className: 'is-empty', color: '#f59e0b' },
@@ -104,6 +105,71 @@
     }).join('');
     const dots = CHART_METRICS.map((metric) => currentHistory.map((item, index) => `<circle class="${metric.className}" cx="${chartPoint(index, currentHistory.length, item.stats?.[metric.key], h).split(',')[0]}" cy="${chartPoint(index, currentHistory.length, item.stats?.[metric.key], h).split(',')[1]}" r="3.5" fill="${metric.color}"><title>${metric.label}: ${pct(item.stats?.[metric.key])} · ${item.snapshotDate}</title></circle>`).join('')).join('');
     el.innerHTML = `<svg viewBox="0 0 640 ${h}" preserveAspectRatio="none" aria-hidden="true"><g class="grid"><line x1="20" x2="620" y1="24" y2="24"/><line x1="20" x2="620" y1="112" y2="112"/><line x1="20" x2="620" y1="202" y2="202"/></g>${paths}${dots}<g class="labels">${labels}</g></svg>`;
+  }
+
+
+  function weekdayLabel(snapshotDate) {
+    const date = new Date(`${snapshotDate}T00:00:00`);
+    if (Number.isNaN(date.getTime())) return '—';
+    return WEEKDAY_LABELS[date.getDay()] || '—';
+  }
+
+  function averageMetric(rows, key) {
+    if (!rows.length) return 0;
+    const sum = rows.reduce((acc, row) => acc + Number(row.stats?.[key] || 0), 0);
+    return Number((sum / rows.length).toFixed(2));
+  }
+
+  function averageCount(rows, key) {
+    if (!rows.length) return 0;
+    const sum = rows.reduce((acc, row) => acc + Number(row.stats?.[key] || 0), 0);
+    return Math.round(sum / rows.length);
+  }
+
+  function weeklyDeltaClass(metric, current, average) {
+    const delta = Number(current || 0) - Number(average || 0);
+    if (Math.abs(delta) < 0.01) return { className: 'is-flat', text: 'как среднее' };
+    const goodWhenUp = METRIC_LIMITS[metric]?.direction === 'min';
+    const isGood = delta > 0 ? goodWhenUp : !goodWhenUp;
+    return { className: isGood ? 'is-good' : 'is-danger', text: `${delta > 0 ? '+' : '−'}${pct(Math.abs(delta))} к среднему` };
+  }
+
+  function renderWeeklyAverage() {
+    const el = byId('polygonStatsWeeklyAverage');
+    const rangeEl = byId('polygonStatsWeeklyRange');
+    if (!el) return;
+    const rows = currentHistory.slice(-7);
+    if (!rows.length) {
+      if (rangeEl) rangeEl.textContent = 'нет срезов';
+      el.innerHTML = '<div class="polygon-stats-empty">Нужно минимум несколько ежедневных срезов, чтобы показать среднее за 7 дней.</div>';
+      return;
+    }
+    const first = rows[0];
+    const last = rows[rows.length - 1];
+    if (rangeEl) rangeEl.textContent = `${weekdayLabel(first.snapshotDate)} ${first.snapshotDate || '—'} — ${weekdayLabel(last.snapshotDate)} ${last.snapshotDate || '—'}`;
+    const averages = {
+      total: averageCount(rows, 'total'),
+      availabilityPercent: averageMetric(rows, 'availabilityPercent'),
+      emptyPercent: averageMetric(rows, 'emptyPercent'),
+      fullPercent: averageMetric(rows, 'fullPercent')
+    };
+    const current = currentSummary?.stats || last.stats || {};
+    const dayPills = rows.map((row) => {
+      const stats = row.stats || {};
+      return `<span><b>${weekdayLabel(row.snapshotDate)}</b><small>${escapeHtml(String(row.snapshotDate || '').slice(5))}</small><em>${pct(stats.availabilityPercent)}</em></span>`;
+    }).join('');
+    const metricCards = [
+      ['availabilityPercent', 'Доступность', pct(averages.availabilityPercent), 'среднее online за 7 дней'],
+      ['emptyPercent', 'Пустые', pct(averages.emptyPercent), 'средний процент пустых'],
+      ['fullPercent', 'Полные', pct(averages.fullPercent), 'средний процент полных'],
+      ['total', 'Аппараты', fmt(averages.total), 'среднее количество в срезе']
+    ].map(([key, label, value, hint]) => {
+      const delta = key === 'total'
+        ? { className: 'is-flat', text: `${rows.length} из 7 срезов` }
+        : weeklyDeltaClass(key, current[key], averages[key]);
+      return `<article><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong><small>${escapeHtml(hint)}</small><em class="polygon-trend ${delta.className}">${escapeHtml(delta.text)}</em></article>`;
+    }).join('');
+    el.innerHTML = `<div class="polygon-stats-week-days">${dayPills}</div><div class="polygon-stats-week-metrics">${metricCards}</div>`;
   }
 
   function renderDonut(data) {
@@ -234,6 +300,7 @@
     renderLineChart();
     renderDonut(currentSummary);
     renderBars();
+    renderWeeklyAverage();
     applyMachineFilters();
     const stats = currentSummary.stats || {};
     setStatus(`Готово: ${fmt(stats.total)} аппаратов, файл ${currentSummary.vendingsFile || '—'}, сохранённых срезов: ${fmt(currentHistory.length)}`, 'success');
@@ -272,6 +339,7 @@
       currentHistory = [];
       renderLineChart();
       renderBars();
+      renderWeeklyAverage();
       currentMachines = [];
       visibleMachines = [];
       renderTable([]);
