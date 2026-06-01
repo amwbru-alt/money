@@ -23,12 +23,13 @@ fs.writeFileSync(path.join(dir, 'vendings.csv'), [
   '1006;LDX Локация;Москва, адрес 5б;Название 5б;relink;10;5;ok;55.75;37.61',
   '1007;Тип ldx;Москва, адрес 5в;Название 5в;ldx;10;5;ok;55.75;37.61;0',
   '1008;Тип nas_rus;Москва, адрес 5г;Название 5г;nas_rus;10;5;ok;55.75;37.61;100',
+  '1009;Такси центр;Москва, такси адрес;Название такси;relink;10;5;ok;55.75;37.61;50',
   '1004;@склад;Москва, адрес 6;Название 6;relink;10;5;ok;55.75;37.61',
   '1005;Вне полигона;Москва, адрес 7;Название 7;relink;10;5;ok;56.10;38.10'
 ].join('\n'));
 
 const rows = parseVendingsForPolygonStats(path.join(dir, 'vendings.csv'));
-assert.strictEqual(rows.length, 12);
+assert.strictEqual(rows.length, 13);
 assert.strictEqual(rows[0].displayNumber, '1001');
 assert.strictEqual(rows[0].address, 'Москва, адрес 1');
 assert.strictEqual(rows[0].name, 'Название 1');
@@ -50,13 +51,14 @@ assert.strictEqual(data.stats.empty, 1);
 assert.strictEqual(data.stats.emptyPercent, 50);
 assert.strictEqual(data.stats.full, 1);
 assert.strictEqual(data.stats.fullPercent, 50);
-assert.deepStrictEqual(data.stats.excluded, { vendingType: 2, machinePrefix: 5, notResponding: 1, hiddenLocation: 1, invalidCoordinates: 0, outsidePolygon: 1 });
+assert.deepStrictEqual(data.stats.excluded, { vendingType: 2, machinePrefix: 5, taxi: 1, notResponding: 1, hiddenLocation: 1, invalidCoordinates: 0, outsidePolygon: 1 });
 assert.ok(data.machines.every((item) => !/^ldx/i.test(String(item.displayNumber))));
 assert.ok(data.machines.every((item) => !/^nas[\s_-]?rus/i.test(String(item.displayNumber))));
 assert.ok(data.machines.every((item) => !/^ldx/i.test(String(item.placeName))));
 assert.ok(data.machines.every((item) => !/^(ldx|nas_rus)$/i.test(String(item.vendingType))));
 assert.ok(data.machines.every((item) => item.status !== 'not_responding'));
 assert.ok(data.machines.every((item) => !String(item.placeName).startsWith('@')));
+assert.ok(data.machines.every((item) => !/такси/i.test([item.displayNumber, item.placeName, item.address, item.name, item.vendingType, item.rawText].join(' '))));
 const statsOnly = buildPolygonStats({ dataDir: dir, polygonsDir, polygon: 'center.geojson', includeMachines: false });
 assert.strictEqual(statsOnly.machines, undefined);
 const snapshot = buildPolygonStatsSnapshot({ dataDir: dir, polygonsDir, capturedAt: new Date('2026-06-01T14:00:00.000Z') });

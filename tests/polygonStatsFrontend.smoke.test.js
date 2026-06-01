@@ -41,6 +41,8 @@ assert.ok(js.includes('metricTone'));
 assert.ok(js.includes('trendFor'));
 assert.ok(js.includes('растёт'));
 assert.ok(js.includes('падает'));
+assert.ok(js.includes('Такси'));
+assert.ok(js.includes('excluded.taxi'));
 assert.ok(js.includes('renderLineChart'));
 assert.ok(js.includes('renderDonut'));
 assert.ok(js.includes('renderBars'));

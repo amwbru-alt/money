@@ -9,6 +9,7 @@ const DEFAULT_HISTORY_PATH = path.join(DEFAULT_DATA_DIR, 'polygon-stats-history.
 const EXCLUDED_MACHINE_PREFIXES = ['ldx', 'nas_rus'];
 const EXCLUDED_MACHINE_PREFIX_LABEL = 'ldx/LDX/nas_rus';
 const EXCLUDED_VENDING_TYPES = ['ldx', 'nas_rus'];
+const EXCLUDED_TAXI_KEYWORDS = ['такси', 'taxi'];
 
 function normalizeText(value) {
   return String(value || '').trim();
@@ -77,6 +78,18 @@ function isExcludedStatus(value) {
   return normalizeText(value).toLowerCase() === 'not_responding';
 }
 
+function hasTaxiKeyword(value) {
+  const normalized = normalizeText(value).toLowerCase();
+  return EXCLUDED_TAXI_KEYWORDS.some((keyword) => normalized.includes(keyword));
+}
+
+function isTaxiMachine(machine) {
+  if (machine && typeof machine === 'object') {
+    return [machine.displayNumber, machine.placeName, machine.address, machine.name, machine.vendingType, machine.rawText].some(hasTaxiKeyword);
+  }
+  return hasTaxiKeyword(machine);
+}
+
 function isExcludedMachine(machine) {
   if (machine && typeof machine === 'object') {
     return [machine.displayNumber, machine.placeName, machine.address, machine.name].some(hasExcludedMachinePrefix);
@@ -111,6 +124,7 @@ function parseVendingsForPolygonStats(filePath) {
     const freeCells = normalizeNumber(cells[freeIdx]);
     const dustPercent = calculateDustPercent(totalCells, freeCells, dustIdx >= 0 ? cells[dustIdx] : '');
     return {
+      rawText: cells.map(normalizeText).join(' '),
       displayNumber: normalizeText(cells[displayIdx]),
       placeName: normalizeText(cells[placeIdx]),
       address: addressIdx >= 0 ? normalizeText(cells[addressIdx]) : '',
@@ -134,7 +148,7 @@ function buildPolygonStats({ polygon = '', dataDir = DEFAULT_DATA_DIR, polygonsD
   const selectedPolygon = readPolygon(polygon, polygonsDir);
   if (polygon && !selectedPolygon) throw new Error('Полигон не найден');
   const rows = parseVendingsForPolygonStats(vendings.fullPath);
-  const excluded = { vendingType: 0, machinePrefix: 0, notResponding: 0, hiddenLocation: 0, invalidCoordinates: 0, outsidePolygon: 0 };
+  const excluded = { vendingType: 0, machinePrefix: 0, taxi: 0, notResponding: 0, hiddenLocation: 0, invalidCoordinates: 0, outsidePolygon: 0 };
   const availabilityMachines = [];
   const machines = [];
 
@@ -142,6 +156,7 @@ function buildPolygonStats({ polygon = '', dataDir = DEFAULT_DATA_DIR, polygonsD
     if (!row.displayNumber) return;
     if (isExcludedVendingType(row.vendingType)) { excluded.vendingType += 1; return; }
     if (isExcludedMachine(row)) { excluded.machinePrefix += 1; return; }
+    if (isTaxiMachine(row)) { excluded.taxi += 1; return; }
     if (isHiddenLocation(row.placeName)) { excluded.hiddenLocation += 1; return; }
     if (!Number.isFinite(row.lat) || !Number.isFinite(row.lon)) { excluded.invalidCoordinates += 1; return; }
     if (selectedPolygon && !pointInPolygonGeometry(row.lon, row.lat, selectedPolygon.geometry)) { excluded.outsidePolygon += 1; return; }
@@ -224,6 +239,7 @@ function cloneStatsOnly(stats) {
     excluded: {
       vendingType: Number(excluded.vendingType || 0),
       machinePrefix: Number(excluded.machinePrefix || 0),
+      taxi: Number(excluded.taxi || 0),
       notResponding: Number(excluded.notResponding || 0),
       hiddenLocation: Number(excluded.hiddenLocation || 0),
       invalidCoordinates: Number(excluded.invalidCoordinates || 0),
@@ -306,6 +322,7 @@ module.exports = {
   EXCLUDED_MACHINE_PREFIXES,
   EXCLUDED_MACHINE_PREFIX_LABEL,
   EXCLUDED_VENDING_TYPES,
+  EXCLUDED_TAXI_KEYWORDS,
   buildPolygonStats,
   buildPolygonStatsSnapshot,
   buildPolygonStatsHistoryView,
