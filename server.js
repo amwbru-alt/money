@@ -7,6 +7,7 @@ const crypto = require('crypto');
 const routes = require('./routes');
 const { initDb, hasConfig } = require('./services/db');
 const { logAudit } = require('./services/auditService');
+const { recordPolygonStatsSnapshot } = require('./services/polygonStatsService');
 const { requestIdMiddleware, recordLoginFailure: recordFailedLoginMetric, recordLoginRateLimited } = require('./services/observability');
 const { sendHealth, sendReady } = require('./services/healthService');
 const { findActiveUser, verifyCredentials, seedAuthUsersFromConfig, changeOwnPassword, canManageUsers, canMutateData, canAccessModule, canExportCsv, canDeleteRecords } = require('./services/authService');
@@ -295,6 +296,49 @@ async function requireAdminPage(req, res, next) {
 // Настройка путей
 app.locals.csvPath = path.join(__dirname, 'data', 'bookings.csv');
 app.locals.workshiftsDir = process.env.WORKSHIFTS_DIR || 'C:\\Users\\Администратор\\Downloads';
+app.locals.polygonStatsDataDir = process.env.POLYGON_STATS_DATA_DIR || path.join(__dirname, 'data');
+app.locals.polygonStatsPolygonsDir = process.env.POLYGON_STATS_POLYGONS_DIR || path.join(app.locals.polygonStatsDataDir, 'polygons');
+app.locals.polygonStatsHistoryPath = process.env.POLYGON_STATS_HISTORY_PATH || path.join(app.locals.polygonStatsDataDir, 'polygon-stats-history.json');
+
+
+function millisecondsUntilNextDailyRun(timeValue = process.env.POLYGON_STATS_DAILY_TIME || '15:00', now = new Date()) {
+    const [hourRaw, minuteRaw] = String(timeValue || '15:00').split(':');
+    const parsedHour = Number(hourRaw);
+    const parsedMinute = Number(minuteRaw);
+    const hour = Math.min(23, Math.max(0, Number.isFinite(parsedHour) ? parsedHour : 15));
+    const minute = Math.min(59, Math.max(0, Number.isFinite(parsedMinute) ? parsedMinute : 0));
+    const next = new Date(now.getTime());
+    next.setHours(hour, minute, 0, 0);
+    if (next <= now) next.setDate(next.getDate() + 1);
+    return next.getTime() - now.getTime();
+}
+
+function capturePolygonStatsForApp(targetApp = app) {
+    return recordPolygonStatsSnapshot({
+        dataDir: targetApp.locals.polygonStatsDataDir,
+        polygonsDir: targetApp.locals.polygonStatsPolygonsDir,
+        historyPath: targetApp.locals.polygonStatsHistoryPath
+    });
+}
+
+function scheduleDailyPolygonStatsCapture(targetApp = app) {
+    const run = () => {
+        try {
+            const result = capturePolygonStatsForApp(targetApp);
+            console.log(`📈 Статистика полигонов записана: ${result.snapshot.snapshotDate}, полигонов: ${result.snapshot.polygons.length}`);
+        } catch (error) {
+            console.error('⚠️ Ошибка записи статистики полигонов:', error.message);
+        } finally {
+            const timeout = setTimeout(run, millisecondsUntilNextDailyRun());
+            if (typeof timeout.unref === 'function') timeout.unref();
+            targetApp.locals.polygonStatsDailyTimer = timeout;
+        }
+    };
+    const timeout = setTimeout(run, millisecondsUntilNextDailyRun());
+    if (typeof timeout.unref === 'function') timeout.unref();
+    targetApp.locals.polygonStatsDailyTimer = timeout;
+    return timeout;
+}
 
 // Middleware
 app.disable('x-powered-by');
@@ -435,6 +479,8 @@ async function startServer() {
         }
     }
 
+    scheduleDailyPolygonStatsCapture(app);
+
     const sslKeyPath = path.join(__dirname, 'ssl.key');
     const sslCertPath = path.join(__dirname, 'ssl.crt');
     const hasSslFiles = fs.existsSync(sslKeyPath) && fs.existsSync(sslCertPath);
@@ -478,4 +524,4 @@ if (require.main === module) {
     startServer();
 }
 
-module.exports = { app, startServer, signAuth, verifyAuthToken, moduleForPath, isTrustedRequestOrigin };
+module.exports = { app, startServer, signAuth, verifyAuthToken, moduleForPath, isTrustedRequestOrigin, millisecondsUntilNextDailyRun, scheduleDailyPolygonStatsCapture, capturePolygonStatsForApp };
