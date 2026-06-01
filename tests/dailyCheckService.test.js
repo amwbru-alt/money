@@ -13,7 +13,7 @@ const {
 
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'daily-check-service-'));
-  const polygonsDir = path.join(dir, 'polygons');
+  const polygonsDir = path.join(dir, 'poligons');
   fs.mkdirSync(polygonsDir, { recursive: true });
   fs.writeFileSync(path.join(polygonsDir, 'zone.geojson'), JSON.stringify({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [[[37,55],[37,56],[38,56],[38,55],[37,55]]] }, properties: {} }));
   const oldVendingsPath = path.join(dir, 'vendings_map_export_ru_old.csv');

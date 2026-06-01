@@ -9,6 +9,18 @@ const DEFAULT_POLYGONS_DIR = path.join(DEFAULT_DATA_DIR, 'polygons');
 const DEFAULT_STATE_PATH = path.join(DEFAULT_DATA_DIR, 'daily-check-state.json');
 const DEFAULT_CONFIG_PATH = path.join(DEFAULT_DATA_DIR, 'daily-check-config.json');
 
+function resolvePolygonsDir(polygonsDir = DEFAULT_POLYGONS_DIR, dataDir = DEFAULT_DATA_DIR) {
+  const candidates = [polygonsDir, path.join(dataDir, 'poligons'), path.join(dataDir, 'polygons')];
+  const seen = new Set();
+  for (const candidate of candidates) {
+    const normalized = path.resolve(candidate);
+    if (seen.has(normalized)) continue;
+    seen.add(normalized);
+    if (fs.existsSync(normalized) && fs.readdirSync(normalized).some((name) => /\.geojson$/i.test(name))) return normalized;
+  }
+  return polygonsDir;
+}
+
 function todayKey(date = new Date()) { return (date instanceof Date ? date : new Date(date)).toISOString().slice(0, 10); }
 function normalizeText(value) { return String(value || '').trim(); }
 function normalizeNumber(value) {
@@ -141,7 +153,7 @@ async function syncStateToDb(state) {
 
 async function collectDailyCheck(options = {}) {
   const dataDir = options.dataDir || DEFAULT_DATA_DIR;
-  const polygonsDir = options.polygonsDir || DEFAULT_POLYGONS_DIR;
+  const polygonsDir = resolvePolygonsDir(options.polygonsDir || DEFAULT_POLYGONS_DIR, dataDir);
   const statePath = options.statePath || DEFAULT_STATE_PATH;
   const configPath = options.configPath || DEFAULT_CONFIG_PATH;
   const now = options.now instanceof Date ? options.now : new Date(options.now || Date.now());
@@ -198,7 +210,8 @@ module.exports = {
   getDailyCheckConfig,
   saveDailyCheckConfig,
   getDailyCheckReport,
-  listPolygonFiles: (polygonsDir = DEFAULT_POLYGONS_DIR) => listPolygonFiles(polygonsDir),
+  listPolygonFiles: (polygonsDir = DEFAULT_POLYGONS_DIR, dataDir = DEFAULT_DATA_DIR) => listPolygonFiles(resolvePolygonsDir(polygonsDir, dataDir)),
+  resolvePolygonsDir,
   parseVendingsMap,
   parseTouchedMachines,
   pickVendingsMapFile,

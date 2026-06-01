@@ -20,7 +20,7 @@ function dailyCheckOptions(req) {
 
 router.get('/polygons', (req, res) => {
   try {
-    res.json({ polygons: listPolygonFiles(req.app.locals.dailyCheckPolygonsDir) });
+    res.json({ polygons: listPolygonFiles(req.app.locals.dailyCheckPolygonsDir, req.app.locals.dailyCheckDataDir) });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -30,7 +30,7 @@ router.get('/config', (req, res) => {
   try {
     res.json({
       config: getDailyCheckConfig(req.app.locals.dailyCheckConfigPath),
-      polygons: listPolygonFiles(req.app.locals.dailyCheckPolygonsDir)
+      polygons: listPolygonFiles(req.app.locals.dailyCheckPolygonsDir, req.app.locals.dailyCheckDataDir)
     });
   } catch (error) {
     res.status(500).json({ error: error.message });

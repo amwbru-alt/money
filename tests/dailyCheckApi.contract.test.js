@@ -19,14 +19,14 @@ async function request(baseUrl, route, options = {}) {
 
 (async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'daily-check-api-'));
-  const polygonsDir = path.join(dir, 'polygons');
+  const polygonsDir = path.join(dir, 'poligons');
   fs.mkdirSync(polygonsDir, { recursive: true });
   fs.writeFileSync(path.join(polygonsDir, 'zone.geojson'), JSON.stringify({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [[[37,55],[37,56],[38,56],[38,55],[37,55]]] }, properties: {} }));
   fs.writeFileSync(path.join(dir, 'vendings_map_export_ru.csv'), 'PlaceName;DisplayNumber;Status;LocationLatitude;LocationLongitude\nТочка;4001;ok;55.5;37.5\n');
   const app = express();
   app.use(express.json());
   app.locals.dailyCheckDataDir = dir;
-  app.locals.dailyCheckPolygonsDir = polygonsDir;
+  app.locals.dailyCheckPolygonsDir = path.join(dir, 'polygons');
   app.locals.dailyCheckStatePath = path.join(dir, 'daily-check-state.json');
   app.locals.dailyCheckConfigPath = path.join(dir, 'daily-check-config.json');
   app.use('/api/daily-check', dailyCheckRouter);
