@@ -12,6 +12,7 @@ const EXCLUDED_MACHINE_PREFIXES = ['ldx', 'nas_rus'];
 const EXCLUDED_MACHINE_PREFIX_LABEL = 'ldx/LDX/nas_rus';
 const EXCLUDED_VENDING_TYPES = ['ldx', 'nas_rus'];
 const EXCLUDED_TAXI_KEYWORDS = ['такси', 'taxi'];
+const EXCLUDED_AVAILABILITY_KEYWORDS = ['вэб арена', 'veb arena', 'web arena'];
 
 function normalizeText(value) {
   return String(value || '').trim();
@@ -80,16 +81,40 @@ function isExcludedStatus(value) {
   return normalizeText(value).toLowerCase() === 'not_responding';
 }
 
+function normalizeKeywordText(value) {
+  return normalizeText(value)
+    .toLowerCase()
+    .replace(/ё/g, 'е')
+    .replace(/[^a-zа-я0-9]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function hasKeyword(value, keywords) {
+  const normalized = normalizeKeywordText(value);
+  return keywords.some((keyword) => normalized.includes(normalizeKeywordText(keyword)));
+}
+
 function hasTaxiKeyword(value) {
-  const normalized = normalizeText(value).toLowerCase();
-  return EXCLUDED_TAXI_KEYWORDS.some((keyword) => normalized.includes(keyword));
+  return hasKeyword(value, EXCLUDED_TAXI_KEYWORDS);
+}
+
+function machineFields(machine) {
+  return [machine.displayNumber, machine.placeName, machine.address, machine.name, machine.vendingType, machine.rawText];
 }
 
 function isTaxiMachine(machine) {
   if (machine && typeof machine === 'object') {
-    return [machine.displayNumber, machine.placeName, machine.address, machine.name, machine.vendingType, machine.rawText].some(hasTaxiKeyword);
+    return machineFields(machine).some(hasTaxiKeyword);
   }
   return hasTaxiKeyword(machine);
+}
+
+function isAvailabilityExcludedLocation(machine) {
+  if (machine && typeof machine === 'object') {
+    return machineFields(machine).some((value) => hasKeyword(value, EXCLUDED_AVAILABILITY_KEYWORDS));
+  }
+  return hasKeyword(machine, EXCLUDED_AVAILABILITY_KEYWORDS);
 }
 
 function isExcludedMachine(machine) {
@@ -150,7 +175,7 @@ function buildPolygonStats({ polygon = '', dataDir = DEFAULT_DATA_DIR, polygonsD
   const selectedPolygon = readPolygon(polygon, polygonsDir);
   if (polygon && !selectedPolygon) throw new Error('Полигон не найден');
   const rows = parseVendingsForPolygonStats(vendings.fullPath);
-  const excluded = { vendingType: 0, machinePrefix: 0, taxi: 0, notResponding: 0, hiddenLocation: 0, invalidCoordinates: 0, outsidePolygon: 0 };
+  const excluded = { vendingType: 0, machinePrefix: 0, taxi: 0, webArena: 0, notResponding: 0, hiddenLocation: 0, invalidCoordinates: 0, outsidePolygon: 0 };
   const availabilityMachines = [];
   const machines = [];
 
@@ -162,7 +187,7 @@ function buildPolygonStats({ polygon = '', dataDir = DEFAULT_DATA_DIR, polygonsD
     if (isHiddenLocation(row.placeName)) { excluded.hiddenLocation += 1; return; }
     if (!Number.isFinite(row.lat) || !Number.isFinite(row.lon)) { excluded.invalidCoordinates += 1; return; }
     if (selectedPolygon && !pointInPolygonGeometry(row.lon, row.lat, selectedPolygon.geometry)) { excluded.outsidePolygon += 1; return; }
-    availabilityMachines.push(row);
+    if (isAvailabilityExcludedLocation(row)) excluded.webArena += 1; else availabilityMachines.push(row);
     if (isExcludedStatus(row.status)) { excluded.notResponding += 1; return; }
     machines.push(row);
   });
@@ -249,7 +274,7 @@ function averageStats(statsList) {
     const value = rows.reduce((sum, stats) => sum + Number(stats[key] || 0), 0) / count;
     return roundInteger ? Math.round(value) : Number(value.toFixed(2));
   };
-  const excludedKeys = ['vendingType', 'machinePrefix', 'taxi', 'notResponding', 'hiddenLocation', 'invalidCoordinates', 'outsidePolygon'];
+  const excludedKeys = ['vendingType', 'machinePrefix', 'taxi', 'webArena', 'notResponding', 'hiddenLocation', 'invalidCoordinates', 'outsidePolygon'];
   const excluded = {};
   excludedKeys.forEach((key) => {
     excluded[key] = Math.round(rows.reduce((sum, stats) => sum + Number(stats.excluded?.[key] || 0), 0) / count);
@@ -356,6 +381,7 @@ function cloneStatsOnly(stats) {
       vendingType: Number(excluded.vendingType || 0),
       machinePrefix: Number(excluded.machinePrefix || 0),
       taxi: Number(excluded.taxi || 0),
+      webArena: Number(excluded.webArena || 0),
       notResponding: Number(excluded.notResponding || 0),
       hiddenLocation: Number(excluded.hiddenLocation || 0),
       invalidCoordinates: Number(excluded.invalidCoordinates || 0),
@@ -636,6 +662,7 @@ module.exports = {
   EXCLUDED_MACHINE_PREFIX_LABEL,
   EXCLUDED_VENDING_TYPES,
   EXCLUDED_TAXI_KEYWORDS,
+  EXCLUDED_AVAILABILITY_KEYWORDS,
   buildPolygonStats,
   buildPolygonStatsSnapshot,
   buildPolygonStatsHistoryView,

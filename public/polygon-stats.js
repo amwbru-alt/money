@@ -76,7 +76,7 @@
       statCard('availabilityPercent', 'Доступность', pct(stats.availabilityPercent), metricHint('availabilityPercent', `${fmt(stats.online)} ok / ${fmt(stats.availabilityTotal ?? stats.total)} всего`), metricTone('availabilityPercent', stats.availabilityPercent)),
       statCard('emptyPercent', 'Пустые', pct(stats.emptyPercent), metricHint('emptyPercent', `${fmt(stats.empty)} с запыленностью 0%`), metricTone('emptyPercent', stats.emptyPercent)),
       statCard('fullPercent', 'Полные', pct(stats.fullPercent), metricHint('fullPercent', `${fmt(stats.full)} с запыленностью 100%`), metricTone('fullPercent', stats.fullPercent)),
-      statCard('excluded', 'Исключено', fmt((excluded.vendingType || 0) + (excluded.notResponding || 0) + (excluded.machinePrefix || 0) + (excluded.taxi || 0) + (excluded.hiddenLocation || 0)), `VendingType: ${fmt(excluded.vendingType)}, not_responding: ${fmt(excluded.notResponding)}, ldx/LDX/nas_rus: ${fmt(excluded.machinePrefix)}, Такси: ${fmt(excluded.taxi)}, @: ${fmt(excluded.hiddenLocation)}`),
+      statCard('excluded', 'Исключено', fmt((excluded.vendingType || 0) + (excluded.notResponding || 0) + (excluded.machinePrefix || 0) + (excluded.taxi || 0) + (excluded.webArena || 0) + (excluded.hiddenLocation || 0)), `VendingType: ${fmt(excluded.vendingType)}, not_responding: ${fmt(excluded.notResponding)}, ldx/LDX/nas_rus: ${fmt(excluded.machinePrefix)}, Такси: ${fmt(excluded.taxi)}, ВЭБ Арена из доступности: ${fmt(excluded.webArena)}, @: ${fmt(excluded.hiddenLocation)}`),
       statCard('outsidePolygon', 'Вне полигона', fmt(excluded.outsidePolygon || 0), `Файл: ${data.vendingsFile || '—'}`)
     ].join('');
   }

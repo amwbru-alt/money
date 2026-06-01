@@ -65,6 +65,8 @@ assert.ok(js.includes('растёт'));
 assert.ok(js.includes('падает'));
 assert.ok(js.includes('Такси'));
 assert.ok(js.includes('excluded.taxi'));
+assert.ok(js.includes('excluded.webArena'));
+assert.ok(js.includes('ВЭБ Арена'));
 assert.ok(js.includes('renderLineChart'));
 assert.ok(js.includes('renderDonut'));
 assert.ok(js.includes('renderBars'));
