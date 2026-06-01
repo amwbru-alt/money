@@ -11,8 +11,8 @@ function listen(app) {
   });
 }
 
-async function request(baseUrl, route) {
-  const response = await fetch(`${baseUrl}${route}`);
+async function request(baseUrl, route, options = {}) {
+  const response = await fetch(`${baseUrl}${route}`, options);
   const data = await response.json().catch(() => ({}));
   return { status: response.status, data };
 }
@@ -26,6 +26,7 @@ async function request(baseUrl, route) {
   const app = express();
   app.locals.polygonStatsDataDir = dir;
   app.locals.polygonStatsPolygonsDir = polygonsDir;
+  app.locals.polygonStatsHistoryPath = path.join(dir, 'polygon-stats-history.json');
   app.use('/api/polygon-stats', polygonStatsRouter);
   const server = await listen(app);
   try {
@@ -37,6 +38,16 @@ async function request(baseUrl, route) {
     assert.strictEqual(res.status, 200);
     assert.strictEqual(res.data.stats.total, 1);
     assert.strictEqual(res.data.stats.fullPercent, 100);
+    assert.strictEqual(res.data.machines, undefined);
+    res = await request(baseUrl, '/api/polygon-stats/history?polygon=zone.geojson');
+    assert.strictEqual(res.status, 200);
+    assert.deepStrictEqual(res.data.history, []);
+    res = await request(baseUrl, '/api/polygon-stats/snapshot', { method: 'POST' });
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.data.success, true);
+    res = await request(baseUrl, '/api/polygon-stats/history?polygon=zone.geojson');
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.data.history.length, 1);
   } finally {
     server.close();
   }

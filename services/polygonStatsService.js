@@ -5,6 +5,7 @@ const { listVendingsFiles, listPolygonFiles, readPolygon, pointInPolygonGeometry
 
 const DEFAULT_DATA_DIR = path.join(__dirname, '../data');
 const DEFAULT_POLYGONS_DIR = path.join(DEFAULT_DATA_DIR, 'polygons');
+const DEFAULT_HISTORY_PATH = path.join(DEFAULT_DATA_DIR, 'polygon-stats-history.json');
 const EXCLUDED_MACHINE_PREFIXES = ['ldx', 'nas_rus'];
 const EXCLUDED_MACHINE_PREFIX_LABEL = 'ldx/LDX/nas_rus';
 const EXCLUDED_VENDING_TYPES = ['ldx', 'nas_rus'];
@@ -127,7 +128,7 @@ function parseVendingsForPolygonStats(filePath) {
   });
 }
 
-function buildPolygonStats({ polygon = '', dataDir = DEFAULT_DATA_DIR, polygonsDir = DEFAULT_POLYGONS_DIR } = {}) {
+function buildPolygonStats({ polygon = '', dataDir = DEFAULT_DATA_DIR, polygonsDir = DEFAULT_POLYGONS_DIR, includeMachines = true } = {}) {
   const vendings = pickVendingsFile(dataDir);
   if (!vendings || !fs.existsSync(vendings.fullPath)) throw new Error('Файл vendings*.csv не найден в /data');
   const selectedPolygon = readPolygon(polygon, polygonsDir);
@@ -158,7 +159,7 @@ function buildPolygonStats({ polygon = '', dataDir = DEFAULT_DATA_DIR, polygonsD
   const hasSelectedPolygon = Boolean(selectedPolygon);
   const machineListLimit = hasSelectedPolygon ? machines.length : 500;
   const responseMachines = hasSelectedPolygon ? machines : machines.slice(0, machineListLimit);
-  return {
+  const result = {
     vendingsFile: vendings.name,
     selectedPolygon: selectedPolygon?.name || '',
     polygons: listPolygonFiles(polygonsDir),
@@ -180,8 +181,10 @@ function buildPolygonStats({ polygon = '', dataDir = DEFAULT_DATA_DIR, polygonsD
       full,
       fullPercent: percent(full, total),
       excluded
-    },
-    machines: responseMachines.map((row) => ({
+    }
+  };
+  if (!includeMachines) return result;
+  result.machines = responseMachines.map((row) => ({
       displayNumber: row.displayNumber,
       placeName: row.placeName,
       address: row.address,
@@ -195,8 +198,108 @@ function buildPolygonStats({ polygon = '', dataDir = DEFAULT_DATA_DIR, polygonsD
       isFull: row.isFull,
       lat: row.lat,
       lon: row.lon
-    }))
+    }));
+  return result;
+}
+
+
+function dateKey(date = new Date()) {
+  const value = date instanceof Date ? date : new Date(date);
+  return value.toISOString().slice(0, 10);
+}
+
+function cloneStatsOnly(stats) {
+  const source = stats || {};
+  const excluded = source.excluded || {};
+  return {
+    total: Number(source.total || 0),
+    online: Number(source.online || 0),
+    notResponding: Number(source.notResponding || 0),
+    availabilityTotal: Number(source.availabilityTotal || 0),
+    availabilityPercent: Number(source.availabilityPercent || 0),
+    empty: Number(source.empty || 0),
+    emptyPercent: Number(source.emptyPercent || 0),
+    full: Number(source.full || 0),
+    fullPercent: Number(source.fullPercent || 0),
+    excluded: {
+      vendingType: Number(excluded.vendingType || 0),
+      machinePrefix: Number(excluded.machinePrefix || 0),
+      notResponding: Number(excluded.notResponding || 0),
+      hiddenLocation: Number(excluded.hiddenLocation || 0),
+      invalidCoordinates: Number(excluded.invalidCoordinates || 0),
+      outsidePolygon: Number(excluded.outsidePolygon || 0)
+    }
   };
+}
+
+function buildPolygonStatsSnapshot({ dataDir = DEFAULT_DATA_DIR, polygonsDir = DEFAULT_POLYGONS_DIR, capturedAt = new Date() } = {}) {
+  const captureDate = capturedAt instanceof Date ? capturedAt : new Date(capturedAt);
+  const polygonFiles = listPolygonFiles(polygonsDir);
+  const aggregate = buildPolygonStats({ dataDir, polygonsDir, includeMachines: false });
+  const polygons = [{ polygon: '', label: 'Все полигоны', stats: cloneStatsOnly(aggregate.stats) }];
+  polygonFiles.forEach((polygon) => {
+    const data = buildPolygonStats({ polygon, dataDir, polygonsDir, includeMachines: false });
+    polygons.push({ polygon, label: polygon, stats: cloneStatsOnly(data.stats) });
+  });
+  return {
+    snapshotDate: dateKey(captureDate),
+    capturedAt: captureDate.toISOString(),
+    vendingsFile: aggregate.vendingsFile,
+    polygons
+  };
+}
+
+function readPolygonStatsHistory(historyPath = DEFAULT_HISTORY_PATH) {
+  if (!fs.existsSync(historyPath)) return { version: 1, updatedAt: null, snapshots: [] };
+  const raw = fs.readFileSync(historyPath, 'utf8');
+  const parsed = raw ? JSON.parse(raw) : {};
+  const snapshots = Array.isArray(parsed.snapshots) ? parsed.snapshots : [];
+  snapshots.sort((a, b) => String(a.snapshotDate || '').localeCompare(String(b.snapshotDate || '')));
+  return { version: 1, updatedAt: parsed.updatedAt || null, snapshots };
+}
+
+function writePolygonStatsHistory(history, historyPath = DEFAULT_HISTORY_PATH) {
+  fs.mkdirSync(path.dirname(historyPath), { recursive: true });
+  const normalized = {
+    version: 1,
+    updatedAt: new Date().toISOString(),
+    snapshots: Array.isArray(history.snapshots) ? history.snapshots : []
+  };
+  normalized.snapshots.sort((a, b) => String(a.snapshotDate || '').localeCompare(String(b.snapshotDate || '')));
+  const tmpPath = `${historyPath}.tmp`;
+  fs.writeFileSync(tmpPath, `${JSON.stringify(normalized, null, 2)}\n`);
+  fs.renameSync(tmpPath, historyPath);
+  return normalized;
+}
+
+function recordPolygonStatsSnapshot(options = {}) {
+  const historyPath = options.historyPath || DEFAULT_HISTORY_PATH;
+  const snapshot = options.snapshot || buildPolygonStatsSnapshot(options);
+  const history = readPolygonStatsHistory(historyPath);
+  const nextSnapshots = history.snapshots.filter((item) => item.snapshotDate !== snapshot.snapshotDate);
+  nextSnapshots.push(snapshot);
+  const saved = writePolygonStatsHistory({ ...history, snapshots: nextSnapshots }, historyPath);
+  return { snapshot, history: saved };
+}
+
+function buildPolygonStatsHistoryView({ polygon = '', historyPath = DEFAULT_HISTORY_PATH, limit = 30 } = {}) {
+  const history = readPolygonStatsHistory(historyPath);
+  const rows = [];
+  history.snapshots.forEach((snapshot) => {
+    const item = (snapshot.polygons || []).find((entry) => String(entry.polygon || '') === String(polygon || ''));
+    if (!item) return;
+    rows.push({
+      snapshotDate: snapshot.snapshotDate,
+      capturedAt: snapshot.capturedAt,
+      vendingsFile: snapshot.vendingsFile,
+      polygon: item.polygon || '',
+      label: item.label || item.polygon || 'Все полигоны',
+      stats: cloneStatsOnly(item.stats)
+    });
+  });
+  rows.sort((a, b) => String(a.snapshotDate || '').localeCompare(String(b.snapshotDate || '')));
+  const safeLimit = Math.max(1, Math.min(365, Number(limit) || 30));
+  return { updatedAt: history.updatedAt, history: rows.slice(-safeLimit) };
 }
 
 module.exports = {
@@ -204,6 +307,10 @@ module.exports = {
   EXCLUDED_MACHINE_PREFIX_LABEL,
   EXCLUDED_VENDING_TYPES,
   buildPolygonStats,
+  buildPolygonStatsSnapshot,
+  buildPolygonStatsHistoryView,
+  recordPolygonStatsSnapshot,
+  readPolygonStatsHistory,
   parseVendingsForPolygonStats,
   listPolygonFiles: (polygonsDir = DEFAULT_POLYGONS_DIR) => listPolygonFiles(polygonsDir)
 };

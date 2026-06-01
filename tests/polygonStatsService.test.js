@@ -2,7 +2,7 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const { buildPolygonStats, parseVendingsForPolygonStats } = require('../services/polygonStatsService');
+const { buildPolygonStats, buildPolygonStatsHistoryView, buildPolygonStatsSnapshot, parseVendingsForPolygonStats, recordPolygonStatsSnapshot } = require('../services/polygonStatsService');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'polygon-stats-'));
 const polygonsDir = path.join(dir, 'polygons');
@@ -57,6 +57,19 @@ assert.ok(data.machines.every((item) => !/^ldx/i.test(String(item.placeName))));
 assert.ok(data.machines.every((item) => !/^(ldx|nas_rus)$/i.test(String(item.vendingType))));
 assert.ok(data.machines.every((item) => item.status !== 'not_responding'));
 assert.ok(data.machines.every((item) => !String(item.placeName).startsWith('@')));
+const statsOnly = buildPolygonStats({ dataDir: dir, polygonsDir, polygon: 'center.geojson', includeMachines: false });
+assert.strictEqual(statsOnly.machines, undefined);
+const snapshot = buildPolygonStatsSnapshot({ dataDir: dir, polygonsDir, capturedAt: new Date('2026-06-01T14:00:00.000Z') });
+assert.strictEqual(snapshot.snapshotDate, '2026-06-01');
+assert.strictEqual(snapshot.polygons.length, 2);
+assert.strictEqual(snapshot.polygons[1].polygon, 'center.geojson');
+assert.strictEqual(snapshot.polygons[1].stats.total, 2);
+const historyPath = path.join(dir, 'polygon-stats-history.json');
+recordPolygonStatsSnapshot({ historyPath, snapshot });
+recordPolygonStatsSnapshot({ dataDir: dir, polygonsDir, historyPath, capturedAt: new Date('2026-06-02T14:00:00.000Z') });
+const historyView = buildPolygonStatsHistoryView({ historyPath, polygon: 'center.geojson', limit: 10 });
+assert.strictEqual(historyView.history.length, 2);
+assert.strictEqual(historyView.history[0].stats.fullPercent, 50);
 
 const largeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'polygon-stats-large-'));
 const largePolygonsDir = path.join(largeDir, 'polygons');
