@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { decodeCsvBuffer, parseCsvText } = require('./csvService');
 const { listVendingsFiles, listPolygonFiles, readPolygon, pointInPolygonGeometry } = require('./heatmapService');
+const { getPool } = require('./db');
 
 const DEFAULT_DATA_DIR = path.join(__dirname, '../data');
 const DEFAULT_POLYGONS_DIR = path.join(DEFAULT_DATA_DIR, 'polygons');
@@ -318,6 +319,90 @@ function buildPolygonStatsHistoryView({ polygon = '', historyPath = DEFAULT_HIST
   return { updatedAt: history.updatedAt, history: rows.slice(-safeLimit) };
 }
 
+
+async function ensurePolygonStatsSnapshotsTable(pool) {
+  await pool.query(`CREATE TABLE IF NOT EXISTS polygon_stats_snapshots (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    snapshot_date VARCHAR(10) NOT NULL,
+    polygon VARCHAR(255) NOT NULL DEFAULT '',
+    label VARCHAR(255) NOT NULL DEFAULT '',
+    captured_at VARCHAR(64) NOT NULL,
+    vendings_file VARCHAR(255) NOT NULL DEFAULT '',
+    stats_json JSON NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uniq_polygon_stats_snapshot (snapshot_date, polygon),
+    INDEX idx_polygon_stats_polygon_date (polygon, snapshot_date)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
+}
+
+async function writePolygonStatsSnapshotToDb(snapshot) {
+  const pool = await getPool();
+  if (!pool) return false;
+  await ensurePolygonStatsSnapshotsTable(pool);
+  const rows = Array.isArray(snapshot.polygons) ? snapshot.polygons : [];
+  for (const item of rows) {
+    await pool.query(`INSERT INTO polygon_stats_snapshots
+      (snapshot_date, polygon, label, captured_at, vendings_file, stats_json)
+      VALUES (?, ?, ?, ?, ?, ?)
+      ON DUPLICATE KEY UPDATE
+        label = VALUES(label),
+        captured_at = VALUES(captured_at),
+        vendings_file = VALUES(vendings_file),
+        stats_json = VALUES(stats_json)`, [
+      snapshot.snapshotDate,
+      item.polygon || '',
+      item.label || item.polygon || 'Все полигоны',
+      snapshot.capturedAt,
+      snapshot.vendingsFile || '',
+      JSON.stringify(cloneStatsOnly(item.stats))
+    ]);
+  }
+  return true;
+}
+
+async function readPolygonStatsHistoryFromDb({ polygon = '', limit = 30 } = {}) {
+  const pool = await getPool();
+  if (!pool) return null;
+  await ensurePolygonStatsSnapshotsTable(pool);
+  const safeLimit = Math.max(1, Math.min(365, Number(limit) || 30));
+  const [rows] = await pool.query(`SELECT snapshot_date, polygon, label, captured_at, vendings_file, stats_json
+    FROM polygon_stats_snapshots
+    WHERE polygon = ?
+    ORDER BY snapshot_date DESC
+    LIMIT ?`, [String(polygon || ''), safeLimit]);
+  const history = rows.reverse().map((row) => ({
+    snapshotDate: row.snapshot_date,
+    capturedAt: row.captured_at,
+    vendingsFile: row.vendings_file,
+    polygon: row.polygon || '',
+    label: row.label || row.polygon || 'Все полигоны',
+    stats: cloneStatsOnly(typeof row.stats_json === 'string' ? JSON.parse(row.stats_json) : row.stats_json)
+  }));
+  return { updatedAt: history.at(-1)?.capturedAt || null, history, storage: 'db' };
+}
+
+async function recordPolygonStatsSnapshotAsync(options = {}) {
+  const result = recordPolygonStatsSnapshot(options);
+  try {
+    const dbSaved = await writePolygonStatsSnapshotToDb(result.snapshot);
+    return { ...result, storage: dbSaved ? 'db+json' : 'json' };
+  } catch (error) {
+    console.error('Polygon stats DB snapshot write failed:', error.message);
+    return { ...result, storage: 'json', dbError: error.message };
+  }
+}
+
+async function buildPolygonStatsHistoryViewAsync(options = {}) {
+  try {
+    const dbHistory = await readPolygonStatsHistoryFromDb(options);
+    if (dbHistory) return dbHistory;
+  } catch (error) {
+    console.error('Polygon stats DB history read failed:', error.message);
+  }
+  return { ...buildPolygonStatsHistoryView(options), storage: 'json' };
+}
+
 module.exports = {
   EXCLUDED_MACHINE_PREFIXES,
   EXCLUDED_MACHINE_PREFIX_LABEL,
@@ -327,7 +412,12 @@ module.exports = {
   buildPolygonStatsSnapshot,
   buildPolygonStatsHistoryView,
   recordPolygonStatsSnapshot,
+  recordPolygonStatsSnapshotAsync,
+  buildPolygonStatsHistoryViewAsync,
   readPolygonStatsHistory,
+  readPolygonStatsHistoryFromDb,
+  writePolygonStatsSnapshotToDb,
+
   parseVendingsForPolygonStats,
   listPolygonFiles: (polygonsDir = DEFAULT_POLYGONS_DIR) => listPolygonFiles(polygonsDir)
 };

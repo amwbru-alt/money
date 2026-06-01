@@ -1,3 +1,4 @@
+process.env.DB_ENABLED = 'false';
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
@@ -39,6 +40,9 @@ async function request(baseUrl, route, options = {}) {
     assert.strictEqual(res.data.stats.total, 1);
     assert.strictEqual(res.data.stats.fullPercent, 100);
     assert.strictEqual(res.data.machines, undefined);
+    res = await request(baseUrl, '/api/polygon-stats/machines?polygon=zone.geojson');
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.data.machines.length, 1);
     res = await request(baseUrl, '/api/polygon-stats/history?polygon=zone.geojson');
     assert.strictEqual(res.status, 200);
     assert.deepStrictEqual(res.data.history, []);

@@ -1,9 +1,9 @@
 const express = require('express');
 const {
   buildPolygonStats,
-  buildPolygonStatsHistoryView,
+  buildPolygonStatsHistoryViewAsync,
   listPolygonFiles,
-  recordPolygonStatsSnapshot
+  recordPolygonStatsSnapshotAsync
 } = require('../services/polygonStatsService');
 
 const router = express.Router();
@@ -37,9 +37,22 @@ router.get('/summary', (req, res) => {
   }
 });
 
-router.get('/history', (req, res) => {
+router.get('/machines', (req, res) => {
   try {
-    res.json(buildPolygonStatsHistoryView({
+    res.json(buildPolygonStats({
+      polygon: String(req.query.polygon || ''),
+      dataDir: req.app.locals.polygonStatsDataDir,
+      polygonsDir: req.app.locals.polygonStatsPolygonsDir,
+      includeMachines: true
+    }));
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.get('/history', async (req, res) => {
+  try {
+    res.json(await buildPolygonStatsHistoryViewAsync({
       polygon: String(req.query.polygon || ''),
       historyPath: req.app.locals.polygonStatsHistoryPath,
       limit: req.query.limit
@@ -49,10 +62,10 @@ router.get('/history', (req, res) => {
   }
 });
 
-router.post('/snapshot', (req, res) => {
+router.post('/snapshot', async (req, res) => {
   try {
-    const result = recordPolygonStatsSnapshot(polygonStatsOptions(req));
-    res.json({ success: true, snapshot: result.snapshot });
+    const result = await recordPolygonStatsSnapshotAsync(polygonStatsOptions(req));
+    res.json({ success: true, snapshot: result.snapshot, storage: result.storage });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }

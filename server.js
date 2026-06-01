@@ -7,7 +7,7 @@ const crypto = require('crypto');
 const routes = require('./routes');
 const { initDb, hasConfig } = require('./services/db');
 const { logAudit } = require('./services/auditService');
-const { recordPolygonStatsSnapshot } = require('./services/polygonStatsService');
+const { recordPolygonStatsSnapshotAsync } = require('./services/polygonStatsService');
 const { requestIdMiddleware, recordLoginFailure: recordFailedLoginMetric, recordLoginRateLimited } = require('./services/observability');
 const { sendHealth, sendReady } = require('./services/healthService');
 const { findActiveUser, verifyCredentials, seedAuthUsersFromConfig, changeOwnPassword, canManageUsers, canMutateData, canAccessModule, canExportCsv, canDeleteRecords } = require('./services/authService');
@@ -313,8 +313,8 @@ function millisecondsUntilNextDailyRun(timeValue = process.env.POLYGON_STATS_DAI
     return next.getTime() - now.getTime();
 }
 
-function capturePolygonStatsForApp(targetApp = app) {
-    return recordPolygonStatsSnapshot({
+async function capturePolygonStatsForApp(targetApp = app) {
+    return await recordPolygonStatsSnapshotAsync({
         dataDir: targetApp.locals.polygonStatsDataDir,
         polygonsDir: targetApp.locals.polygonStatsPolygonsDir,
         historyPath: targetApp.locals.polygonStatsHistoryPath
@@ -322,10 +322,10 @@ function capturePolygonStatsForApp(targetApp = app) {
 }
 
 function scheduleDailyPolygonStatsCapture(targetApp = app) {
-    const run = () => {
+    const run = async () => {
         try {
-            const result = capturePolygonStatsForApp(targetApp);
-            console.log(`📈 Статистика полигонов записана: ${result.snapshot.snapshotDate}, полигонов: ${result.snapshot.polygons.length}`);
+            const result = await capturePolygonStatsForApp(targetApp);
+            console.log(`📈 Статистика полигонов записана: ${result.snapshot.snapshotDate}, полигонов: ${result.snapshot.polygons.length}, storage: ${result.storage}`);
         } catch (error) {
             console.error('⚠️ Ошибка записи статистики полигонов:', error.message);
         } finally {

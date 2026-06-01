@@ -16,6 +16,9 @@
   ];
   let currentSummary = null;
   let currentHistory = [];
+  let currentMachines = [];
+  let visibleMachines = [];
+  const normalize = (value) => String(value || '').trim().toLowerCase();
 
   function setStatus(text, type = '') {
     const el = byId('polygonStatsStatus');
@@ -129,12 +132,109 @@
     }).join('');
   }
 
+
+  function locationText(item) {
+    const parts = [item.placeName || ''];
+    if (item.address && !normalize(item.placeName).includes(normalize(item.address))) parts.push(item.address);
+    return parts.filter(Boolean).join(' · ');
+  }
+
+  function machineState(item) {
+    if (item.isEmpty) return 'Пустой';
+    if (item.isFull) return 'Полный';
+    return 'Частично заполнен';
+  }
+
+  function machineMatchesFilter(item, filter) {
+    if (filter === 'online') return item.status === 'ok';
+    if (filter === 'offline') return item.status === 'not_responding';
+    if (filter === 'empty') return item.isEmpty;
+    if (filter === 'full') return item.isFull;
+    if (filter === 'partial') return !item.isEmpty && !item.isFull;
+    return true;
+  }
+
+  function sortMachines(machines, sortMode) {
+    const copy = [...machines];
+    const dust = (item) => Number.isFinite(Number(item.dustPercent)) ? Number(item.dustPercent) : -1;
+    if (sortMode === 'dustDesc') return copy.sort((a, b) => dust(b) - dust(a));
+    if (sortMode === 'dustAsc') return copy.sort((a, b) => dust(a) - dust(b));
+    if (sortMode === 'status') return copy.sort((a, b) => normalize(a.status).localeCompare(normalize(b.status), 'ru'));
+    return copy.sort((a, b) => normalize(a.displayNumber).localeCompare(normalize(b.displayNumber), 'ru', { numeric: true }));
+  }
+
+  function setVisibleCount(count) {
+    const counter = byId('polygonStatsVisibleCount');
+    if (counter) counter.textContent = `${fmt(count)} из ${fmt(currentMachines.length)} аппаратов`;
+  }
+
+  function renderTable(machines) {
+    const table = byId('polygonStatsTable');
+    if (!table) return;
+    setVisibleCount(machines.length);
+    if (!machines.length) {
+      table.innerHTML = '<tbody><tr><td>По выбранному полигону аппараты не найдены</td></tr></tbody>';
+      return;
+    }
+    table.innerHTML = `<thead><tr><th>Широта</th><th>Долгота</th><th>Локация</th><th>Аппарат</th><th>Название</th><th>Статус</th><th>Свободные ячейки</th><th>Всего ячеек</th><th>Запыленность</th><th>Состояние</th></tr></thead><tbody>${machines.map((item) => {
+      const state = machineState(item);
+      const rowClass = item.status === 'ok' ? 'is-online' : item.status === 'not_responding' ? 'is-offline' : '';
+      return `<tr class="${rowClass}"><td>${Number.isFinite(Number(item.lat)) ? item.lat : '—'}</td><td>${Number.isFinite(Number(item.lon)) ? item.lon : '—'}</td><td>${escapeHtml(locationText(item) || '—')}</td><td>${escapeHtml(item.displayNumber)}</td><td>${escapeHtml(item.name || '')}</td><td>${escapeHtml(item.status || '—')}</td><td>${fmt(item.freeCells)}</td><td>${fmt(item.totalCells)}</td><td>${item.dustPercent === null ? '—' : pct(item.dustPercent)}</td><td>${state}</td></tr>`;
+    }).join('')}</tbody>`;
+  }
+
+  function applyMachineFilters() {
+    const query = normalize(byId('polygonStatsSearch')?.value || '');
+    const stateFilter = byId('polygonStatsStateFilter')?.value || 'all';
+    const sortMode = byId('polygonStatsSort')?.value || 'displayNumber';
+    const filtered = currentMachines.filter((item) => {
+      if (!machineMatchesFilter(item, stateFilter)) return false;
+      if (!query) return true;
+      return [item.lat, item.lon, locationText(item), item.displayNumber, item.name, item.status, machineState(item)].some((field) => normalize(field).includes(query));
+    });
+    visibleMachines = sortMachines(filtered, sortMode);
+    renderTable(visibleMachines);
+  }
+
+  function csvCell(value) {
+    const raw = String(value ?? '');
+    const safe = /^[=+\-@]/.test(raw) ? `'${raw}` : raw;
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
+
+  function exportVisibleCsv() {
+    const rows = [['Широта', 'Долгота', 'Локация', 'Аппарат', 'Название', 'Статус', 'Свободные ячейки', 'Всего ячеек', 'Запыленность', 'Состояние']];
+    visibleMachines.forEach((item) => rows.push([
+      item.lat ?? '',
+      item.lon ?? '',
+      locationText(item),
+      item.displayNumber,
+      item.name || '',
+      item.status || '',
+      item.freeCells ?? '',
+      item.totalCells ?? '',
+      item.dustPercent === null ? '' : item.dustPercent,
+      machineState(item)
+    ]));
+    const csv = rows.map((row) => row.map(csvCell).join(';')).join('\n');
+    const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `polygon-stats-machines-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
   function renderSummary() {
     if (!currentSummary) return;
     renderCards(currentSummary);
     renderLineChart();
     renderDonut(currentSummary);
     renderBars();
+    applyMachineFilters();
     const stats = currentSummary.stats || {};
     setStatus(`Готово: ${fmt(stats.total)} аппаратов, файл ${currentSummary.vendingsFile || '—'}, сохранённых срезов: ${fmt(currentHistory.length)}`, 'success');
   }
@@ -157,12 +257,14 @@
       if (polygon) params.set('polygon', polygon);
       const historyParams = new URLSearchParams(params);
       historyParams.set('limit', limit);
-      const [summary, history] = await Promise.all([
+      const [summary, history, machines] = await Promise.all([
         apiJson(`/api/polygon-stats/summary${params.toString() ? `?${params.toString()}` : ''}`),
-        apiJson(`/api/polygon-stats/history?${historyParams.toString()}`)
+        apiJson(`/api/polygon-stats/history?${historyParams.toString()}`),
+        apiJson(`/api/polygon-stats/machines${params.toString() ? `?${params.toString()}` : ''}`)
       ]);
       currentSummary = summary;
       currentHistory = Array.isArray(history.history) ? history.history : [];
+      currentMachines = Array.isArray(machines.machines) ? machines.machines : [];
       renderSummary();
     } catch (error) {
       setStatus(error.message || 'Не удалось загрузить статистику', 'error');
@@ -170,6 +272,9 @@
       currentHistory = [];
       renderLineChart();
       renderBars();
+      currentMachines = [];
+      visibleMachines = [];
+      renderTable([]);
     }
   }
 
@@ -183,6 +288,10 @@
     byId('polygonStatsSelect')?.addEventListener('change', loadSummary);
     byId('polygonStatsLimit')?.addEventListener('change', loadSummary);
     byId('polygonStatsRefreshBtn')?.addEventListener('click', loadSummary);
+    byId('polygonStatsSearch')?.addEventListener('input', applyMachineFilters);
+    byId('polygonStatsStateFilter')?.addEventListener('change', applyMachineFilters);
+    byId('polygonStatsSort')?.addEventListener('change', applyMachineFilters);
+    byId('polygonStatsExportBtn')?.addEventListener('click', exportVisibleCsv);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initPolygonStats); else initPolygonStats();
