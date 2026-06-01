@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { decodeCsvBuffer, parseCsvText } = require('./csvService');
-const { listPolygonFiles, readPolygon, pointInPolygonGeometry, listOperationsFiles } = require('./heatmapService');
+const { listPolygonFiles, readPolygon, pointInPolygonGeometry } = require('./heatmapService');
 const { getPool } = require('./db');
 
 const DEFAULT_DATA_DIR = path.join(__dirname, '../data');
@@ -21,14 +21,24 @@ function findHeaderIndex(headers, patterns, fallback = -1) {
   const idx = normalized.findIndex((value) => patterns.some((pattern) => pattern.test(value)));
   return idx >= 0 ? idx : fallback;
 }
-function pickVendingsMapFile(dataDir = DEFAULT_DATA_DIR) {
+function newestCsvByPrefix(dataDir, prefix) {
   if (!fs.existsSync(dataDir)) return null;
-  const files = fs.readdirSync(dataDir).filter((name) => /^vendings_map_export_ru.*\.csv$/i.test(name)).sort().reverse();
-  return files[0] ? { name: files[0], fullPath: path.join(dataDir, files[0]) } : null;
+  const normalizedPrefix = String(prefix || '').toLowerCase();
+  const files = fs.readdirSync(dataDir)
+    .filter((name) => name.toLowerCase().startsWith(normalizedPrefix) && name.toLowerCase().endsWith('.csv'))
+    .map((name) => {
+      const fullPath = path.join(dataDir, name);
+      const stat = fs.statSync(fullPath);
+      return { name, fullPath, mtimeMs: stat.mtimeMs };
+    })
+    .sort((a, b) => b.mtimeMs - a.mtimeMs || b.name.localeCompare(a.name));
+  return files[0] || null;
+}
+function pickVendingsMapFile(dataDir = DEFAULT_DATA_DIR) {
+  return newestCsvByPrefix(dataDir, 'vendings_map_export_ru');
 }
 function pickOperationsFile(dataDir = DEFAULT_DATA_DIR) {
-  const files = listOperationsFiles(dataDir);
-  return files[0] ? { name: files[0], fullPath: path.join(dataDir, files[0]) } : null;
+  return newestCsvByPrefix(dataDir, 'operations_export_');
 }
 function readJson(filePath, fallback) {
   if (!fs.existsSync(filePath)) return fallback;
@@ -141,7 +151,7 @@ async function collectDailyCheck(options = {}) {
   if (!config.active) return { ...readDailyCheckState(statePath, date), skipped: true, reason: 'disabled' };
   if (!selectedPolygons.length) return { ...readDailyCheckState(statePath, date), skipped: true, reason: 'empty_polygons' };
   const vendings = pickVendingsMapFile(dataDir);
-  if (!vendings) throw new Error('Файл vendings_map_export_ru.csv не найден в /data');
+  if (!vendings) throw new Error('Файл с началом названия vendings_map_export_ru не найден в /data');
   const operations = pickOperationsFile(dataDir);
   const touchedSet = parseTouchedMachines(operations?.fullPath);
   const rows = parseVendingsMap(vendings.fullPath);

@@ -10,7 +10,8 @@ const migration = fs.readFileSync('migrations/010_daily_check_machines.sql', 'ut
 const menu = fs.readFileSync('public/shared-menu.js', 'utf8');
 
 assert.ok(html.includes('dailyCheckPolygons'));
-assert.ok(html.includes('vendings_map_export_ru.csv'));
+assert.ok(html.includes('vendings_map_export_ru*.csv'));
+assert.ok(html.includes('самый свежий файл по началу названия'));
 assert.ok(html.includes('operations_export_*.csv'));
 assert.ok(html.includes('dailyCheckTableBody'));
 assert.ok(js.includes('/api/daily-check/config'));

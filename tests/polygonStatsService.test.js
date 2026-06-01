@@ -28,6 +28,7 @@ fs.writeFileSync(path.join(dir, 'vendings.csv'), [
   '1004;@склад;Москва, адрес 6;Название 6;relink;10;5;ok;55.75;37.61',
   '1005;Вне полигона;Москва, адрес 7;Название 7;relink;10;5;ok;56.10;38.10'
 ].join('\n'));
+fs.writeFileSync(path.join(dir, 'vendings_2026_06_01T15_00_00.csv'), 'DisplayNumber;PlaceName;CellsTotal;FreeCellsCount;Status;LocationLatitude;LocationLongitude;DustinessPercent\n9999;Не брать;8;4;ok;55.75;37.61;100\n');
 
 const rows = parseVendingsForPolygonStats(path.join(dir, 'vendings.csv'));
 assert.strictEqual(rows.length, 14);

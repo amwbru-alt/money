@@ -43,8 +43,8 @@
       card('Не трогали', fmt(stats.pending ?? (report.items || []).length), 'останутся в отчёте на 21:00', 'warning'),
       card('Удалено по операциям', fmt(stats.touched ?? (report.touched || []).length), 'по аппаратам была активность', 'good'),
       card('Полигонов', fmt(stats.selectedPolygons || selectedPolygons().length), 'активная выборка'),
-      card('Файл аппаратов', report.vendingsFile || '—', 'vendings_map_export_ru.csv'),
-      card('Файл операций', report.operationsFile || '—', 'последний operations_export_*.csv')
+      card('Файл аппаратов', report.vendingsFile || '—', 'самый свежий vendings_map_export_ru*.csv'),
+      card('Файл операций', report.operationsFile || '—', 'самый свежий operations_export_*.csv')
     ].join('');
   }
 

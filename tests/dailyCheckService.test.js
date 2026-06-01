@@ -16,6 +16,9 @@ const {
   const polygonsDir = path.join(dir, 'polygons');
   fs.mkdirSync(polygonsDir, { recursive: true });
   fs.writeFileSync(path.join(polygonsDir, 'zone.geojson'), JSON.stringify({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [[[37,55],[37,56],[38,56],[38,55],[37,55]]] }, properties: {} }));
+  const oldVendingsPath = path.join(dir, 'vendings_map_export_ru_old.csv');
+  fs.writeFileSync(oldVendingsPath, 'PlaceName;DisplayNumber;Status;LocationLatitude;LocationLongitude;Address\n1111;Старый;ok;55.5;37.5;Адрес old\n');
+  fs.utimesSync(oldVendingsPath, new Date('2026-06-01T08:00:00Z'), new Date('2026-06-01T08:00:00Z'));
   fs.writeFileSync(path.join(dir, 'vendings_map_export_ru.csv'), 'PlaceName;DisplayNumber;Status;LocationLatitude;LocationLongitude;Address\nТочка 1;3001;ok;55.5;37.5;Адрес 1\nТочка 2;3002;ok;55.6;37.6;Адрес 2\nДалеко;9999;ok;57;39;Адрес 3\n');
   const statePath = path.join(dir, 'daily-check-state.json');
   const configPath = path.join(dir, 'daily-check-config.json');
@@ -27,6 +30,9 @@ const {
   assert.strictEqual(result.items.length, 2);
   assert.strictEqual(result.items[0].polygon, 'zone.geojson');
 
+  const oldOpsPath = path.join(dir, 'operations_export_2026_06_01T08_00_00.csv');
+  fs.writeFileSync(oldOpsPath, 'дата;фио;c;d;e;f;номер аппарата;город\n2026-06-01 08:00;Петров;;;;;3002;Москва\n');
+  fs.utimesSync(oldOpsPath, new Date('2026-06-01T08:00:00Z'), new Date('2026-06-01T08:00:00Z'));
   fs.writeFileSync(path.join(dir, 'operations_export_2026_06_01T15_53_34.csv'), 'дата;фио;c;d;e;f;номер аппарата;город\n2026-06-01 15:53;Иванов;;;;;3001;Москва\n');
   const touched = parseTouchedMachines(path.join(dir, 'operations_export_2026_06_01T15_53_34.csv'));
   assert.ok(touched.has('3001'));
