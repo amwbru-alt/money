@@ -165,7 +165,7 @@ function moduleForPath(pathname) {
     if (pathname.startsWith('/uploads/report-form')) return 'reportForms';
     if (pathname.startsWith('/api/nrp') || pathname === '/nrp' || pathname === '/nrp.html') return 'nrp';
     if (pathname.startsWith('/api/heatmap') || pathname === '/heatmap' || pathname === '/heatmap.html' || pathname.startsWith('/api/availability-map') || pathname === '/availability-map' || pathname === '/availability-map.html' || pathname.startsWith('/api/polygon-stats') || pathname === '/polygon-stats' || pathname === '/polygon-stats.html' || pathname.startsWith('/api/daily-check') || pathname === '/daily-check' || pathname === '/daily-check.html' || pathname.startsWith('/api/polygon-machine-filter') || pathname === '/polygon-machine-filter' || pathname === '/polygon-machine-filter.html') return 'heatmap';
-    if (pathname.startsWith('/api/bookings') || pathname === '/' || pathname === '/index.html' || pathname === '/schedule' || pathname === '/schedule.html') return 'slots';
+    if (pathname.startsWith('/api/bookings') || pathname.startsWith('/api/location-bookings') || pathname === '/' || pathname === '/index.html' || pathname === '/schedule' || pathname === '/schedule.html' || pathname === '/location-booking-admin' || pathname === '/location-booking-admin.html') return 'slots';
     if (pathname.startsWith('/api/salary') || pathname === '/salary' || pathname === '/salary.html') return 'salary';
     if (pathname.startsWith('/api/compensations') || pathname === '/compensations' || pathname === '/compensations.html') return 'compensations';
     if (pathname.startsWith('/api/consumables') || pathname === '/consumables' || pathname === '/consumables.html') return 'consumables';
@@ -212,13 +212,19 @@ function isPublicReportFormAsset(pathname) {
         '/report-form-api.js',
         '/apiClient.js',
         '/report-form.js',
+        '/location-booking',
+        '/location-booking.html',
+        '/location-booking.js',
+        '/polygon-stats-map',
+        '/polygon-stats-map.html',
+        '/polygon-stats-map.js',
         '/style.css',
     ].includes(pathname);
 }
 
 async function requirePageAuth(req, res, next) {
     const openPaths = ['/login', '/api/login'];
-    if (req.path.startsWith('/api/public/report-form')) return next();
+    if (req.path.startsWith('/api/public/report-form') || req.path.startsWith('/api/public/location-bookings') || req.path === '/api/polygon-stats/public-map') return next();
     if (openPaths.includes(req.path) || isPublicReportFormAsset(req.path)) return next();
     if (req.path.startsWith('/api/')) return next();
     try {
@@ -260,7 +266,7 @@ async function getValidBasicAuthUser(req) {
 }
 
 async function requireAuthForActions(req, res, next) {
-    if (req.path === '/login' || req.path === '/logout' || req.path.startsWith('/public/report-form') || req.path.startsWith('/api/public/report-form')) return next();
+    if (req.path === '/login' || req.path === '/logout' || req.path.startsWith('/public/report-form') || req.path.startsWith('/public/location-bookings') || req.path.startsWith('/api/public/report-form') || req.path.startsWith('/api/public/location-bookings') || req.path === '/polygon-stats/public-map' || req.path === '/api/polygon-stats/public-map') return next();
     const isReadOnlyMethod = req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS';
 
     try {
@@ -557,6 +563,10 @@ app.get('/polygon-stats', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'polygon-stats.html'));
 });
 
+app.get('/polygon-stats-map', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'polygon-stats-map.html'));
+});
+
 app.get('/daily-check', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'daily-check.html'));
 });
@@ -567,6 +577,14 @@ app.get('/polygon-machine-filter', (req, res) => {
 
 app.get('/report-form', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'report-form.html'));
+});
+
+app.get('/location-booking', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'location-booking.html'));
+});
+
+app.get('/location-booking-admin', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'location-booking-admin.html'));
 });
 
 app.get('/report-form-admin', (req, res) => {
