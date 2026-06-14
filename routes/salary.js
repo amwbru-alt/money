@@ -8,7 +8,7 @@ const { getSalarySettings } = require('../services/salarySettings');
 const { logAudit } = require('../services/auditService');
 const { csvTemplate } = require('../services/csvService');
 const { timeAsyncOperation } = require('../services/observability');
-const { cityScopeForQuery } = require('../services/authService');
+const { cityScopeForQuery, canAccessCity } = require('../services/authService');
 
 const router = express.Router();
 
@@ -69,7 +69,11 @@ router.post('/upload', upload.single('file'), async (req, res) => timeAsyncOpera
         console.log(`📁 Тип файла: ${fileType}`);
         
         const salarySettings = await getSalarySettings();
-        const cityScope = cityScopeForQuery(req.authUser);
+        const requestedCity = String(req.body.city || '').trim();
+        if (requestedCity && !canAccessCity(req.authUser, requestedCity)) {
+            throw new Error(`Нет доступа к городу: ${requestedCity}`);
+        }
+        const cityScope = requestedCity ? [requestedCity] : cityScopeForQuery(req.authUser);
         const { employees, visits, cityStats } = await calculateSalary(filePath, fs, groupIntervalMinutes, fileType, salarySettings, { allowedCities: cityScope });
         
         // Собираем все даты
@@ -92,7 +96,7 @@ router.post('/upload', upload.single('file'), async (req, res) => timeAsyncOpera
             'ФИО', 'вендер', 'количество смен',
             'КУРЬЕР Операции (Загрузка/Выгрузка)',
             'ИНЖ Операции', 'МУВ Операции (полевые)', 'IoT Операции',
-            'всего операций', 'время выполнения (мин)', 'время выполнения',
+            'всего операций', 'удалено дублей', 'время выполнения (мин)', 'время выполнения',
             ...sortedDates,
             'Сумма'
         ];
@@ -143,6 +147,7 @@ router.post('/upload', upload.single('file'), async (req, res) => timeAsyncOpera
                 courierOps: emp.courierOps,
                 iotOps: emp.iotOps,
                 totalExecutionTime: emp.totalExecutionTime,
+                removedPointsCount: emp.removedPointsCount || 0,
                 totalSum: emp.totalSum,
                 dailyData: Array.from(emp.dailyData.entries()).map(([date, data]) => ({
                     date: date,
