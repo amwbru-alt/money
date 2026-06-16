@@ -46,6 +46,45 @@ function auditUser(req) {
   return req.authUser?.login || req.authUser?.username || '';
 }
 
+function cityScopeLabel(scope = []) {
+  return Array.isArray(scope) && scope.length ? scope.join(' | ') : 'Все города';
+}
+
+function reportFormCityMeta(filters = {}) {
+  return {
+    cityScope: Array.isArray(filters.cityScope) ? filters.cityScope : [],
+    cityScopeLabel: cityScopeLabel(filters.cityScope),
+    cityFilter: filters.city ? normalizeReportFormCity(filters.city) : '',
+  };
+}
+
+function emptyFioCities(config = {}) {
+  const byCity = config.fioOptionsByCity && typeof config.fioOptionsByCity === 'object' ? config.fioOptionsByCity : {};
+  const cities = Array.isArray(config.cityOptions) ? config.cityOptions : reportFormCities();
+  return cities.filter((city) => !Array.isArray(byCity[city]) || byCity[city].length === 0);
+}
+
+function visibleRowsByCity(rows = []) {
+  return rows.reduce((acc, row) => {
+    const city = normalizeReportFormCity(row.city);
+    acc[city] = (acc[city] || 0) + 1;
+    return acc;
+  }, {});
+}
+
+function reportFormCityStats(rows = [], config = {}) {
+  return {
+    totalVisibleRows: rows.length,
+    visibleRowsByCity: visibleRowsByCity(rows),
+    emptyFioCities: emptyFioCities(config),
+  };
+}
+
+function formatCityCounts(counts = {}) {
+  const entries = Object.entries(counts);
+  return entries.length ? entries.map(([city, count]) => `${city}: ${count}`).join(' | ') : 'Нет строк';
+}
+
 
 function readReportFormFilters(req, options = {}) {
   const statusFilter = readStatusFilter(req.query);
@@ -125,6 +164,10 @@ async function denyReportCity(req, res, city, submissionId = '') {
   return res.status(403).json({ error: 'Нет доступа к городу заявки' });
 }
 
+async function auditPublicSubmit(req, action, after = {}) {
+  await logAudit({ entityType: 'report_form_public_submit', entityId: action, action, createdBy: auditUser(req), after });
+}
+
 function normalizeFioOptions(values) {
   return Array.isArray(values) ? values.map((v)=>String(v||'').trim()).filter(Boolean) : [];
 }
@@ -154,12 +197,14 @@ function normalizeConfig(config){
   const fioOptionsByCity = normalizeFioOptionsByCity(config);
   const fioOptions = flattenFioOptionsByCity(fioOptionsByCity);
   const categoryOptions = Array.isArray(config?.categoryOptions) ? config.categoryOptions.map((v)=>String(v||'').trim()).filter(Boolean) : [];
-  return {
+  const normalized = {
     fioOptions,
     fioOptionsByCity,
     cityOptions: reportFormCities(),
     categoryOptions: categoryOptions.length ? [...new Set(categoryOptions)] : ['NRP', 'Другое'],
   };
+  normalized.cityDiagnostics = { emptyFioCities: emptyFioCities(normalized) };
+  return normalized;
 }
 fs.mkdirSync(uploadsDir, { recursive: true });
 
@@ -219,9 +264,10 @@ async function saveConfig(config) {
   const normalized = normalizeConfig(config);
   if (await reportFormDb.isReady()) {
     await reportFormDb.saveConfig(normalized);
-    return;
+    return normalized;
   }
   writeJson(legacyConfigPath, normalized);
+  return normalized;
 }
 
 router.get('/public/report-form/config', async (_req,res)=>{
@@ -240,31 +286,64 @@ router.post('/public/report-form/submit', publicSubmitRateLimit, (req,res,next)=
     return next();
   });
 }, async (req,res)=>timeAsyncOperation('report_form.upload_submit', async () => {
-  const { city = '', fio, machineNumber, category, description, online } = req.body || {};
-  const normalizedCity = normalizeReportFormCity(city);
+  const body = req.body || {};
+  const selectedCity = String(body.city || '').trim();
+  const selectedFio = String(body.fio || '').trim();
+  const machineNumberValue = String(body.machineNumber || '').trim();
+  const categoryValue = String(body.category || '').trim();
+  const descriptionValue = String(body.description || '').trim();
+  const onlineValue = String(body.online || '').trim();
+  const normalizedCity = normalizeReportFormCity(selectedCity);
   const photos = (req.files || []).map(f => `/uploads/report-form/${path.basename(f.path)}`);
-  if (!fio || !machineNumber || !category || !online) {
+  if (!selectedCity || !selectedFio || !machineNumberValue || !categoryValue || !onlineValue) {
     cleanupUploadedFiles(req.files || []);
+    await auditPublicSubmit(req, 'validation_error', { reason: 'required_fields', city: normalizedCity });
     return res.status(400).json({ error:'Заполните обязательные поля' });
   }
-  if (!photos.length) return res.status(400).json({ error:'Минимум 1 фото обязательно' });
-    const config = await loadConfig();
+  if (!photos.length) {
+    await auditPublicSubmit(req, 'validation_error', { reason: 'missing_photo', city: normalizedCity });
+    return res.status(400).json({ error:'Минимум 1 фото обязательно' });
+  }
+  const config = await loadConfig();
+  const cityOptions = Array.isArray(config.cityOptions) ? config.cityOptions : [];
+  const categoryOptions = Array.isArray(config.categoryOptions) ? config.categoryOptions : [];
+  const fioOptionsForCity = Array.isArray(config.fioOptionsByCity?.[normalizedCity]) ? config.fioOptionsByCity[normalizedCity] : [];
+  if (cityOptions.length && !cityOptions.includes(normalizedCity)) {
+    cleanupUploadedFiles(req.files || []);
+    await auditPublicSubmit(req, 'validation_error', { reason: 'invalid_city', city: normalizedCity, cityOptions });
+    return res.status(400).json({ error:'Некорректный город' });
+  }
+  if (!fioOptionsForCity.includes(selectedFio)) {
+    cleanupUploadedFiles(req.files || []);
+    await auditPublicSubmit(req, 'validation_error', { reason: 'fio_city_mismatch', city: normalizedCity, fio: selectedFio });
+    return res.status(400).json({ error:'Выбранное ФИО не относится к выбранному городу' });
+  }
+  if (categoryOptions.length && !categoryOptions.includes(categoryValue)) {
+    cleanupUploadedFiles(req.files || []);
+    await auditPublicSubmit(req, 'validation_error', { reason: 'invalid_category', city: normalizedCity, category: categoryValue });
+    return res.status(400).json({ error:'Некорректная категория' });
+  }
   const formListsSnapshot = {
+    selectedCity: normalizedCity,
+    selectedFio,
+    selectedCategory: categoryValue,
     fioOptions: Array.isArray(config.fioOptions) ? config.fioOptions : [],
     fioOptionsByCity: config.fioOptionsByCity || {},
+    cityOptions: Array.isArray(config.cityOptions) ? config.cityOptions : [],
     categoryOptions: Array.isArray(config.categoryOptions) ? config.categoryOptions : [],
   };
   const createdAt = new Date().toISOString();
 
   if (await reportFormDb.isReady()) {
-    await reportFormDb.insertSubmission({ city: normalizedCity, fio, machineNumber, category, description, online, photos, formListsSnapshot, createdAt, status: 'new' });
+    await reportFormDb.insertSubmission({ city: normalizedCity, fio: selectedFio, machineNumber: machineNumberValue, category: categoryValue, description: descriptionValue, online: onlineValue, photos, formListsSnapshot, createdAt, status: 'new' });
   } else {
     const rows = getSubmissions();
-    rows.unshift({ id: Date.now(), city: normalizedCity, fio, machineNumber, category, description, online, photos, formListsSnapshot, status: 'new', createdAt });
+    rows.unshift({ id: Date.now(), city: normalizedCity, fio: selectedFio, machineNumber: machineNumberValue, category: categoryValue, description: descriptionValue, online: onlineValue, photos, formListsSnapshot, status: 'new', createdAt });
     writeJson(submissionsPath, rows);
   }
 
-  res.json({ success:true });
+  await auditPublicSubmit(req, 'accepted', { city: normalizedCity, fio: selectedFio, category: categoryValue, machineNumber: machineNumberValue, photos: photos.length });
+  res.json({ success:true, city: normalizedCity });
 }, { requestId: req.requestId, files: (req.files || []).length, bytes: (req.files || []).reduce((sum, file) => sum + Number(file.size || 0), 0) }));
 
 router.get('/report-form/statuses', (_req, res) => {
@@ -272,10 +351,11 @@ router.get('/report-form/statuses', (_req, res) => {
 });
 
 router.get('/report-form/submissions', async (req,res)=>{
-  const { rows, error, status } = await listReportFormRows(req, { includePaging: true });
+  const { rows, filters, error, status } = await listReportFormRows(req, { includePaging: true });
   if (error) return res.status(status || 400).json({ error });
+  const config = await loadConfig();
   const items = rows.map((row) => ({ ...row, city: normalizeReportFormCity(row.city), status: normalizeSubmissionStatus(row.status) }));
-  res.json({ items, total: rows.length });
+  res.json({ items, total: rows.length, ...reportFormCityMeta(filters), cityStats: reportFormCityStats(rows, config) });
 });
 
 
@@ -351,8 +431,9 @@ router.put('/report-form/config', async (req,res)=>{
       categoryOptions: submittedCategories && submittedCategories.length ? submittedCategories : (current.categoryOptions || ['NRP', 'Другое']),
     };
 
-    await saveConfig(c);
-    res.json({success:true, config: c});
+    const config = await saveConfig(c);
+    await logAudit({ entityType: 'report_form_config', entityId: 'config', action: 'update', createdBy: auditUser(req), before: current, after: config });
+    res.json({success:true, config});
   } catch (error) {
     res.status(500).json({ error: 'Ошибка сохранения конфигурации' });
   }
@@ -360,13 +441,20 @@ router.put('/report-form/config', async (req,res)=>{
 router.get('/report-form/export.csv', async (req,res)=>{
   const { rows, filters, error, status } = await listReportFormRows(req, { includePaging: false });
   if (error) return res.status(status || 400).json({ error });
-  await logAudit({ entityType: 'report_form_submission', entityId: 'export.csv', action: 'export_csv', createdBy: auditUser(req), after: { includeDeleted: filters.includeDeleted, status: filters.status, city: filters.city, category: filters.category, from: filters.from, to: filters.to, q: filters.q, count: rows.length } });
+  const cityMeta = reportFormCityMeta(filters);
+  const config = await loadConfig();
+  const cityStats = reportFormCityStats(rows, config);
+  const visibleCityCounts = formatCityCounts(cityStats.visibleRowsByCity);
+  await logAudit({ entityType: 'report_form_submission', entityId: 'export.csv', action: 'export_csv', createdBy: auditUser(req), after: { includeDeleted: filters.includeDeleted, status: filters.status, city: filters.city, cityScope: cityMeta.cityScope, cityScopeLabel: cityMeta.cityScopeLabel, cityStats, category: filters.category, from: filters.from, to: filters.to, q: filters.q, count: rows.length } });
   const csv = buildCsv(
-    ['date','status','city','fio','machine_number','category','online','description','photos','fio_options_snapshot','category_options_snapshot'],
+    ['date','status','city','applied_city_scope','applied_city_filter','visible_city_counts','fio','machine_number','category','online','description','photos','fio_options_snapshot','city_options_snapshot','category_options_snapshot'],
     rows.map(r=>[
       r.createdAt,
       statusLabel(r.status),
       normalizeReportFormCity(r.city),
+      cityMeta.cityScopeLabel,
+      cityMeta.cityFilter,
+      visibleCityCounts,
       r.fio,
       r.machineNumber,
       r.category,
@@ -374,6 +462,7 @@ router.get('/report-form/export.csv', async (req,res)=>{
       r.description,
       (r.photos||[]).join(' | '),
       ((r.formListsSnapshot||{}).fioOptions||[]).join(' | '),
+      ((r.formListsSnapshot||{}).cityOptions||[]).join(' | '),
       ((r.formListsSnapshot||{}).categoryOptions||[]).join(' | '),
     ])
   );

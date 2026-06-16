@@ -122,12 +122,13 @@ async function requestText(baseUrl, route, options = {}) {
 
     let csv = await requestText(baseUrl, '/api/report-form/export.csv');
     assert.strictEqual(csv.status, 200);
-    assert.match(csv.text, /date;status;city;fio;machine_number;category/);
+    assert.match(csv.text, /date;status;city;applied_city_scope;applied_city_filter;visible_city_counts;fio;machine_number;category/);
+    assert.match(csv.text, /Москва;Москва;;Москва: 2;Иван Иванов/);
     assert.match(csv.text, /Иван Иванов/);
     assert.match(csv.text, /Legacy Blank City/);
-    assert.match(csv.text, /Москва;Legacy Blank City/);
+    assert.match(csv.text, /Москва;Москва;;Москва: 2;Legacy Blank City/);
     assert.doesNotMatch(csv.text, /Петр Петров/);
-    assert.ok(auditLogs.some((log) => log.entityType === 'report_form_submission' && log.action === 'export_csv'));
+    assert.ok(auditLogs.some((log) => log.entityType === 'report_form_submission' && log.action === 'export_csv' && log.after.cityScopeLabel === 'Москва' && log.after.cityStats.visibleRowsByCity['Москва'] === 2));
 
     csv = await requestText(baseUrl, '/api/report-form/export.csv?from=2026-05-15&to=2026-05-15');
     assert.strictEqual(csv.status, 200);
@@ -137,6 +138,12 @@ async function requestText(baseUrl, route, options = {}) {
 
     res = await request(baseUrl, '/api/report-form/submissions?from=2026-05-15&to=2026-05-15&category=NRP&q=проверка');
     assert.strictEqual(res.status, 200);
+    assert.deepStrictEqual(res.data.cityScope, ['Москва']);
+    assert.strictEqual(res.data.cityScopeLabel, 'Москва');
+    assert.strictEqual(res.data.cityFilter, '');
+    assert.strictEqual(res.data.cityStats.totalVisibleRows, 1);
+    assert.deepStrictEqual(res.data.cityStats.visibleRowsByCity, { 'Москва': 1 });
+    assert.deepStrictEqual(res.data.cityStats.emptyFioCities, ['Сочи']);
     assert.deepStrictEqual(res.data.items.map((item) => item.fio), ['Иван Иванов']);
     csv = await requestText(baseUrl, '/api/report-form/export.csv?from=2026-05-15&to=2026-05-15&category=NRP&q=проверка');
     assert.strictEqual(csv.status, 200);
@@ -152,6 +159,11 @@ async function requestText(baseUrl, route, options = {}) {
     res = await request(baseUrl, '/api/report-form/statuses');
     assert.strictEqual(res.status, 200);
     assert.deepStrictEqual(res.data.statuses.map((item) => item.value), ['new', 'in_progress', 'done', 'rejected']);
+
+    res = await request(baseUrl, '/api/report-form/config', { method: 'PUT', body: { fioOptionsByCity: { 'Москва': ['Иван Иванов'], 'Санкт-Петербург': ['Петр Петров'], 'Сочи': [] }, categoryOptions: ['NRP'] } });
+    assert.strictEqual(res.status, 200);
+    assert.deepStrictEqual(res.data.config.cityOptions, ['Москва', 'Санкт-Петербург', 'Сочи']);
+    assert.ok(auditLogs.some((log) => log.entityType === 'report_form_config' && log.action === 'update'));
 
     res = await request(baseUrl, '/api/report-form/submissions/1/status', { method: 'PATCH', body: { status: 'in_progress' } });
     assert.strictEqual(res.status, 200);
@@ -177,7 +189,46 @@ async function requestText(baseUrl, route, options = {}) {
     res = await request(baseUrl, '/api/report-form/submissions/1/status', { method: 'PATCH', body: { status: 'bad' } });
     assert.strictEqual(res.status, 400);
 
+    const wrongCityFioForm = new FormData();
+    wrongCityFioForm.append('city', 'Санкт-Петербург');
+    wrongCityFioForm.append('fio', 'Иван Иванов');
+    wrongCityFioForm.append('machineNumber', 'B-003');
+    wrongCityFioForm.append('category', 'NRP');
+    wrongCityFioForm.append('online', 'Да');
+    wrongCityFioForm.append('photos', new Blob(['fake png'], { type: 'image/png' }), 'photo.png');
+    res = await request(baseUrl, '/api/public/report-form/submit', { method: 'POST', body: wrongCityFioForm, headers: { 'x-forwarded-for': '198.51.100.2' } });
+    assert.strictEqual(res.status, 400);
+    assert.match(res.data.error, /ФИО не относится/);
+    assert.ok(auditLogs.some((log) => log.entityType === 'report_form_public_submit' && log.action === 'validation_error' && log.after.reason === 'fio_city_mismatch'));
+
+    const invalidCategoryForm = new FormData();
+    invalidCategoryForm.append('city', 'Москва');
+    invalidCategoryForm.append('fio', 'Иван Иванов');
+    invalidCategoryForm.append('machineNumber', 'A-002');
+    invalidCategoryForm.append('category', 'Чужая категория');
+    invalidCategoryForm.append('online', 'Да');
+    invalidCategoryForm.append('photos', new Blob(['fake png'], { type: 'image/png' }), 'photo.png');
+    res = await request(baseUrl, '/api/public/report-form/submit', { method: 'POST', body: invalidCategoryForm, headers: { 'x-forwarded-for': '198.51.100.3' } });
+    assert.strictEqual(res.status, 400);
+    assert.match(res.data.error, /Некорректная категория/);
+    assert.ok(auditLogs.some((log) => log.entityType === 'report_form_public_submit' && log.action === 'validation_error' && log.after.reason === 'invalid_category'));
+
+    const validSubmitForm = new FormData();
+    validSubmitForm.append('city', ' мск ');
+    validSubmitForm.append('fio', ' Иван Иванов ');
+    validSubmitForm.append('machineNumber', ' A-099 ');
+    validSubmitForm.append('category', ' NRP ');
+    validSubmitForm.append('online', 'Да');
+    validSubmitForm.append('description', ' trim check ');
+    validSubmitForm.append('photos', new Blob(['fake png'], { type: 'image/png' }), 'photo.png');
+    res = await request(baseUrl, '/api/public/report-form/submit', { method: 'POST', body: validSubmitForm, headers: { 'x-forwarded-for': '198.51.100.4' } });
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.data.city, 'Москва');
+    assert.ok(auditLogs.some((log) => log.entityType === 'report_form_public_submit' && log.action === 'accepted' && log.after.city === 'Москва' && log.after.machineNumber === 'A-099'));
+    assert.ok(submissions.some((item) => item.machineNumber === 'A-099' && item.formListsSnapshot.selectedCity === 'Москва' && item.formListsSnapshot.selectedCategory === 'NRP'));
+
     const invalidFileForm = new FormData();
+    invalidFileForm.append('city', 'Москва');
     invalidFileForm.append('fio', 'Иван Иванов');
     invalidFileForm.append('machineNumber', 'A-001');
     invalidFileForm.append('category', 'NRP');
