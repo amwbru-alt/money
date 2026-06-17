@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { parseCsvFileCached } = require('./csvService');
+const { parseCsvFileCached, csvEscape } = require('./csvService');
 const { listPolygonFiles, readPolygon, pointInPolygonGeometry } = require('./heatmapService');
 const { getPool } = require('./db');
 const { pickLatestVendingsFile } = require('./vendingsFileService');
@@ -154,6 +154,89 @@ function isExcludedStatus(value) {
   return normalizeText(value).toLowerCase() === 'not_responding';
 }
 
+function normalizeNrpDisplayNumbers(nrpDisplayNumbers) {
+  if (!nrpDisplayNumbers) return null;
+  const values = nrpDisplayNumbers instanceof Set ? Array.from(nrpDisplayNumbers) : Array.isArray(nrpDisplayNumbers) ? nrpDisplayNumbers : [];
+  return new Set(values.map((value) => normalizeText(value)).filter(Boolean));
+}
+
+function applyNrpNotRespondingScope(rows = [], nrpDisplayNumbers = null, now = new Date()) {
+  const nrpNumbers = normalizeNrpDisplayNumbers(nrpDisplayNumbers);
+  if (!nrpNumbers) return rows;
+  return rows.map((row) => {
+    const scopedRow = { ...row, nrpScopeApplied: true };
+    if (!isExcludedStatus(row.status)) return scopedRow;
+    if (nrpNumbers.has(normalizeText(row.displayNumber))) return { ...scopedRow, isNrpNotResponding: true };
+    if (row.isOfflineOver24h === true) return scopedRow;
+    return { ...scopedRow, originalStatus: row.status, isTransientNotResponding: true };
+  });
+}
+
+
+function notRespondingSourceStats(rows = [], nrpDisplayNumbers = null) {
+  const nrpNumbers = normalizeNrpDisplayNumbers(nrpDisplayNumbers);
+  const stats = { inNrp: 0, over24WithoutNrp: 0, hiddenUnder24WithoutNrp: 0 };
+  if (!nrpNumbers) return stats;
+  rows.forEach((row) => {
+    if (!isExcludedStatus(row.originalStatus || row.status)) return;
+    if (nrpNumbers.has(normalizeText(row.displayNumber))) stats.inNrp += 1;
+    else if (row.isOfflineOver24h === true) stats.over24WithoutNrp += 1;
+    else stats.hiddenUnder24WithoutNrp += 1;
+  });
+  return stats;
+}
+
+
+function nrpPolygonScopeStats(rows = [], polygons = [], selectedPolygon = null, nrpDisplayNumbers = null) {
+  const nrpNumbers = normalizeNrpDisplayNumbers(nrpDisplayNumbers);
+  const stats = {
+    activeOnSite: nrpNumbers ? nrpNumbers.size : 0,
+    matchedVendings: 0,
+    selectedPolygon: selectedPolygon?.name || '',
+    matchedSelectedPolygon: 0,
+    excludedFromSelectedPolygon: 0,
+    outsideSelectedPolygon: 0,
+    notInVendings: 0,
+    polygons: []
+  };
+  if (!nrpNumbers) return stats;
+
+  const matchedNumbers = new Set();
+  const polygonStats = new Map((polygons || []).map((polygon) => [polygon.name, { polygon: polygon.name, matched: 0, excludedFromStats: 0 }]));
+  rows.forEach((row) => {
+    const displayNumber = normalizeText(row.displayNumber);
+    if (!displayNumber || !nrpNumbers.has(displayNumber)) return;
+    matchedNumbers.add(displayNumber);
+    const matchedPolygons = Number.isFinite(row.lat) && Number.isFinite(row.lon)
+      ? (polygons || []).filter((polygon) => pointInPolygonGeometry(row.lon, row.lat, polygon.geometry))
+      : [];
+    matchedPolygons.forEach((polygon) => {
+      const bucket = polygonStats.get(polygon.name);
+      if (!bucket) return;
+      bucket.matched += 1;
+      if (shouldHideNotRespondingFromPolygonStats(row)) bucket.excludedFromStats += 1;
+    });
+    const inSelectedPolygon = !selectedPolygon || matchedPolygons.some((polygon) => polygon.name === selectedPolygon.name);
+    if (inSelectedPolygon) {
+      stats.matchedSelectedPolygon += 1;
+      if (shouldHideNotRespondingFromPolygonStats(row)) stats.excludedFromSelectedPolygon += 1;
+    } else {
+      stats.outsideSelectedPolygon += 1;
+    }
+  });
+  stats.matchedVendings = matchedNumbers.size;
+  stats.notInVendings = Math.max(0, nrpNumbers.size - matchedNumbers.size);
+  stats.polygons = Array.from(polygonStats.values()).sort((a, b) => a.polygon.localeCompare(b.polygon, 'ru'));
+  return stats;
+}
+
+
+function shouldHideNotRespondingFromPolygonStats(row) {
+  if (!isExcludedStatus(row.status)) return false;
+  if (row.nrpScopeApplied) return row.isNrpNotResponding === true;
+  return true;
+}
+
 function normalizeKeywordText(value) {
   return normalizeText(value)
     .toLowerCase()
@@ -201,6 +284,10 @@ function isHiddenLocation(placeName) {
   return normalizeText(placeName).startsWith('@');
 }
 
+function isTruthyHidden(value) {
+  return /^(true|1|yes|да)$/i.test(normalizeText(value));
+}
+
 function parseVendingsForPolygonStats(filePath, { now = new Date() } = {}) {
   const parsed = parseCsvFileCached(filePath, { headers: true });
   const headers = parsed.headers || [];
@@ -217,6 +304,7 @@ function parseVendingsForPolygonStats(filePath, { now = new Date() } = {}) {
   const freeIdx = findHeaderIndex(headers, [/freecellscount/, /free cells count/, /пуст.*ячеек/, /свободн.*ячеек/, /free.*cell/], 5);
   const dustIdx = findHeaderIndex(headers, [/запыл/, /dust/, /fill.*percent/, /filled.*percent/, /occupancy.*percent/, /процент.*заполн/], -1);
   const disconnectionsIdx = findHeaderIndex(headers, [/^disconnections$/, /отключ/, /disconnect/], -1);
+  const hiddenIdx = findHeaderIndex(headers, [/^hidden$/, /скрыт/], -1);
 
   return rows.map((row) => {
     const cells = row.values || [];
@@ -227,6 +315,7 @@ function parseVendingsForPolygonStats(filePath, { now = new Date() } = {}) {
     const dustPercent = calculateDustPercent(totalCells, freeCells, dustIdx >= 0 ? cells[dustIdx] : '');
     return {
       rawText: cells.map(normalizeText).join(' '),
+      rawValues: headers.map((_, index) => normalizeText(cells[index])),
       displayNumber: normalizeText(cells[displayIdx]),
       placeName: normalizeText(cells[placeIdx]),
       address: addressIdx >= 0 ? normalizeText(cells[addressIdx]) : '',
@@ -242,12 +331,13 @@ function parseVendingsForPolygonStats(filePath, { now = new Date() } = {}) {
       isFull: Number.isFinite(dustPercent) && dustPercent === 100,
       offlineSince: offline.offlineSince,
       offlineHours: offline.offlineHours,
-      isOfflineOver24h: offline.isOfflineOver24h
+      isOfflineOver24h: offline.isOfflineOver24h,
+      isHiddenInVendings: hiddenIdx >= 0 ? isTruthyHidden(cells[hiddenIdx]) : false
     };
   });
 }
 
-function buildPolygonStats({ polygon = '', dataDir = DEFAULT_DATA_DIR, polygonsDir = DEFAULT_POLYGONS_DIR, city = '', includeMachines = true, now = new Date(), machinesLimit = 1000 } = {}) {
+function buildPolygonStats({ polygon = '', dataDir = DEFAULT_DATA_DIR, polygonsDir = DEFAULT_POLYGONS_DIR, city = '', includeMachines = true, now = new Date(), machinesLimit = 1000, nrpDisplayNumbers = null } = {}) {
   dataDir = resolveCityDataDir(dataDir, city);
   polygonsDir = resolveCityPolygonsDir(polygonsDir, dataDir, city);
   const resolvedCity = resolveCity(city || 'Москва');
@@ -257,32 +347,39 @@ function buildPolygonStats({ polygon = '', dataDir = DEFAULT_DATA_DIR, polygonsD
   if (polygon && !selectedPolygon) throw new Error('Полигон не найден');
   const polygonNames = listPolygonFiles(polygonsDir);
   const allPolygons = polygonNames.map((name) => readPolygon(name, polygonsDir)).filter(Boolean);
-  const rows = parseVendingsForPolygonStats(vendings.fullPath, { now });
+  const rows = applyNrpNotRespondingScope(parseVendingsForPolygonStats(vendings.fullPath, { now }), nrpDisplayNumbers, now);
+  const selectedPolygonRows = selectedPolygon
+    ? rows.filter((row) => Number.isFinite(row.lat) && Number.isFinite(row.lon) && pointInPolygonGeometry(row.lon, row.lat, selectedPolygon.geometry))
+    : rows;
+  const notRespondingSources = notRespondingSourceStats(selectedPolygonRows, nrpDisplayNumbers);
+  const nrpPolygonScope = nrpPolygonScopeStats(rows, allPolygons, selectedPolygon, nrpDisplayNumbers);
   const excluded = { vendingType: 0, machinePrefix: 0, taxi: 0, webArena: 0, notResponding: 0, hiddenLocation: 0, invalidCoordinates: 0, outsidePolygon: 0 };
   const availabilityMachines = [];
   const machines = [];
   const viewMachines = [];
-  const polygonBuckets = new Map(allPolygons.map((item) => [item.name, { polygon: item.name, availabilityMachines: [], machines: [] }]));
+  const polygonBuckets = new Map(allPolygons.map((item) => [item.name, { polygon: item.name, sourceRows: [], availabilityMachines: [], machines: [] }]));
   const addToPolygonBucket = (row) => {
     const matched = allPolygons.find((item) => pointInPolygonGeometry(row.lon, row.lat, item.geometry));
     if (!matched) return;
     const bucket = polygonBuckets.get(matched.name);
+    bucket.sourceRows.push(row);
     if (!isAvailabilityExcludedLocation(row)) bucket.availabilityMachines.push(row);
-    if (!isExcludedStatus(row.status)) bucket.machines.push(row);
+    if (!shouldHideNotRespondingFromPolygonStats(row)) bucket.machines.push(row);
   };
 
   rows.forEach((row) => {
     if (!row.displayNumber) return;
+    if (row.isTransientNotResponding) return;
     if (isExcludedVendingType(row.vendingType)) { excluded.vendingType += 1; return; }
     if (isExcludedMachine(row)) { excluded.machinePrefix += 1; return; }
     if (isTaxiMachine(row)) { excluded.taxi += 1; return; }
-    if (isHiddenLocation(row.placeName)) { excluded.hiddenLocation += 1; return; }
+    if (isHiddenLocation(row.placeName) || row.isHiddenInVendings) { excluded.hiddenLocation += 1; return; }
     if (!Number.isFinite(row.lat) || !Number.isFinite(row.lon)) { excluded.invalidCoordinates += 1; return; }
     addToPolygonBucket(row);
     if (selectedPolygon && !pointInPolygonGeometry(row.lon, row.lat, selectedPolygon.geometry)) { excluded.outsidePolygon += 1; return; }
     viewMachines.push(row);
     if (isAvailabilityExcludedLocation(row)) excluded.webArena += 1; else availabilityMachines.push(row);
-    if (isExcludedStatus(row.status)) { excluded.notResponding += 1; return; }
+    if (shouldHideNotRespondingFromPolygonStats(row)) { excluded.notResponding += 1; return; }
     machines.push(row);
   });
 
@@ -316,7 +413,8 @@ function buildPolygonStats({ polygon = '', dataDir = DEFAULT_DATA_DIR, polygonsD
         emptyPercent: percent(bucketEmpty, bucketTotal),
         full: bucketFull,
         fullPercent: percent(bucketFull, bucketTotal),
-        critical: bucketEmpty + bucketFull + bucketNotResponding
+        critical: bucketEmpty + bucketFull + bucketNotResponding,
+        notRespondingSources: notRespondingSourceStats(bucket.sourceRows, nrpDisplayNumbers)
       }
     };
   }).sort((a, b) => a.polygon.localeCompare(b.polygon, 'ru'));
@@ -346,7 +444,9 @@ function buildPolygonStats({ polygon = '', dataDir = DEFAULT_DATA_DIR, polygonsD
       emptyPercent: percent(empty, total),
       full,
       fullPercent: percent(full, total),
-      excluded
+      excluded,
+      notRespondingSources,
+      nrpPolygonScope
     }
   };
   if (!includeMachines) return result;
@@ -371,6 +471,64 @@ function buildPolygonStats({ polygon = '', dataDir = DEFAULT_DATA_DIR, polygonsD
   return result;
 }
 
+
+
+
+function excludedMachineEntries({ rows = [], selectedPolygon = null } = {}) {
+  const entries = [];
+  const inSelectedPolygon = (row) => !selectedPolygon || (Number.isFinite(row.lat) && Number.isFinite(row.lon) && pointInPolygonGeometry(row.lon, row.lat, selectedPolygon.geometry));
+  rows.forEach((row) => {
+    if (!row.displayNumber) return;
+    if (row.isTransientNotResponding) return;
+    if (isExcludedVendingType(row.vendingType)) { entries.push({ reason: 'VendingType', row }); return; }
+    if (isExcludedMachine(row)) { entries.push({ reason: EXCLUDED_MACHINE_PREFIX_LABEL, row }); return; }
+    if (isTaxiMachine(row)) { entries.push({ reason: 'Такси', row }); return; }
+    if (isHiddenLocation(row.placeName) || row.isHiddenInVendings) { entries.push({ reason: isHiddenLocation(row.placeName) ? '@' : 'Hidden=true', row }); return; }
+    if (!inSelectedPolygon(row)) return;
+    const reasons = [];
+    if (isAvailabilityExcludedLocation(row)) reasons.push('ВЭБ Арена из доступности');
+    if (shouldHideNotRespondingFromPolygonStats(row)) reasons.push('not_responding');
+    if (reasons.length) entries.push({ reason: reasons.join(' + '), row });
+  });
+  return entries;
+}
+
+function buildExcludedMachinesExport({ polygon = '', dataDir = DEFAULT_DATA_DIR, polygonsDir = DEFAULT_POLYGONS_DIR, city = '', now = new Date(), nrpDisplayNumbers = null } = {}) {
+  dataDir = resolveCityDataDir(dataDir, city);
+  polygonsDir = resolveCityPolygonsDir(polygonsDir, dataDir, city);
+  const resolvedCity = resolveCity(city || 'Москва');
+  const vendings = pickVendingsFile(dataDir);
+  if (!vendings || !fs.existsSync(vendings.fullPath)) throw new Error('Файл vendings*.csv не найден в /data');
+  const selectedPolygon = readPolygon(polygon, polygonsDir);
+  if (polygon && !selectedPolygon) throw new Error('Полигон не найден');
+  const parsed = parseCsvFileCached(vendings.fullPath, { headers: true });
+  const sourceRows = applyNrpNotRespondingScope(parseVendingsForPolygonStats(vendings.fullPath, { now }), nrpDisplayNumbers, now);
+  const entries = excludedMachineEntries({ rows: sourceRows, selectedPolygon });
+  const headers = ['applied_city_scope', 'applied_city_filter', 'excluded_reason', ...parsed.headers];
+  const csvRows = [headers, ...entries.map((entry) => [resolvedCity, resolvedCity, entry.reason, ...entry.row.rawValues])];
+  return {
+    city: resolvedCity,
+    vendingsFile: vendings.name,
+    selectedPolygon: selectedPolygon?.name || '',
+    count: entries.length,
+    headers,
+    rows: entries.map((entry) => ({ reason: entry.reason, values: entry.row.rawValues })),
+    csv: csvRows.map((row) => row.map((cell) => csvEscape(cell, ';')).join(';')).join('\n')
+  };
+}
+
+function buildHiddenMachinesExport(options = {}) {
+  const exportData = buildExcludedMachinesExport(options);
+  const header = exportData.headers;
+  const reasonIndex = header.indexOf('excluded_reason');
+  const hiddenRows = exportData.rows.filter((entry) => entry.reason === '@' || entry.reason === 'Hidden=true');
+  const csvRows = [header, ...hiddenRows.map((entry) => {
+    const row = [exportData.city, exportData.city, entry.reason, ...entry.values];
+    if (reasonIndex >= 0) row[reasonIndex] = entry.reason;
+    return row;
+  })];
+  return { ...exportData, count: hiddenRows.length, rows: hiddenRows, csv: csvRows.map((row) => row.map((cell) => csvEscape(cell, ';')).join(';')).join('\n') };
+}
 
 
 function monthKey(date = new Date()) {
@@ -813,6 +971,8 @@ module.exports = {
   EXCLUDED_TAXI_KEYWORDS,
   EXCLUDED_AVAILABILITY_KEYWORDS,
   buildPolygonStats,
+  buildHiddenMachinesExport,
+  buildExcludedMachinesExport,
   buildPolygonStatsSnapshot,
   buildPolygonStatsHistoryView,
   recordPolygonStatsSnapshot,
@@ -830,6 +990,8 @@ module.exports = {
   readPolygonStatsMonthlyAverageFromDb,
 
   parseVendingsForPolygonStats,
+  applyNrpNotRespondingScope,
+  notRespondingSourceStats,
   offlineInfo,
   polygonStatsCityCode,
   resolveCityDataDir,
