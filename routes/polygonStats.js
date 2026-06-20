@@ -4,6 +4,7 @@ const authService = require('../services/authService');
 const canAccessCity = authService.canAccessCity || (() => true);
 const cityScopeForQuery = authService.cityScopeForQuery || (() => []);
 const { listCities, resolveCity } = require('../services/cityDirectory');
+const { cityMeta } = require('../services/cityMeta');
 
 const polygonStatsService = require('../services/polygonStatsService');
 const {
@@ -43,14 +44,10 @@ function requestedCity(req) {
   return requested;
 }
 
-function cityScopeLabel(scope = []) {
-  return Array.isArray(scope) && scope.length ? scope.join(', ') : 'Все доступные города';
-}
-
 function polygonStatsCityMeta(req) {
   const scope = requestedCities(req);
   const cityFilter = req.query.city || req.body?.city ? requestedCity(req) : '';
-  return { cityScope: scope, cityScopeLabel: cityFilter || cityScopeLabel(scope), cityFilter };
+  return cityMeta({ scope, cityFilter, allCitiesLabel: 'Все доступные города' });
 }
 
 function requestedCities(req) {
@@ -104,12 +101,8 @@ function publicState(item) {
   return 'partial';
 }
 
-function publicMachineMatchesState(item, state) {
-  if (state === 'empty') return item.isEmpty;
-  if (state === 'full') return item.isFull;
-  if (state === 'offline') return item.status === 'not_responding' && item.isOfflineOver24h === true;
-  if (state === 'problem') return item.isEmpty || item.isFull || (item.status === 'not_responding' && item.isOfflineOver24h === true);
-  return true;
+function publicMachineMatchesState(item, _state) {
+  return item.status === 'not_responding' && item.isOfflineOver24h === true;
 }
 
 function publicMapPolygon(polygonsDir) {
@@ -120,10 +113,14 @@ function publicMapPolygon(polygonsDir) {
 }
 
 
-async function activeNrpDisplayNumbers() {
+async function activeNrpDisplayNumbers(cityScope = []) {
   try {
+    const scopedCities = new Set((Array.isArray(cityScope) ? cityScope : [cityScope]).map((city) => resolveCity(city)).filter(Boolean));
     const records = await nrpRepository.listActiveRecords({ sorted: false });
-    return new Set((records || []).map((record) => String(record.displayNumber || '').trim()).filter(Boolean));
+    return new Set((records || [])
+      .filter((record) => !scopedCities.size || !record.city || scopedCities.has(resolveCity(record.city || '')))
+      .map((record) => String(record.displayNumber || '').trim())
+      .filter(Boolean));
   } catch (error) {
     console.error('Polygon stats NRP lookup failed:', error.message);
     return new Set();
@@ -149,9 +146,13 @@ function publicMachinePayload(item) {
   };
 }
 
+function normalizePublicMapState(_state) {
+  return 'offline';
+}
+
 function publicMapCacheKey(req, state) {
   return JSON.stringify({
-    state,
+    state: normalizePublicMapState(state),
     city: requestedCity(req),
     dataDir: req.app.locals.polygonStatsDataDir || '',
     polygonsDir: req.app.locals.polygonStatsPolygonsDir || '',
@@ -189,8 +190,9 @@ function writePublicMapCache(key, payload, now = Date.now()) {
 }
 
 async function buildPublicMapPayload(req, state) {
+  const normalizedState = normalizePublicMapState(state);
   const cityConfig = cityOptions(req);
-  const nrpNumbers = await activeNrpDisplayNumbers();
+  const nrpNumbers = await activeNrpDisplayNumbers([cityConfig.city]);
   const data = buildPolygonStats({
     polygon: publicMapPolygon(cityConfig.polygonsDir),
     city: cityConfig.city,
@@ -203,13 +205,20 @@ async function buildPublicMapPayload(req, state) {
   const machines = (data.machines || [])
     .filter((item) => Number.isFinite(Number(item.lat)) && Number.isFinite(Number(item.lon)))
     .filter((item) => !nrpNumbers.has(String(item.displayNumber || '').trim()))
-    .filter((item) => publicMachineMatchesState(item, state))
+    .filter((item) => publicMachineMatchesState(item, normalizedState))
     .map(publicMachinePayload);
   return {
     success: true,
     vendingsFile: data.vendingsFile,
     selectedPolygon: data.selectedPolygon,
-    excludedNrpCount: (data.machines || []).filter((item) => nrpNumbers.has(String(item.displayNumber || '').trim())).length,
+    excludedNrpCount: Number(data.stats?.nrpInfo?.inDbNotResponding || data.stats?.excluded?.notResponding || 0),
+    mapInfo: {
+      state: normalizedState,
+      visibleOfflineOver24hWithoutNrp: machines.length,
+      hiddenInNrp: Number(data.stats?.nrpInfo?.inDbNotResponding || 0),
+      offlineOver24hInNrp: Number(data.stats?.nrpInfo?.offlineOver24hInDb || 0),
+      offlineUnder24h: Number(data.stats?.nrpInfo?.offlineUnder24h || 0)
+    },
     count: machines.length,
     machines
   };
@@ -224,6 +233,10 @@ function emptyNotRespondingSources() {
   return { inNrp: 0, over24WithoutNrp: 0, hiddenUnder24WithoutNrp: 0 };
 }
 
+function emptyNrpInfo() {
+  return { totalNotRespondingOnPolygon: 0, inDbOnPolygon: 0, inDbNotResponding: 0, offlineOver24h: 0, offlineOver24hInDb: 0, offlineUnder24h: 0, onlineInDb: 0, onlineInDbNumbers: [] };
+}
+
 function combineStats(rows) {
   const stats = rows.reduce((acc, item) => {
     const source = item?.stats || {};
@@ -235,11 +248,15 @@ function combineStats(rows) {
     acc.full += Number(source.full || 0);
     Object.keys(acc.excluded).forEach((key) => { acc.excluded[key] += Number(source.excluded?.[key] || 0); });
     Object.keys(acc.notRespondingSources).forEach((key) => { acc.notRespondingSources[key] += Number(source.notRespondingSources?.[key] || 0); });
+    Object.keys(acc.nrpInfo).filter((key) => key !== 'onlineInDbNumbers').forEach((key) => { acc.nrpInfo[key] += Number(source.nrpInfo?.[key] || 0); });
+    acc.nrpInfo.onlineInDbNumbers.push(...(source.nrpInfo?.onlineInDbNumbers || []).map((number) => String(number || '')).filter(Boolean));
     return acc;
-  }, { total: 0, online: 0, notResponding: 0, availabilityTotal: 0, availabilityPercent: 0, empty: 0, emptyPercent: 0, full: 0, fullPercent: 0, excluded: emptyExcluded(), notRespondingSources: emptyNotRespondingSources() });
+  }, { total: 0, online: 0, notResponding: 0, availabilityTotal: 0, availabilityPercent: 0, empty: 0, emptyPercent: 0, full: 0, fullPercent: 0, excluded: emptyExcluded(), notRespondingSources: emptyNotRespondingSources(), nrpInfo: emptyNrpInfo() });
   stats.availabilityPercent = stats.availabilityTotal ? Number(((stats.online / stats.availabilityTotal) * 100).toFixed(2)) : 0;
   stats.emptyPercent = stats.total ? Number(((stats.empty / stats.total) * 100).toFixed(2)) : 0;
   stats.fullPercent = stats.total ? Number(((stats.full / stats.total) * 100).toFixed(2)) : 0;
+  stats.nrpInfo.onlineInDbNumbers = Array.from(new Set(stats.nrpInfo.onlineInDbNumbers)).sort((a, b) => a.localeCompare(b, 'ru'));
+  stats.nrpInfo.onlineInDb = stats.nrpInfo.onlineInDbNumbers.length;
   return stats;
 }
 
@@ -266,9 +283,9 @@ function combinePolygonStats(results) {
 }
 
 async function buildStatsForRequest(req, { includeMachines = false } = {}) {
-  const nrpDisplayNumbers = await activeNrpDisplayNumbers();
   const polygon = String(req.query.polygon || '');
-  const results = requestedCityConfigs(req).map((config) => {
+  const results = await Promise.all(requestedCityConfigs(req).map(async (config) => {
+    const nrpDisplayNumbers = await activeNrpDisplayNumbers([config.city]);
     try {
       return buildPolygonStats({ polygon, ...config, includeMachines, nrpDisplayNumbers });
     } catch (error) {
@@ -276,7 +293,7 @@ async function buildStatsForRequest(req, { includeMachines = false } = {}) {
       if (polygon && !req.query.city && /Полигон не найден/i.test(error.message)) return null;
       throw error;
     }
-  }).filter(Boolean);
+  })).then((items) => items.filter(Boolean));
   if (!results.length) {
     const error = new Error('Полигон не найден');
     error.status = 404;
@@ -317,9 +334,9 @@ function excludedExportFileName(req) {
 
 
 async function buildExcludedExportsForRequest(req, builder) {
-  const nrpDisplayNumbers = await activeNrpDisplayNumbers();
   const polygon = String(req.query.polygon || '');
-  const exports = requestedCityConfigs(req).map((config) => {
+  const exports = await Promise.all(requestedCityConfigs(req).map(async (config) => {
+    const nrpDisplayNumbers = await activeNrpDisplayNumbers([config.city]);
     try {
       return builder({ polygon, ...config, nrpDisplayNumbers });
     } catch (error) {
@@ -327,7 +344,7 @@ async function buildExcludedExportsForRequest(req, builder) {
       if (polygon && !req.query.city && /Полигон не найден/i.test(error.message)) return null;
       throw error;
     }
-  }).filter(Boolean);
+  })).then((items) => items.filter(Boolean));
   if (!exports.length) {
     const error = new Error('Файл vendings*.csv не найден для доступных городов');
     error.status = 404;

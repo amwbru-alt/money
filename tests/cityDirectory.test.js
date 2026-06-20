@@ -1,5 +1,8 @@
 const assert = require('assert');
-const { listCities, normalizeCityName, normalizeCityScope, cityKey } = require('../services/cityDirectory');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { listCities, addCity, updateCity, setCityActive, clearCityDirectoryCache, normalizeCityName, normalizeCityScope, cityKey } = require('../services/cityDirectory');
 
 assert.ok(listCities().some((city) => city.name === 'Москва'));
 assert.ok(listCities().some((city) => city.name === 'Санкт-Петербург'));
@@ -16,5 +19,33 @@ assert.deepStrictEqual(normalizeCityScope(['мск', 'Москва', 'Питер
 assert.strictEqual(cityKey('Москва г.'), cityKey('Москва'));
 assert.strictEqual(cityKey('Московская область'), cityKey('Москва'));
 assert.strictEqual(cityKey('Sochi'), cityKey('Сочи'));
+const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'city-directory-'));
+const cityFile = path.join(tempDir, 'cities.json');
+const added = addCity({ name: 'Казань', key: 'kazan', aliases: ['казань', 'kzn'] }, { filePath: cityFile });
+assert.strictEqual(added.name, 'Казань');
+assert.strictEqual(added.folderCode, 'kazan');
+assert.strictEqual(added.timezone, 'Europe/Moscow');
+assert.deepStrictEqual(added.modules, {});
+assert.ok(added.createdAt);
+assert.strictEqual(added.updatedAt, added.createdAt);
+assert.ok(listCities({ filePath: cityFile }).some((city) => city.name === 'Казань'));
+const updated = updateCity('kazan', { aliases: ['казань', 'kzn', 'kazan-city'], timezone: 'Europe/Samara', modules: { polygonStats: true }, updatedBy: 'admin' }, { filePath: cityFile });
+assert.strictEqual(updated.timezone, 'Europe/Samara');
+assert.strictEqual(updated.modules.polygonStats, true);
+assert.strictEqual(updated.updatedBy, 'admin');
+assert.ok(updated.aliases.includes('kazan-city'));
+const disabled = setCityActive('kazan', false, { filePath: cityFile, updatedBy: 'admin' });
+assert.strictEqual(disabled.isActive, false);
+const cityDataDir = path.join(tempDir, 'data');
+fs.mkdirSync(path.join(cityDataDir, 'kazan'), { recursive: true });
+assert.strictEqual(updateCity('kazan', { folderCode: 'kazan-new' }, { filePath: cityFile, dataDir: cityDataDir }).folderCode, 'kazan-new');
+fs.mkdirSync(path.join(cityDataDir, 'kazan-new'), { recursive: true });
+fs.writeFileSync(path.join(cityDataDir, 'kazan-new', 'vendings.csv'), 'DisplayNumber\n1\n');
+assert.throws(() => updateCity('kazan-new', { folderCode: 'kazan-final' }, { filePath: cityFile, dataDir: cityDataDir }), /Нельзя менять код папки/);
+assert.throws(() => addCity({ name: 'Казань' }, { filePath: cityFile }), /уже есть/);
+fs.writeFileSync(cityFile, JSON.stringify({ cities: [{ name: 'Тула', key: 'tula', folderCode: 'tula-custom', aliases: ['tula'], timezone: 'Europe/Moscow', modules: { polygonStats: true } }] }));
+clearCityDirectoryCache(cityFile);
+assert.ok(listCities({ filePath: cityFile }).some((city) => city.name === 'Тула' && city.folderCode === 'tula-custom' && city.modules.polygonStats === true));
+assert.ok(!listCities({ filePath: cityFile }).some((city) => city.name === 'Казань'));
 
 console.log('cityDirectory.test.js passed');

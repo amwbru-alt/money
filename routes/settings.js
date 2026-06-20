@@ -1,11 +1,16 @@
 const express = require('express');
+const fs = require('fs');
+const multer = require('multer');
+const path = require('path');
 const { listUsers, createUser, updateUser, canManageUsers, ROLES, PERMISSIONS, ROLE_PERMISSIONS } = require('../services/authService');
 const { getSalarySettings, updateSalarySettings } = require('../services/salarySettings');
 const { listAuditLogs, logAudit } = require('../services/auditService');
 const { MODULES } = require('../config/modules');
 const { validateUserPayload } = require('../services/requestValidation');
-const { listCities } = require('../services/cityDirectory');
-const { listPolygonCityAdmin, assignPolygonToCity, savePolygonForCity } = require('../services/polygonCityService');
+const { listCities, addCity, updateCity, setCityActive } = require('../services/cityDirectory');
+const { listPolygonCityAdmin, assignPolygonToCity, savePolygonForCity, ensureCityPolygonDir, adminCityPolygonDir } = require('../services/polygonCityService');
+
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
 const router = express.Router();
 
@@ -20,15 +25,108 @@ router.use(requireAdmin);
 
 router.get('/users', async (req, res) => {
   try {
-    res.json({ users: await listUsers(), roles: ROLES, permissions: PERMISSIONS, rolePermissions: ROLE_PERMISSIONS, modules: MODULES, cities: listCities() });
+    res.json({ users: await listUsers(), roles: ROLES, permissions: PERMISSIONS, rolePermissions: ROLE_PERMISSIONS, modules: MODULES, cities: settingsCities(req) });
   } catch (error) {
     console.error('❌ Error in GET /api/settings/users:', error.message);
     res.status(500).json({ error: error.message });
   }
 });
 
-router.get('/cities', async (_req, res) => {
-  res.json({ cities: listCities() });
+function settingsCities(req) {
+  return listCities().map((city) => ({
+    ...city,
+    polygonsDir: adminCityPolygonDir(req.app.locals.polygonStatsDataDir, req.app.locals.polygonStatsPolygonsDir, city.name)
+  }));
+}
+
+router.get('/cities', async (req, res) => {
+  res.json({ cities: settingsCities(req) });
+});
+
+router.post('/cities', async (req, res) => {
+  try {
+    const city = addCity(req.body || {}, { createdBy: req.authUser?.login });
+    const polygonsDir = ensureCityPolygonDir(req.app.locals.polygonStatsDataDir, city.name);
+    await logAudit({ entityType: 'city', entityId: city.name, action: 'create', createdBy: req.authUser?.login, after: { ...city, polygonsDir } });
+    res.status(201).json({ success: true, city: { ...city, polygonsDir }, cities: settingsCities(req) });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+function cityByIdentifier(req, identifier = '') {
+  const needle = String(identifier || '').trim().toLowerCase();
+  return settingsCities(req).find((city) => [city.name, city.key, city.folderCode].some((value) => String(value || '').trim().toLowerCase() === needle));
+}
+
+function cityDiagnostics(req, identifier = '') {
+  const city = cityByIdentifier(req, identifier);
+  if (!city) throw new Error('Город не найден');
+  const dataRoot = req.app.locals.polygonStatsDataDir;
+  const dataDir = path.join(dataRoot, city.folderCode);
+  const polygonsDir = adminCityPolygonDir(dataRoot, req.app.locals.polygonStatsPolygonsDir, city.name);
+  const vendingsFiles = fs.existsSync(dataRoot)
+    ? fs.readdirSync(dataRoot).filter((name) => /^vendings(?: \(\d+\))?\.csv$/i.test(name)).sort((a, b) => a.localeCompare(b, 'ru'))
+    : [];
+  const polygonFiles = fs.existsSync(polygonsDir)
+    ? fs.readdirSync(polygonsDir).filter((name) => /\.geojson$/i.test(name)).sort((a, b) => a.localeCompare(b, 'ru'))
+    : [];
+  const warnings = [];
+  if (!fs.existsSync(dataDir)) warnings.push('Папка данных города ещё не создана');
+  if (!polygonFiles.length) warnings.push('Нет GeoJSON-полигонов для города');
+  if (!vendingsFiles.length) warnings.push('Единый vendings.csv не найден в data');
+  return {
+    city,
+    paths: {
+      dataDir,
+      polygonsDir,
+      vendingsDir: dataRoot,
+      historyPath: req.app.locals.polygonStatsHistoryPath,
+      monthlyPath: req.app.locals.polygonStatsMonthlyAveragesPath
+    },
+    files: {
+      dataDirExists: fs.existsSync(dataDir),
+      polygonsDirExists: fs.existsSync(polygonsDir),
+      polygonsCount: polygonFiles.length,
+      polygons: polygonFiles,
+      vendingsExists: vendingsFiles.length > 0,
+      vendingsFiles,
+      historyExists: Boolean(req.app.locals.polygonStatsHistoryPath && fs.existsSync(req.app.locals.polygonStatsHistoryPath)),
+      monthlyExists: Boolean(req.app.locals.polygonStatsMonthlyAveragesPath && fs.existsSync(req.app.locals.polygonStatsMonthlyAveragesPath))
+    },
+    modules: city.modules || {},
+    warnings
+  };
+}
+
+router.get('/cities/:city/diagnostics', async (req, res) => {
+  try {
+    res.json(cityDiagnostics(req, req.params.city));
+  } catch (error) {
+    res.status(404).json({ error: error.message });
+  }
+});
+
+router.put('/cities/:key', async (req, res) => {
+  try {
+    const city = updateCity(req.params.key, { ...(req.body || {}), updatedBy: req.authUser?.login }, { dataDir: req.app.locals.polygonStatsDataDir });
+    const polygonsDir = ensureCityPolygonDir(req.app.locals.polygonStatsDataDir, city.name);
+    await logAudit({ entityType: 'city', entityId: city.name, action: 'update', createdBy: req.authUser?.login, after: { ...city, polygonsDir } });
+    res.json({ success: true, city: { ...city, polygonsDir }, cities: settingsCities(req) });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+router.patch('/cities/:key/status', async (req, res) => {
+  try {
+    const city = setCityActive(req.params.key, req.body?.isActive !== false, { updatedBy: req.authUser?.login });
+    const polygonsDir = adminCityPolygonDir(req.app.locals.polygonStatsDataDir, req.app.locals.polygonStatsPolygonsDir, city.name);
+    await logAudit({ entityType: 'city', entityId: city.name, action: city.isActive ? 'enable' : 'disable', createdBy: req.authUser?.login, after: { ...city, polygonsDir } });
+    res.json({ success: true, city: { ...city, polygonsDir }, cities: settingsCities(req) });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
 });
 
 
@@ -61,6 +159,22 @@ router.post('/polygon-cities', async (req, res) => {
   try {
     const result = savePolygonForCity({ ...(req.body || {}), dataDir: req.app.locals.polygonStatsDataDir });
     await logAudit({ entityType: 'polygon_city', entityId: result.polygon, action: 'create', createdBy: req.authUser?.login, after: result });
+    res.status(201).json({ success: true, result });
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+router.post('/polygon-cities/upload', upload.single('geojsonFile'), async (req, res) => {
+  try {
+    if (!req.file?.buffer) throw new Error('Прикрепите GeoJSON файл');
+    const result = savePolygonForCity({
+      name: req.body?.name || req.file.originalname,
+      city: req.body?.city,
+      geojson: req.file.buffer.toString('utf8'),
+      dataDir: req.app.locals.polygonStatsDataDir
+    });
+    await logAudit({ entityType: 'polygon_city', entityId: result.polygon, action: 'upload', createdBy: req.authUser?.login, after: result });
     res.status(201).json({ success: true, result });
   } catch (error) {
     res.status(400).json({ error: error.message });
