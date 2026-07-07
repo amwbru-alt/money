@@ -459,23 +459,28 @@ async function buildPublicMapPayload(req, state) {
     machinesLimit: 0,
     nrpDisplayNumbers: nrpNumbers
   });
-  const machines = (data.machines || [])
+  const matchingMachines = (data.machines || [])
     .filter((item) => Number.isFinite(Number(item.lat)) && Number.isFinite(Number(item.lon)))
-    .filter((item) => !['offline', 'problem'].includes(normalizedState) || !publicNrpNumberMatches(nrpNumbers, item.displayNumber))
     .filter((item) => publicMachineMatchesState(item, normalizedState))
     .map(publicMachinePayload);
+  const hiddenInNrp = normalizedState === 'offline' ? matchingMachines.filter((item) => publicNrpNumberMatches(nrpNumbers, item.displayNumber)).length : 0;
+  const machines = normalizedState === 'offline'
+    ? matchingMachines.filter((item) => !publicNrpNumberMatches(nrpNumbers, item.displayNumber))
+    : matchingMachines;
   return {
     success: true,
     city: cityConfig.city,
     vendingsFile: data.vendingsFile,
     selectedPolygon: data.selectedPolygon,
-    excludedNrpCount: Number(data.stats?.nrpInfo?.inDbNotResponding || data.stats?.excluded?.notResponding || 0),
+    excludedNrpCount: hiddenInNrp || Number(data.stats?.nrpInfo?.inDbNotResponding || data.stats?.excluded?.notResponding || 0),
     stats: data.stats,
     mapInfo: {
       state: normalizedState,
+      visibleOfflineOver24h: machines.length,
       visibleOfflineOver24hWithoutNrp: machines.length,
-      hiddenInNrp: Number(data.stats?.nrpInfo?.inDbNotResponding || 0),
-      offlineOver24hInNrp: Number(data.stats?.nrpInfo?.offlineOver24hInDb || 0),
+      inNrp: 0,
+      hiddenInNrp,
+      offlineOver24hInNrp: hiddenInNrp,
       offlineUnder24h: Number(data.stats?.nrpInfo?.offlineUnder24h || 0)
     },
     count: machines.length,
@@ -572,6 +577,7 @@ router.get('/public-map/diagnostics', async (req, res) => {
       vendingsFile: payload.vendingsFile,
       selectedPolygon: payload.selectedPolygon,
       hiddenNrp: payload.mapInfo.hiddenInNrp,
+      inNrp: payload.mapInfo.inNrp,
       offlineUnder24h: payload.mapInfo.offlineUnder24h,
       offlineOver24hWithoutNrp: payload.mapInfo.visibleOfflineOver24hWithoutNrp,
       invalidCoords: Number(payload.stats?.excluded?.invalidCoordinates || 0),

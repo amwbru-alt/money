@@ -32,8 +32,9 @@ async function request(baseUrl, route) {
   fs.writeFileSync(path.join(mskPolygonsDir, 'Катки.geojson'), JSON.stringify({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [[[37,55],[37,56],[38,56],[38,55],[37,55]]] }, properties: {} }));
   fs.writeFileSync(path.join(mskPolygonsDir, 'Узкий.geojson'), JSON.stringify({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [[[37.50,55.80],[37.50,55.90],[37.60,55.90],[37.60,55.80],[37.50,55.80]]] }, properties: {} }));
   fs.writeFileSync(path.join(polygonsDir, 'Общий.geojson'), JSON.stringify({ type: 'Feature', geometry: { type: 'Polygon', coordinates: [[[30,50],[30,51],[31,51],[31,50],[30,50]]] }, properties: {} }));
-  fs.writeFileSync(path.join(mskDir, 'vendings.csv'), 'DisplayNumber;PlaceName;CellsTotal;FreeCellsCount;Status;LocationLatitude;LocationLongitude;DustinessPercent;Disconnections;FranchiseeName\n9999;Старый файл;8;8;ok;55.5;37.5;0;');
-  fs.writeFileSync(path.join(dir, 'vendings (2).csv'), [
+  fs.writeFileSync(path.join(dir, 'vendings (2).csv'), 'DisplayNumber;PlaceName;CellsTotal;FreeCellsCount;Status;LocationLatitude;LocationLongitude;DustinessPercent;Disconnections;FranchiseeName\n9999;Корневой файл не брать;8;8;ok;55.5;37.5;0;');
+  fs.writeFileSync(path.join(mskDir, 'vendings.csv'), 'DisplayNumber;PlaceName;CellsTotal;FreeCellsCount;Status;LocationLatitude;LocationLongitude;DustinessPercent;Disconnections;FranchiseeName\n9998;Старый городской файл;8;0;ok;55.5;37.5;100;');
+  fs.writeFileSync(path.join(mskDir, 'vendings (2).csv'), [
     'DisplayNumber;PlaceName;CellsTotal;FreeCellsCount;Status;LocationLatitude;LocationLongitude;DustinessPercent;Disconnections;FranchiseeName',
     '2001;Пустой;8;8;ok;55.5;37.5;0;',
     '2002;Полный в NRP;8;0;ok;55.6;37.6;100;',
@@ -49,7 +50,6 @@ async function request(baseUrl, route) {
     '2012;Семья Мерман полный;8;0;ok;55.52;37.52;100;',
     '2013;Обычная точка Синергия Сокол;8;8;ok;55.53;37.53;0;'
   ].join('\n'));
-  fs.writeFileSync(path.join(mskDir, 'vendings (2).csv'), 'DisplayNumber;PlaceName;CellsTotal;FreeCellsCount;Status;LocationLatitude;LocationLongitude;DustinessPercent;Disconnections;FranchiseeName\n9998;Городской файл не брать;8;0;ok;55.5;37.5;100;');
   fs.writeFileSync(path.join(dir, 'vobler.csv'), [
     'Широта,Долгота,Описание,Подпись',
     '55.872535705566406,37.538360595703125,"У Тоси Всё Вкусно! / 57к1, Бескудниковский бульвар",87984',
@@ -119,10 +119,10 @@ async function request(baseUrl, route) {
     assert.ok(!res.data.machines.some((item) => item.displayNumber === '9998'));
     assert.strictEqual(res.data.stats.total, 10);
     assert.strictEqual(res.data.stats.excluded.statsLocation, 3);
-    assert.strictEqual(res.data.excludedNrpCount, 1);
+    assert.strictEqual(res.data.excludedNrpCount, 2);
     assert.strictEqual(res.data.stats.availabilityPercent, 66.67);
     assert.strictEqual(res.data.stats.notResponding, 3);
-    assert.deepStrictEqual(res.data.mapInfo, { state: 'offline', visibleOfflineOver24hWithoutNrp: 2, hiddenInNrp: 1, offlineOver24hInNrp: 1, offlineUnder24h: 1 });
+    assert.deepStrictEqual(res.data.mapInfo, { state: 'offline', visibleOfflineOver24h: 2, visibleOfflineOver24hWithoutNrp: 2, inNrp: 0, hiddenInNrp: 2, offlineOver24hInNrp: 2, offlineUnder24h: 1 });
     assert.strictEqual(res.data.cache.hit, false);
     assert.strictEqual(res.data.cache.ttlSeconds, 60);
     res = await request(baseUrl, '/api/polygon-stats/public-map?state=problem');
@@ -154,11 +154,12 @@ async function request(baseUrl, route) {
       city: 'Москва',
       vendingsFile: 'vendings (2).csv',
       selectedPolygon: 'Катки.geojson',
-      hiddenNrp: 1,
+      hiddenNrp: 2,
+      inNrp: 0,
       offlineUnder24h: 1,
       offlineOver24hWithoutNrp: 2,
       invalidCoords: 0,
-      mapInfo: { state: 'offline', visibleOfflineOver24hWithoutNrp: 2, hiddenInNrp: 1, offlineOver24hInNrp: 1, offlineUnder24h: 1 }
+      mapInfo: { state: 'offline', visibleOfflineOver24h: 2, visibleOfflineOver24hWithoutNrp: 2, inNrp: 0, hiddenInNrp: 2, offlineOver24hInNrp: 2, offlineUnder24h: 1 }
     });
   } finally { server.close(); }
   console.log('polygonStatsPublicMapApi.contract.test.js passed');
