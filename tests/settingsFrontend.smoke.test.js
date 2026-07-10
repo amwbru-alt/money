@@ -17,6 +17,20 @@ assert.ok(html.includes('id="zoneCity"'));
 assert.ok(html.includes('id="zoneFilterCity"'));
 assert.ok(html.includes('id="cityCreateForm"'));
 assert.ok(html.includes('id="polygonUploadForm"'));
+assert.ok(html.includes('id="markerLayerForm"'));
+assert.ok(html.includes('id="markerLayersBody"'));
+assert.ok(html.includes('<th>Вкл.</th>'));
+assert.ok(html.includes('Фильтры публичной карты'));
+
+assert.ok(html.includes('Компенсации и корректировки'));
+assert.ok(html.includes('id="compensationSettingsForm"'));
+assert.ok(html.includes('id="compAdjustmentReasons"'));
+assert.ok(html.includes('id="compensationSettingsMessage" role="status" aria-live="polite"'));
+assert.ok(js.includes('/api/settings/compensations'));
+assert.ok(js.includes('async function loadCompensationSettings'));
+assert.ok(js.includes('function parseLines'));
+assert.ok(js.includes("await loadCompensationSettings()"));
+
 assert.ok(html.includes('type="file" accept=".geojson'));
 assert.ok(html.includes('<th>Город</th>'));
 assert.ok(html.includes('<th>Статус</th>'));
@@ -31,6 +45,11 @@ assert.ok(js.includes('setPolygonCitiesDiagnosticsMessage(message'), 'settings c
 assert.ok(js.includes("data-toggle-city"));
 assert.ok(js.includes("data-diagnose-city"));
 assert.ok(js.includes('/api/settings/polygon-cities/upload'));
+assert.ok(js.includes('/api/settings/polygon-map-layers'));
+assert.ok(js.includes('async function loadMarkerLayers'));
+assert.ok(js.includes('data-delete-marker-layer'));
+assert.ok(js.includes('data-marker-field="enabled"'));
+assert.ok(js.includes("enabled: checked('enabled')"));
 assert.ok(js.includes('new FormData()'));
 assert.ok(js.includes("async function loadPolygonCities(selectedCity = 'Москва')"));
 assert.ok(js.includes("await loadPolygonCities(result.city?.name || 'Москва')"));
