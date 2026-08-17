@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Настройка подсветки аппаратов</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body data-page="polygon-neon-map-hidden">
+  <main class="public-polygon-map-page polygon-neon-map-page">
+    <section class="public-polygon-map-card public-polygon-map-hero">
+      <div>
+        <p class="public-map-kicker">Скрытый модуль</p>
+        <h1>Настройка подсветки аппаратов</h1>
+        <p>Здесь вносим номер аппарата и выбираем цвет. На странице <code>/polygon-stats-map</code> эти аппараты будут подсвечены выбранным цветом с неоновым дыханием.</p>
+      </div>
+      <span id="polygonNeonMapStatus" class="nrp-table-status" role="status" aria-live="polite">Готово</span>
+    </section>
+    <section class="public-polygon-map-card public-polygon-map-controls polygon-neon-admin-controls">
+      <label class="app-field">Номер аппарата
+        <input id="polygonNeonMapNumber" class="app-mobile-input" placeholder="Например, 12345">
+      </label>
+      <label class="app-field">Цвет подсветки
+        <input id="polygonNeonMapColor" class="app-mobile-input" type="color" value="#ef123d">
+      </label>
+      <button id="polygonNeonMapAdd" class="nrp-btn" type="button">Добавить подсветку</button>
+      <button id="polygonNeonMapClear" class="nrp-btn secondary" type="button">Очистить все</button>
+      <span id="polygonNeonMapCount" class="polygon-stats-counter">0 аппаратов</span>
+    </section>
+    <section class="public-polygon-map-card">
+      <h2 class="polygon-neon-admin-title">Подсвеченные аппараты</h2>
+      <div id="polygonNeonMapList" class="polygon-neon-admin-list"></div>
+    </section>
+  </main>
+<script src="/polygon-neon-map.js"></script>
+</body>
+</html>

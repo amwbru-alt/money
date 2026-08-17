@@ -4,6 +4,7 @@ const { parseCsvFile } = require('./csvService');
 const { pickLatestVendingsFile, describeVendingsSource } = require('./vendingsFileService');
 
 const indexCache = new Map();
+const VENDINGS_INDEX_CACHE_LIMIT = Math.max(2, Number(process.env.VENDINGS_INDEX_CACHE_LIMIT || 8));
 
 function normalizeText(value) {
   return String(value || '').trim();
@@ -87,6 +88,7 @@ function mapVendingsRows(parsed, { now = new Date() } = {}) {
   const addressIdx = findHeaderIndex(headers, [/^address$/, /адрес/, /location.*address/], -1);
   const nameIdx = findHeaderIndex(headers, [/^name$/, /^title$/, /display.*name/, /machine.*name/, /название/], -1);
   const vendingTypeIdx = findHeaderIndex(headers, [/^vendingtype$/, /vending_type/, /тип.*вендинг/, /тип.*аппарат/], -1);
+  const cityIdx = findHeaderIndex(headers, [/^city$/, /город/], -1);
   const statusIdx = findHeaderIndex(headers, [/^status$/, /статус/], 8);
   const latIdx = findHeaderIndex(headers, [/locationlatitude/, /latitude/, /широт/], 20);
   const lonIdx = findHeaderIndex(headers, [/locationlongitude/, /longitude/, /долгот/], 21);
@@ -113,6 +115,7 @@ function mapVendingsRows(parsed, { now = new Date() } = {}) {
       displayNumber,
       placeName: normalizeText(cells[placeIdx]),
       address: addressIdx >= 0 ? normalizeText(cells[addressIdx]) : '',
+      city: cityIdx >= 0 ? normalizeText(cells[cityIdx]) : '',
       name: nameIdx >= 0 && nameIdx !== placeIdx ? normalizeText(cells[nameIdx]) : '',
       vendingType: vendingTypeIdx >= 0 ? normalizeText(cells[vendingTypeIdx]) : '',
       franchiseeName: franchiseeIdx >= 0 ? normalizeText(cells[franchiseeIdx]) : '',
@@ -162,10 +165,15 @@ function getVendingsIndex(dataDir, options = {}) {
   const selected = pickLatestVendingsFile(dataDir);
   if (!selected || !fs.existsSync(selected.fullPath)) return { source: null, rows: [], byDisplayNumber: new Map(), metadata: { rows: 0, indexedRows: 0, error: 'Файл vendings.csv не найден' } };
   const key = sourceCacheKey(selected.fullPath);
-  if (!options.force && indexCache.has(key)) return indexCache.get(key);
+  if (!options.force && indexCache.has(key)) {
+    const cached = indexCache.get(key);
+    indexCache.delete(key);
+    indexCache.set(key, cached);
+    return cached;
+  }
   const index = buildVendingsIndexFromFile(selected.fullPath, options);
-  indexCache.clear();
   indexCache.set(key, index);
+  while (indexCache.size > VENDINGS_INDEX_CACHE_LIMIT) indexCache.delete(indexCache.keys().next().value);
   return index;
 }
 

@@ -58,6 +58,7 @@ async function withNrpAction(action, button = null) {
 }
 let uploadPreviewReady = false;
 readNrpStateFromUrl();
+document.querySelectorAll('.nrp-tab-btn').forEach((item) => item.classList.remove('active'));
 document.querySelectorAll(`.nrp-tab-btn[data-tab="${activeTab}"]`).forEach((item) => item.classList.add('active'));
 
 window.renderTablesDebounced = (() => {
@@ -83,6 +84,7 @@ document.getElementById('nrpRetryBtn')?.addEventListener('click', () => renderTa
 ['nrpBulkDeleteNewBtn', 'nrpBulkDeleteBtnMobile'].forEach((id) => document.getElementById(id)?.addEventListener('click', handleBulkDelete));
 ['nrpBulkWarehouseBtn', 'nrpBulkWarehouseBtnMobile'].forEach((id) => document.getElementById(id)?.addEventListener('click', (event) => handleBulkStatus(event, 'warehouse')));
 ['nrpBulkNewBtn', 'nrpBulkNewBtnMobile'].forEach((id) => document.getElementById(id)?.addEventListener('click', (event) => handleBulkStatus(event, 'new')));
+['nrpBulkCreatedByBtn', 'nrpBulkCreatedByBtnMobile'].forEach((id) => document.getElementById(id)?.addEventListener('click', handleBulkCreatedBy));
 
 function escapeHtml(value) {
     return String(value || '').replace(/[&<>"']/g, (m) => ({
@@ -226,6 +228,34 @@ async function fillNrpCityFilters() {
 }
 
 
+
+async function fillNrpPolygonFilters() {
+    const city = currentNrpCityFilter();
+    const params = new URLSearchParams();
+    if (city) params.set('city', city);
+    let polygons = [];
+    try {
+        const data = await apiJson(`/api/nrp/polygons?${params.toString()}`);
+        polygons = Array.isArray(data.polygons) ? data.polygons : [];
+    } catch (_) {}
+    const options = '<option value="">Все полигоны</option>' + polygons.map((polygon) => `<option value="${escapeHtml(polygon)}">${escapeHtml(polygon)}</option>`).join('');
+    ['nrpPolygonFilterDesktop', 'nrpPolygonFilterMobile'].forEach((id) => {
+        const select = document.getElementById(id);
+        if (!select) return;
+        const current = select.value;
+        select.innerHTML = options;
+        if (current && polygons.includes(current)) select.value = current;
+    });
+}
+
+function fillNrpBulkCreatedBySelects() {
+    const options = '<option value="">Новый автор</option>' + (nrpUserContext.editorsAndAdmins || []).map((login) => `<option value="${escapeHtml(login)}">${escapeHtml(login)}</option>`).join('');
+    ['nrpBulkCreatedByDesktop', 'nrpBulkCreatedByMobile'].forEach((id) => {
+        const select = document.getElementById(id);
+        if (select) select.innerHTML = options;
+    });
+}
+
 async function fillNrpUserFilters() {
     let creators = [];
     try {
@@ -240,6 +270,7 @@ async function fillNrpUserFilters() {
         select.innerHTML = options;
         if (current && creators.includes(current)) select.value = current;
     });
+    fillNrpBulkCreatedBySelects();
 }
 
 function setTableStatus(text){
@@ -294,6 +325,13 @@ function updateBulkDeleteButtonVisibility() {
         btn.disabled = !canDelete || selectedCount === 0;
         btn.textContent = `Удалить выбранные (${deleteLabel})${selectedCount ? `: ${selectedCount}` : ''}`;
     });
+    const canBulkAuthor = nrpUserContext.role === 'admin' && selectedCount > 0;
+    ['nrpBulkCreatedByDesktop', 'nrpBulkCreatedByMobile', 'nrpBulkCreatedByBtn', 'nrpBulkCreatedByBtnMobile'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.hidden = !canBulkAuthor;
+        el.disabled = !canBulkAuthor;
+    });
 }
 
 async function handleBulkStatus(event, processingStatus) {
@@ -310,6 +348,26 @@ async function handleBulkStatus(event, processingStatus) {
         nrpSelectedForBulkDelete.clear();
         await renderTables();
         AppUI.notifyByType(`✅ Обновлено NRP: ${result.updated || 0}`, 'success');
+    }, event.currentTarget);
+}
+
+
+async function handleBulkCreatedBy(event) {
+    const selected = [...nrpSelectedForBulkDelete];
+    const isMobile = event.currentTarget?.id === 'nrpBulkCreatedByBtnMobile';
+    const select = document.getElementById(isMobile ? 'nrpBulkCreatedByMobile' : 'nrpBulkCreatedByDesktop') || document.getElementById('nrpBulkCreatedByDesktop') || document.getElementById('nrpBulkCreatedByMobile');
+    const createdBy = select?.value || '';
+    if (!selected.length || !createdBy) return;
+    if (!(await AppUI.confirmDanger(`Сменить автора для выбранных NRP: ${selected.length} шт. на «${createdBy}»?`))) return;
+    await withNrpAction(async () => {
+        const result = await apiJson('/api/nrp/bulk/created-by', {
+            method: 'POST',
+            body: JSON.stringify({ displayNumbers: selected, createdBy }),
+            headers: { 'Content-Type': 'application/json' }
+        });
+        nrpSelectedForBulkDelete.clear();
+        await renderTables();
+        AppUI.notifyByType(`✅ Автор обновлен у NRP: ${result.updated || 0}`, 'success');
     }, event.currentTarget);
 }
 
@@ -403,8 +461,10 @@ async function renderTables() {
     if (city) params.set('city', city);
     const userFilter = currentNrpUserFilter();
     if (userFilter) params.set('createdBy', userFilter);
-    const categoryFilter = currentNrpCategoryFilter();
+    const categoryFilter = activeTab === 'online' ? '' : currentNrpCategoryFilter();
     if (categoryFilter) params.set('category', categoryFilter);
+    const polygonFilter = currentNrpPolygonFilter();
+    if (polygonFilter) params.set('polygon', polygonFilter);
     const data = await apiJson(`/api/nrp?${params.toString()}`);
     nrpDataSourceLabel = data.source ? `источник: ${data.source}` : 'актуальные данные';
     nrpCityMeta = { cityScope: Array.isArray(data.cityScope) ? data.cityScope : [], cityScopeLabel: data.cityScopeLabel || 'Все города', cityFilter: data.cityFilter || city };
@@ -434,6 +494,7 @@ async function renderTables() {
     if (mobileStats) mobileStats.innerHTML = `<div><span>С трекером</span><b>${withTracker}</b></div><div><span>Ждут</span><b>${pendingTracker}</b></div><div><span>Склад</span><b>${warehouseCount}</b></div>`;
 
     const canBulkSelectTab = true;
+    const tableColumnCount = activeTab === 'online' ? 10 : 9;
     const rows = filtered.map(r => {
         const status = getNrpStatus(r);
         const trackerDisplay = getTrackerDisplay(r);
@@ -447,6 +508,7 @@ async function renderTables() {
             <td>${escapeHtml(r.displayNumber)}</td>
             <td>${escapeHtml(r.placeName)}</td>
             <td>${escapeHtml(r.address)}<br><span class="menu-hint">${escapeHtml(r.city || 'Москва')}</span></td>
+            ${activeTab === 'online' ? '<td><span class="nrp-online-status-badge">OK</span></td>' : ''}
             <td>${escapeHtml(r.reason)}</td>
             <td>${trackerDisplay}</td>
             <td>${getUserBadge(r)}</td>
@@ -466,7 +528,7 @@ async function renderTables() {
     }).join('');
 
     if (!filtered.length) {
-      const empty = '<tr><td colspan="9">Нет записей</td></tr>';
+      const empty = `<tr><td colspan="${tableColumnCount}">${activeTab === 'online' ? 'В списке NRP нет аппаратов со статусом OK в свежем vendings*.csv' : 'Нет записей'}</td></tr>`;
       if (t1) t1.innerHTML = empty;
       if (t2) t2.innerHTML = empty;
       setTableStatus(`По выбранным фильтрам записи не найдены для города: ${nrpCityMeta.cityFilter || 'все доступные города'}`);
@@ -483,13 +545,14 @@ async function renderTables() {
             <th>Номер аппарата</th>
             <th>PlaceName</th>
             <th>Адрес</th>
+            ${activeTab === 'online' ? '<th>Статус vendings</th>' : ''}
             <th>Причина</th>
             <th>Трекер</th>
             <th>Добавил</th>
             <th>Действия</th>
         </tr>
     </thead>
-    <tbody>${rows || '<tr><td colspan="9">Нет данных</td></tr>'}</tbody>`;
+    <tbody>${rows || `<tr><td colspan="${tableColumnCount}">Нет данных</td></tr>`}</tbody>`;
 
     const mobileRows = filtered.map((r, index) => {
         const status = getNrpStatus(r);
@@ -509,6 +572,7 @@ async function renderTables() {
             <td colspan="3" class="mobile-detail-content">
                 <p><b>PlaceName:</b> ${escapeHtml(r.placeName) || '—'}</p>
                 <p><b>Город:</b> ${escapeHtml(r.city || 'Москва')}</p>
+                ${activeTab === 'online' ? '<p><b>Статус vendings:</b> <span class="nrp-online-status-badge">OK</span></p>' : ''}
                 <p><b>Причина:</b> ${escapeHtml(r.reason) || '—'}</p>
                 <p><b>Трекер:</b> ${trackerDisplay}</p>
                 <p><b>Добавил:</b> ${getUserBadge(r)}</p>
@@ -531,7 +595,8 @@ async function renderTables() {
 
     if (t1) t1.innerHTML = mobileHtml;
     if (t2) t2.innerHTML = html;
-    setTableStatus(`Показано записей: ${filtered.length} из ${data.total || filtered.length}`);
+    const onlineChecked = activeTab === 'online' ? ` · проверено в NRP: ${Number(data.onlineChecked || 0)}` : '';
+    setTableStatus(`Показано записей: ${filtered.length} из ${data.total || filtered.length}${onlineChecked}`);
     updateNrpPaginationInfo();
     updateBulkDeleteButtonVisibility();
 
@@ -777,6 +842,75 @@ async function uploadNrpWithInput(inputId) {
 function uploadNrpMobile() { uploadNrpWithInput('nrpFile'); }
 function uploadNrpDesktop() { uploadNrpWithInput('nrpFileDesktop'); }
 
+
+const nrpVendingLookupTimers = new Map();
+
+function normalizeNrpDisplayNumber(value = '') {
+    return String(value || '').replace(/\s+/g, '').replace(/^#/, '').replace(/\.0+$/, '');
+}
+
+function nrpVendingAutofillElements(prefix = '') {
+    return {
+        display: document.getElementById(`displayNumber${prefix}`),
+        place: document.getElementById(`placeName${prefix}`),
+        address: document.getElementById(`address${prefix}`),
+        city: document.getElementById(`nrpSingleCity${prefix}`)
+    };
+}
+
+function setAutofilledValue(input, value) {
+    if (!input || !value) return false;
+    if (input.value.trim() && input.dataset.nrpVendingAutofilled !== '1') return false;
+    input.value = value;
+    input.dataset.nrpVendingAutofilled = '1';
+    return true;
+}
+
+async function autofillNrpVending(prefix = '') {
+    const { display, place, address, city } = nrpVendingAutofillElements(prefix);
+    if (!display) return null;
+    const displayNumber = normalizeNrpDisplayNumber(display.value);
+    if (!displayNumber || !/^\d+$/.test(displayNumber)) return null;
+    const cityValue = city?.value || 'Москва';
+    const lookupKey = `${displayNumber}|${cityValue}`;
+    if (display.dataset.nrpVendingLookupKey === lookupKey) return null;
+    display.dataset.nrpVendingLookupKey = lookupKey;
+
+    const params = new URLSearchParams();
+    if (cityValue) params.set('city', cityValue);
+    try {
+        const suffix = params.toString() ? `?${params.toString()}` : '';
+        const data = await apiJson(`/api/nrp/vending/${encodeURIComponent(displayNumber)}${suffix}`);
+        const placeFilled = setAutofilledValue(place, data.placeName || '');
+        const addressFilled = setAutofilledValue(address, data.address || '');
+        if (placeFilled || addressFilled) AppUI.notifyByType('Данные аппарата подтянуты из vendings', 'success');
+        return data;
+    } catch (error) {
+        delete display.dataset.nrpVendingLookupKey;
+        return null;
+    }
+}
+
+function scheduleNrpVendingAutofill(prefix = '') {
+    clearTimeout(nrpVendingLookupTimers.get(prefix));
+    nrpVendingLookupTimers.set(prefix, setTimeout(() => autofillNrpVending(prefix), 500));
+}
+
+function bindNrpVendingAutofill(prefix = '') {
+    const { display, place, address, city } = nrpVendingAutofillElements(prefix);
+    if (!display) return;
+    display.addEventListener('input', () => {
+        delete display.dataset.nrpVendingLookupKey;
+        scheduleNrpVendingAutofill(prefix);
+    });
+    display.addEventListener('blur', () => autofillNrpVending(prefix));
+    city?.addEventListener('change', () => {
+        delete display.dataset.nrpVendingLookupKey;
+        autofillNrpVending(prefix);
+    });
+    [place, address].forEach((input) => input?.addEventListener('input', () => { input.dataset.nrpVendingAutofilled = '0'; }));
+}
+
 function showOnlineTab() {
     activeTab = 'online';
     nrpSelectedForBulkDelete.clear();
@@ -807,14 +941,16 @@ async function addManual(isDesktop = false) {
         return;
     }
 
+    if (!/^\d+$/.test(displayNumber)) {
+        AppUI.notify('Номер аппарата должен содержать только цифры', 'warning');
+        return;
+    }
+
+    await autofillNrpVending(prefix);
     const placeName = document.getElementById(`placeName${prefix}`).value;
     const address = document.getElementById(`address${prefix}`).value;
     if (!placeName.trim() || !address.trim()) {
         AppUI.notify('Название точки и адрес обязательны', 'warning');
-        return;
-    }
-    if (!/^\d+$/.test(displayNumber)) {
-        AppUI.notify('Номер аппарата должен содержать только цифры', 'warning');
         return;
     }
 
@@ -874,6 +1010,9 @@ function currentNrpUserFilter() {
 function currentNrpCategoryFilter() {
     return (document.getElementById('nrpCategoryFilterDesktop')?.value || '').trim();
 }
+function currentNrpPolygonFilter() {
+    return (document.getElementById('nrpPolygonFilterDesktop')?.value || document.getElementById('nrpPolygonFilterMobile')?.value || '').trim();
+}
 
 async function refreshStorageSourceHint() {
     try {
@@ -891,15 +1030,7 @@ async function refreshStorageSourceHint() {
 function downloadNrp() {
     const doneLoading = AppUI.setLoading(document.getElementById('downloadBtnDesktop') || document.getElementById('downloadBtnMobile'), 'Формируем CSV...');
     setTimeout(doneLoading, 1200);
-    const params = new URLSearchParams({ tab: activeTab });
-    const query = currentNrpSearchQuery();
-    if (query) params.set('q', query);
-    const city = currentNrpCityFilter();
-    if (city) params.set('city', city);
-    const userFilter = currentNrpUserFilter();
-    if (userFilter) params.set('createdBy', userFilter);
-    const categoryFilter = currentNrpCategoryFilter();
-    if (categoryFilter) params.set('category', categoryFilter);
+    const params = new URLSearchParams({ tab: 'all' });
     renderNrpCityScopeStatus();
     window.location.href = `/api/nrp/download?${params.toString()}`;
 }
@@ -1050,9 +1181,11 @@ document.addEventListener('keydown', (event) => {
 bindReasonSelect('reason', 'reasonOther');
 bindReasonSelect('reasonDesktop', 'reasonOtherDesktop');
 bindReasonSelect('editReason', 'editReasonOther');
+bindNrpVendingAutofill('');
+bindNrpVendingAutofill('Desktop');
 
 // Загружаем данные
-loadNrpUserContext().then(async () => { await fillNrpCityFilters(); await fillNrpUserFilters(); }).finally(() => renderTables());
+loadNrpUserContext().then(async () => { await fillNrpCityFilters(); await fillNrpPolygonFilters(); await fillNrpUserFilters(); }).finally(() => renderTables());
 async function onRepairClick(e) {
     const displayNumber = decodeURIComponent(e.currentTarget.getAttribute('data-display') || '');
     const value = e.currentTarget.getAttribute('data-repair') !== '1';
@@ -1064,8 +1197,11 @@ async function onRepairClick(e) {
 
 document.getElementById('searchDisplayDesktop')?.addEventListener('input', ()=>window.renderTablesDebounced?.());
 document.getElementById('searchDisplayMobile')?.addEventListener('input', ()=>window.renderTablesDebounced?.());
-document.getElementById('nrpCityFilterDesktop')?.addEventListener('change', () => { nrpPage = 1; renderTables(); });
-document.getElementById('nrpCityFilterMobile')?.addEventListener('change', () => { nrpPage = 1; renderTables(); });
+document.getElementById('nrpCityFilterDesktop')?.addEventListener('change', async () => { nrpPage = 1; await fillNrpPolygonFilters(); renderTables(); });
+document.getElementById('nrpCityFilterMobile')?.addEventListener('change', async () => { nrpPage = 1; await fillNrpPolygonFilters(); renderTables(); });
 document.getElementById('nrpUserFilterDesktop')?.addEventListener('change', () => { nrpPage = 1; renderTables(); });
 document.getElementById('nrpUserFilterMobile')?.addEventListener('change', () => { nrpPage = 1; renderTables(); });
 document.getElementById('nrpCategoryFilterDesktop')?.addEventListener('change', () => { nrpPage = 1; renderTables(); });
+
+document.getElementById('nrpPolygonFilterDesktop')?.addEventListener('change', () => { nrpPage = 1; renderTables(); });
+document.getElementById('nrpPolygonFilterMobile')?.addEventListener('change', () => { nrpPage = 1; renderTables(); });

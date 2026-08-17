@@ -18,6 +18,8 @@
     { title: 'Система', items: [
       { page: 'settings', label: 'Настройки', path: '/settings', icon: '⚙' },
       { page: 'form-admin', label: 'Формы', path: '/report-form-admin', icon: '📝' },
+      { page: 'supervisor-checks', label: 'Проверка СВ', path: '/supervisor-checks', icon: '✅' },
+      { page: 'schedule-generator', label: 'Генератор', path: '/schedule-generator', icon: '🗓️' },
     ] },
   ];
   const ITEMS = MENU_GROUPS.flatMap((group) => group.items);

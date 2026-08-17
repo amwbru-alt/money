@@ -6,6 +6,7 @@ const { pickLatestVendingsFile } = require('../services/vendingsFileService');
 const { parseVendingsForPolygonStats, resolveCityDataDir, resolveCityPolygonsDir } = require('../services/polygonStatsService');
 const { readPolygon, pointInPolygonGeometry, listPolygonFiles } = require('../services/heatmapService');
 const { resolveCity } = require('../services/cityDirectory');
+const { pickLatestTasksFile } = require('../services/tasksFileService');
 
 const router = express.Router();
 const DEFAULT_CITY = 'Москва';
@@ -18,6 +19,7 @@ const TASK_TYPE_LABELS = new Map([
   ['modular_repair', 'Модульный ремонт'],
   ['charging_diagnostics', 'Диагностика зарядки']
 ]);
+const HIDDEN_TASK_TYPES = new Set(['iot_diagnostics', 'degraded_charger', 'degraded_charge', 'iot_installation']);
 
 function normalizeText(value = '') {
   const text = String(value ?? '').trim();
@@ -36,9 +38,7 @@ function taskCsvPath(req) {
   const dataDir = req.app.locals.polygonStatsDataDir || path.join(process.cwd(), 'data');
   const configured = req.app.locals.tasksMapCsvPath;
   if (configured) return configured;
-  const csv = path.join(dataDir, 'task.csv');
-  if (fs.existsSync(csv)) return csv;
-  return path.join(dataDir, 'task.cvs');
+  return pickLatestTasksFile(dataDir)?.fullPath || path.join(dataDir, 'task.csv');
 }
 
 function findHeaderIndex(headers, patterns, fallback = -1) {
@@ -56,6 +56,7 @@ function parseTaskDate(value = '') {
 
 function normalizeTaskTypeFilter(value = '') {
   const normalized = String(value || '').trim().toLowerCase();
+  if (HIDDEN_TASK_TYPES.has(normalized)) return '';
   return TASK_TYPE_LABELS.has(normalized) ? normalized : '';
 }
 
@@ -64,11 +65,12 @@ function taskTypeOptions() {
 }
 
 function taskAgeInfo(createdAt, now = new Date()) {
-  if (!createdAt) return { ageDays: 0, color: 'red', severity: 'unknown' };
+  if (!createdAt) return { ageDays: 0, color: 'green', severity: 'zero_days' };
   const elapsed = Math.max(0, now.getTime() - createdAt.getTime());
-  const ageDays = Math.max(1, Math.ceil(elapsed / 86400000));
+  const ageDays = elapsed < 86400000 ? 0 : Math.ceil(elapsed / 86400000);
   if (ageDays <= 1) return { ageDays, color: 'green', severity: 'one_day' };
   if (ageDays === 2) return { ageDays, color: 'yellow', severity: 'two_days' };
+  if (ageDays > 10) return { ageDays, color: 'red', severity: 'neon_red' };
   return { ageDays, color: 'red', severity: 'three_days' };
 }
 
@@ -83,7 +85,7 @@ function parseTasks(filePath, now = new Date()) {
   const commentIdx = findHeaderIndex(headers, [/^comment$/, /коммент/, /описан/], 6);
   const createdIdx = findHeaderIndex(headers, [/^utc_created_dttm$/, /created/, /создан/], 8);
   const closedIdx = findHeaderIndex(headers, [/^utc_closed_dttm$/, /closed/, /закрыт/], 10);
-  const rows = (parsed.rows || []).map((row) => {
+  const parsedRows = (parsed.rows || []).map((row) => {
     const values = row.values || [];
     const createdAt = parseTaskDate(values[createdIdx]);
     const closedAt = parseTaskDate(values[closedIdx]);
@@ -98,8 +100,26 @@ function parseTasks(filePath, now = new Date()) {
       closedAt: closedAt ? closedAt.toISOString() : '',
       ...age
     };
-  }).filter((row) => row.stationId && !row.closedAt && !/^closed$/i.test(row.statusName));
-  return { rows, fileName: path.basename(filePath), exists: true };
+  });
+  const latestByTaskId = new Map();
+  const rowsWithoutTaskId = [];
+  for (const row of parsedRows) {
+    const taskId = normalizeText(row.taskId).toLowerCase();
+    if (taskId) latestByTaskId.set(taskId, row);
+    else rowsWithoutTaskId.push(row);
+  }
+  const rows = [...latestByTaskId.values(), ...rowsWithoutTaskId]
+    .filter((row) => row.stationId
+      && /^created$/i.test(row.statusName)
+      && !row.closedAt
+      && !HIDDEN_TASK_TYPES.has(row.taskType));
+  return {
+    rows,
+    fileName: path.basename(filePath),
+    exists: true,
+    sourceRows: parsedRows.length,
+    createdRows: parsedRows.filter((row) => /^created$/i.test(row.statusName)).length
+  };
 }
 
 function taskPolygon(req, city) {
@@ -130,6 +150,7 @@ function vendingsByStation(req, city) {
 
 router.get('/tasks', async (req, res) => {
   try {
+    res.set('Cache-Control', 'no-store');
     const city = requestedCity(req);
     const { selectedName, selected } = taskPolygon(req, city);
     const taskType = normalizeTaskTypeFilter(req.query.taskType);
@@ -170,6 +191,8 @@ router.get('/tasks', async (req, res) => {
       vendingsFile,
       count: tasks.length,
       stats: {
+        sourceRows: parsedTasks.sourceRows || 0,
+        createdRows: parsedTasks.createdRows || 0,
         totalTasks: parsedTasks.rows.length,
         filteredTasks: filteredRows.length,
         visible: tasks.length,

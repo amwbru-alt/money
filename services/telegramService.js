@@ -7,6 +7,24 @@ function telegramConfig() {
   };
 }
 
+function polygonStatsTelegramConfig() {
+  const base = telegramConfig();
+  return {
+    token: process.env.POLYGON_STATS_TELEGRAM_BOT_TOKEN || base.token,
+    chatId: process.env.POLYGON_STATS_TELEGRAM_CHAT_ID || process.env.TELEGRAM_POLYGON_STATS_CHAT_ID || base.chatId,
+  };
+}
+
+function supervisorOfflineTelegramConfig(settings = {}) {
+  const base = polygonStatsTelegramConfig();
+  return {
+    token: String(settings.botToken || settings.token || '').trim() || base.token,
+    chatId: String(settings.chatId || '').trim() || base.chatId,
+    apiBaseUrl: String(settings.apiBaseUrl || '').trim() || 'https://api.telegram.org',
+    timeoutMs: Math.max(1000, Number(settings.timeoutMs) || 15000),
+  };
+}
+
 function normalizeTelegramMention(value = '') {
   const text = String(value || '').trim();
   if (!text) return '';
@@ -37,18 +55,27 @@ function reportFormMentionText(record = {}, { reason = '', by = '' } = {}) {
   ].filter(Boolean).join('\n');
 }
 
-function postTelegramMessage({ token, chatId, text }) {
-  const payload = JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true });
-  const options = {
-    hostname: 'api.telegram.org',
-    path: `/bot${token}/sendMessage`,
+function telegramRequestOptions({ token, apiBaseUrl = 'https://api.telegram.org', timeoutMs = 8000 }, payload) {
+  const base = new URL(apiBaseUrl);
+  if (base.protocol !== 'https:') throw new Error('Telegram API gateway must use HTTPS');
+  const prefix = base.pathname.replace(/\/$/, '');
+  return {
+    protocol: base.protocol,
+    hostname: base.hostname,
+    port: base.port || undefined,
+    path: `${prefix}/bot${token}/sendMessage`,
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       'Content-Length': Buffer.byteLength(payload),
     },
-    timeout: 8000,
+    timeout: Math.max(1000, Number(timeoutMs) || 8000),
   };
+}
+
+function postTelegramMessage({ token, chatId, text, apiBaseUrl, timeoutMs }) {
+  const payload = JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true });
+  const options = telegramRequestOptions({ token, apiBaseUrl, timeoutMs }, payload);
   return new Promise((resolve, reject) => {
     const req = https.request(options, (res) => {
       let body = '';
@@ -62,7 +89,7 @@ function postTelegramMessage({ token, chatId, text }) {
         return reject(error);
       });
     });
-    req.on('timeout', () => req.destroy(new Error('Telegram API timeout')));
+    req.on('timeout', () => req.destroy(new Error(`Telegram API timeout (${options.hostname})`)));
     req.on('error', reject);
     req.write(payload);
     req.end();
@@ -79,8 +106,31 @@ async function sendReportFormAssigneeMention(record = {}, options = {}) {
   return { sent: true, chatId: config.chatId };
 }
 
+async function sendPolygonStatsNewPoints(text = '') {
+  const message = String(text || '').trim();
+  if (!message) return { skipped: true, reason: 'empty_message' };
+  const config = polygonStatsTelegramConfig();
+  if (!config.token || !config.chatId) return { skipped: true, reason: 'telegram_not_configured' };
+  await postTelegramMessage({ ...config, text: message });
+  return { sent: true, chatId: config.chatId };
+}
+
+async function sendSupervisorOfflineAlert(text = '', settings = {}) {
+  const message = String(text || '').trim();
+  if (!message) return { skipped: true, reason: 'empty_message' };
+  const config = supervisorOfflineTelegramConfig(settings);
+  if (!config.token || !config.chatId) return { skipped: true, reason: 'telegram_not_configured' };
+  await postTelegramMessage({ ...config, text: message });
+  return { sent: true, chatId: config.chatId };
+}
+
 module.exports = {
   normalizeTelegramMention,
+  polygonStatsTelegramConfig,
   reportFormMentionText,
+  sendPolygonStatsNewPoints,
+  sendSupervisorOfflineAlert,
   sendReportFormAssigneeMention,
+  supervisorOfflineTelegramConfig,
+  telegramRequestOptions,
 };

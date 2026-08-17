@@ -28,3 +28,28 @@
 - `WORKSHIFTS_DIR` — каталог источника workshifts, по умолчанию `data/` в корне проекта.
 - `ENV_FILE` / `DOTENV_CONFIG_PATH` — явный путь к `.env`.
 - `APP_ROOT` / `PROJECT_ROOT` — дополнительные корни для поиска `.env`.
+
+# Telegram-уведомления об офлайн-аппаратах супервайзеров
+
+На время тестирования проверка запускается каждые 5 минут. Она использует самый свежий `vendings*.csv`, выбирает аппараты со статусом `not_responding` более 24 часов внутри настроенных полигонов и исключает аппараты, уже заведённые в активной базе NRP.
+
+Токен бота, ID группы, сопоставление полигонов и Telegram-тегов хранятся в `data/supervisor-offline-alerts.json`:
+
+```json
+{
+  "telegram": {
+    "botToken": "1234567890:AAxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "chatId": "-1001234567890",
+    "apiBaseUrl": "https://telegram-gateway.example.com",
+    "timeoutMs": 15000
+  },
+  "scheduleIntervalMinutes": 5,
+  "supervisors": [
+    { "city": "Москва", "polygon": "Иващук.geojson", "mention": "@telegram_username" }
+  ]
+}
+```
+
+Поля `telegram.botToken` и `telegram.chatId` заполняются прямо в JSON — добавлять их в `.env` не требуется. Если сервер не может подключиться к `api.telegram.org`, в `telegram.apiBaseUrl` укажите HTTPS-адрес доверенного reverse proxy/gateway, который пересылает путь `/bot<token>/sendMessage` в Telegram Bot API. Не используйте публичные неизвестные прокси: токен бота передаётся в URL запроса. `telegram.timeoutMs` задаёт таймаут обращения к gateway.
+
+Интервал тестовых уведомлений задаётся полем `scheduleIntervalMinutes`; сейчас установлено `5`. Если токен или ID группы оставлены пустыми, используются общие настройки Telegram для статистики полигонов. Путь к конфигурации меняется через `SUPERVISOR_OFFLINE_ALERTS_CONFIG_PATH`. Не добавляйте заполненный файл с реальным токеном в публичный репозиторий.

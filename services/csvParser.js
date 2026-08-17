@@ -36,8 +36,11 @@ async function readBookings(csvPath, options = {}) {
     const date = values[10] ? values[10].trim() : '';
     if (!date || (selectedDates && !selectedDates.has(date))) continue;
 
-    const status = values[3] ? values[3].trim() : '';
-    if (status === 'Отменён') continue;
+    const rawStatus = values[3] ? values[3].trim() : '';
+    if (rawStatus === 'Отменён') continue;
+    const noShowValue = values[20] ? values[20].trim() : '';
+    const isNoShowStatus = /невыход|провал/i.test(rawStatus);
+    const status = isNoShowStatus || (!rawStatus && noShowValue) ? 'Невыход на слот' : rawStatus;
 
     const zone = values[5] ? values[5].trim() : '';
     if (!zone || !isZoneAllowed(zone)) continue;
