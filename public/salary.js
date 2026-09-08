@@ -179,8 +179,29 @@
         const unknown = Number(cityStats.unknownCity || 0);
         const duplicates = Number(cityStats.duplicateSkipped || 0);
         const duplicateWindow = Number(cityStats.duplicateWindowMinutes || 0);
-        const details = `${cityFilter}${filtered ? ` · пропущено по другим городам: ${filtered}` : ''}${unknown ? ` · без города: ${unknown}` : ''}${duplicates ? ` · удалено по таймингу ≤ ${duplicateWindow} мин: ${duplicates}` : ''}`;
+        const fraud = cityStats.fraud || {};
+        const fraudTotal = Number(fraud.total || 0);
+        const fraudMachineCount = Number(fraud.machineCount || 0);
+        const fraudDetails = fraudTotal ? ` · фрод < ${Number(fraud.windowMinutes || 5)} мин: ${fraudTotal} задач / ${fraudMachineCount} аппаратов` : '';
+        const details = `${cityFilter}${filtered ? ` · пропущено по другим городам: ${filtered}` : ''}${unknown ? ` · без города: ${unknown}` : ''}${duplicates ? ` · удалено по таймингу ≤ ${duplicateWindow} мин: ${duplicates}` : ''}${fraudDetails}`;
         return `<div class="salary-source-info finance-city-scope-muted">${cityScopeBadgeHtml(scope, details)}</div>`;
+    }
+
+    function renderFraudStats(data) {
+        const fraud = data?.cityStats?.fraud || {};
+        const employees = Array.isArray(fraud.employees) ? fraud.employees : [];
+        const total = Number(fraud.total || 0);
+        if (!total || !employees.length) return '';
+        const employeeList = employees.map((employee) => {
+            const machines = Array.isArray(employee.machines) ? employee.machines : [];
+            const machineList = machines.map((item) => {
+                const examples = Array.isArray(item.examples) ? item.examples : [];
+                const title = examples.map((example) => `${example.taskName || '—'} · ${example.durationMinutes} мин · ${example.createdAt || '—'} → ${example.completedAt || '—'}`).join('\n');
+                return `<li title="${escapeHtml(title)}"><strong>${escapeHtml(item.machineId)}</strong><span>${Number(item.count || 0)} задач</span></li>`;
+            }).join('');
+            return `<article class="salary-fraud-employee"><h4>${escapeHtml(employee.fio || 'Без ФИО')} · ${Number(employee.total || 0)} задач / ${Number(employee.machineCount || machines.length)} аппаратов</h4><ul>${machineList}</ul></article>`;
+        }).join('');
+        return `<section class="salary-fraud-alert" role="alert"><div><strong>⚠️ Возможный фрод: задачи выполнены менее чем за ${Number(fraud.windowMinutes || 5)} минут от создания</strong><p>Найдено ${total} задач на ${Number(fraud.machineCount || 0)} аппаратах. Аппараты с @ и «Зарядная станция курьеров» исключены.</p></div>${employeeList}</section>`;
     }
 
     function displayStats(stats, container) {
@@ -191,6 +212,7 @@
         container.innerHTML = `
             <div class="salary-source-info">${window.SalaryRender.renderSalarySourceInfo(salaryState.currentReportData?.salarySettings, salaryState.currentReportData?.salarySettingsSource)}</div>
             ${renderCityStats(salaryState.currentReportData)}
+            ${renderFraudStats(salaryState.currentReportData)}
             <div class="stats-salary">
                 <div class="stat-salary-card">
                     <div class="stat-salary-value">${stats.totalEmployees}</div>
@@ -313,10 +335,12 @@
 
     function escapeHtml(str) {
         if (!str) return '';
-        return str.replace(/[&<>]/g, function(m) {
+        return String(str).replace(/[&<>"']/g, function(m) {
             if (m === '&') return '&amp;';
             if (m === '<') return '&lt;';
             if (m === '>') return '&gt;';
+            if (m === '"') return '&quot;';
+            if (m === "'") return '&#39;';
             return m;
         });
     }
