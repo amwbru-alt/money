@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="ru">
-<head>
+<head><meta name="site-release" content="296d1f0bcf3889c4"><script defer src="/site-update.js?v=ff44df1ab5fe"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Форма обращения</title>
-    <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="/style.css?v=151fc4381990">
 </head>
 <body class="rf-page">
 <main class="rf-wrap rf-modern-wrap">
@@ -27,6 +27,7 @@
     </section>
 
     <form id="rf" class="rf-modern-form" novalidate>
+        <noscript><p class="rf-msg is-error">Для заполнения и отправки формы включите JavaScript в настройках браузера и обновите страницу.</p></noscript>
         <section class="rf-section-card app-mobile-card">
             <header class="rf-section-head">
                 <span class="rf-section-icon">📍</span>
@@ -51,7 +52,6 @@
             <div id="categoryHintInfo" class="rf-category-hint is-hidden" aria-live="polite"></div>
             <div id="machineNumberHint" class="rf-machine-hint is-hidden" aria-live="polite"></div>
             <div id="machineLookupInfo" class="rf-lookup-info" aria-live="polite"></div>
-            <div id="duplicateWarning" class="rf-duplicate-warning is-hidden" aria-live="polite"></div>
             <div class="rf-media-grid">
                 <div>
                     <label id="photoLabel" class="rf-label">Фото аппарата <i>*</i></label>
@@ -87,8 +87,42 @@
             <label class="rf-field is-textarea"><span id="commentLabel" class="rf-label">Комментарий</span><textarea id="comment" class="rf-text" maxlength="500" placeholder="Опишите вашу ситуацию как можно подробнее..."></textarea><em id="commentCounter">0 / 500</em></label><div id="commentTemplates" class="rf-comment-templates is-hidden" aria-live="polite"></div>
         </section>
 
+        <p id="placementSurveyStatus" class="rf-lookup-info" role="status" aria-live="polite" hidden></p>
+        <section id="placementSurveySection" class="rf-section-card app-mobile-card is-hidden" aria-labelledby="placementSurveyTitle">
+            <header class="rf-section-head">
+                <span class="rf-section-icon">📍</span>
+                <span><b id="placementSurveyTitle">Оценка размещения станции</b><small>Выберите по одному ответу на каждый из пяти вопросов</small></span>
+            </header>
+            <div id="placementSurveyQuestions" class="rf-survey"></div>
+            <div id="surveyPhotoSection" class="rf-survey-photos" aria-labelledby="surveyPhotoTitle">
+                <h3 id="surveyPhotoTitle">Станция в помещении: до 3 фото</h3>
+                <p class="rf-survey-photo-rules">Общие правила: без зума, не через стекло. Фото 1 и 2 обязательны. Эти снимки прикрепляются отдельно от основных фото обращения.</p>
+                <div class="rf-survey-photo-card">
+                    <label for="surveyEntrancePhoto"><b>Фото 1. Что видит гость, когда входит *</b></label>
+                    <p id="surveyEntranceHelp">Встань сразу за входной дверью и смотри туда, куда идут гости: в зал, к кассе или ресепшену. Включи широкоугольную камеру 0,5×, держи телефон горизонтально. Не поворачивайся к нашей станции, снимай по направлению движения людей. Если станцию не видно, всё равно снимай как есть.</p>
+                    <input id="surveyEntrancePhoto" type="file" accept="image/*,.heic,.heif" aria-describedby="surveyEntranceHelp" disabled>
+                    <div id="surveyEntrancePreview" class="rf-photo-preview-list" aria-live="polite"></div>
+                </div>
+                <div class="rf-survey-photo-card">
+                    <label for="surveyStationPhoto"><b>Фото 2. Наша станция *</b></label>
+                    <p id="surveyStationHelp">Отойди от станции на 5–6 шагов и сфотографируй обычной камерой 1×. Станция должна быть видна целиком вместе с тем, что вокруг: где она стоит и рядом с чем.</p>
+                    <input id="surveyStationPhoto" type="file" accept="image/*,.heic,.heif" aria-describedby="surveyStationHelp" disabled>
+                    <div id="surveyStationPreview" class="rf-photo-preview-list" aria-live="polite"></div>
+                </div>
+                <div id="surveyCompetitorSection" class="rf-survey-photo-card" hidden>
+                    <label for="surveyCompetitorPhoto"><b>Фото 3. Станция конкурента</b></label>
+                    <p id="surveyCompetitorHelp">Снимай, только если в заведении есть станция конкурента и она не попала на фото 2. Отойди на 5–6 шагов и сфотографируй обычной камерой 1×.</p>
+                    <label class="rf-survey-choice"><input id="surveyCompetitorInStationPhoto" type="checkbox" disabled><span>Станция конкурента уже попала на фото 2</span></label>
+                    <input id="surveyCompetitorPhoto" type="file" accept="image/*,.heic,.heif" aria-describedby="surveyCompetitorHelp" disabled>
+                    <div id="surveyCompetitorPreview" class="rf-photo-preview-list" aria-live="polite"></div>
+                </div>
+            </div>
+        </section>
+
         <button class="rf-submit app-mobile-action" type="submit">✈️ Отправить обращение</button>
         <div id="msg" class="rf-msg" role="status" aria-live="polite"></div>
+        <label id="slowConnectionOption"><input id="slowConnection" type="checkbox"> Медленное соединение: уменьшать размер фото перед отправкой</label>
+        <p id="draftStorageStatus" role="status" aria-live="polite" hidden></p>
         <div id="draftRestoredNotice" class="rf-draft-notice is-hidden" role="status" aria-live="polite"><span>Черновик восстановлен из этого браузера.</span><button id="clearDraftNotice" type="button">Очистить черновик</button></div>
         <button id="retryConfig" class="rf-submit rf-retry is-hidden app-mobile-action" type="button">Повторить загрузку списков</button>
         <div class="rf-safe-note">🔒 Ваши данные защищены и не передаются третьим лицам</div>
@@ -101,8 +135,11 @@
 </main>
 <div id="rfToast" class="rf-toast" role="status" aria-live="polite"></div>
 
-<script src="/apiClient.js"></script>
-<script src="/report-form-api.js"></script>
-<script src="/report-form.js"></script>
+<script src="/report-form-compat.js?v=ee6993ed21ae"></script>
+<script src="/apiClient.js?v=803650fc2a16"></script>
+<script src="/report-form-api.js?v=1c4dc6502265"></script>
+<script src="/report-form-transfer.js?v=aca485820212"></script>
+<script src="/report-form.js?v=6940f4f32138"></script>
 </body>
 </html>
+

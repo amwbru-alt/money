@@ -28,7 +28,9 @@ assert.ok(js.includes('Можно прикрепить не больше'));
 assert.ok(js.includes('можно загружать только изображения JPG, PNG, WEBP, GIF, HEIC или HEIF'));
 assert.ok(js.includes('фото больше 50 МБ'));
 assert.ok(js.includes("setMessage('⏳ Отправляем...', 'loading')"));
-assert.ok(js.includes("setMessage('✓ Форма успешно отправлена!', 'success')"));
+assert.ok(js.includes("const successText = result.replayed"));
+assert.ok(js.includes('Сохранена заявка №${result.submissionId}'));
+assert.ok(js.includes("setMessage(successText, 'success')"));
 assert.ok(js.includes("fileName.textContent = 'Файлы не выбраны'"));
 assert.ok(js.includes('renderSelectedPhotos();'));
 assert.ok(css.includes('.rf-msg.is-error'));
@@ -37,3 +39,4 @@ assert.ok(css.includes('.rf-msg.is-success'));
 assert.ok(css.includes('.error-field'));
 
 console.log('reportFormUploadStates.smoke.test.js passed');
+

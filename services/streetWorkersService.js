@@ -1,8 +1,10 @@
+const { offlineInfo: vendingOfflineInfo } = require('./vendingOffline');
+const { franchiseeIdForDataDir } = require('./franchiseDirectory');
 const fs = require('fs');
 const path = require('path');
 const { parseVendings, pickVendingsFile } = require('./polygonMachineFilterService');
 
-const DEFAULT_CITY = 'Москва';
+const DEFAULT_CITY = '76663cd1-710b-490f-aabc-997660fee3f7';
 const DEFAULT_STREET_WORKER_MACHINES_BY_CITY = {
   [DEFAULT_CITY]: [
     '97896', '91428', '92249', '97895', '97995', '97965', '97963', '92250', '92244', '97959', '91461',
@@ -78,17 +80,16 @@ function formatDuration(ms) {
 
 function offlineInfo(vending, statusKind, now = Date.now()) {
   if (statusKind !== 'offline' || !vending) return { offlineSince: '', offlineDurationMs: null, offlineDurationLabel: '' };
-  const offlineSince = latestDisconnectionStart(vending.disconnections) || vending.updatedAt || '';
-  const sinceMs = parseDateMs(offlineSince);
-  const offlineDurationMs = sinceMs ? Math.max(0, Number(now) - sinceMs) : null;
-  return { offlineSince, offlineDurationMs, offlineDurationLabel: formatDuration(offlineDurationMs) };
+  const info = vendingOfflineInfo('not_responding', vending.disconnections, now, vending.offlineSince, vending.offlineHoursReported ?? vending.offlineHours);
+  const offlineDurationMs = info.offlineHours === null ? null : info.offlineHours * 3600000;
+  return { offlineSince: info.offlineSince, offlineHours: info.offlineHours, offlineDurationMs, offlineDurationLabel: formatDuration(offlineDurationMs) };
 }
 
 function buildVendingsIndex(dataDir) {
   const vendings = pickVendingsFile(dataDir);
   if (!vendings || !fs.existsSync(vendings.fullPath)) return { vendingsFile: '', rowsByNumber: new Map() };
   const rowsByNumber = new Map();
-  parseVendings(vendings.fullPath).forEach((row) => {
+  parseVendings(vendings.fullPath).filter((row) => !row.deletedAt && (!franchiseeIdForDataDir(dataDir) || row.franchiseeId === franchiseeIdForDataDir(dataDir))).forEach((row) => {
     const key = normalizeMachineNumber(row.displayNumber);
     if (key && !rowsByNumber.has(key)) rowsByNumber.set(key, row);
   });
@@ -166,7 +167,7 @@ function buildStreetWorkersCsv(view = {}, cityMeta = {}) {
 async function ensureStreetWorkerMachinesTable(pool) {
   await pool.query(`CREATE TABLE IF NOT EXISTS street_worker_machines (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    city VARCHAR(128) NOT NULL DEFAULT 'Москва',
+    city VARCHAR(128) NOT NULL DEFAULT '76663cd1-710b-490f-aabc-997660fee3f7',
     display_number VARCHAR(64) NOT NULL,
     source VARCHAR(32) NOT NULL DEFAULT 'manual',
     created_by VARCHAR(128) NOT NULL DEFAULT '',
@@ -265,3 +266,4 @@ module.exports = {
   removeStreetWorkerMachine,
   buildStreetWorkersView
 };
+

@@ -40,7 +40,7 @@ async function getPool() {
   if (!pool) {
     try {
       console.log('🔌 Creating MySQL pool...');
-      pool = mysql.createPool({
+      pool = require('./dbLimits').boundPool(mysql.createPool({
         host: process.env.MYSQL_HOST,
         port: Number(process.env.MYSQL_PORT || 3306),
         user: process.env.MYSQL_USER,
@@ -48,15 +48,18 @@ async function getPool() {
         database: process.env.MYSQL_DATABASE,
         waitForConnections: true,
         connectionLimit: Number(process.env.MYSQL_CONNECTION_LIMIT || 10),
-        charset: 'utf8mb4'
-      });
+        charset: 'utf8mb4',
+        queueLimit: Math.max(1, Number(process.env.MYSQL_QUEUE_LIMIT) || 100),
+        connectTimeout: Math.max(100, Number(process.env.MYSQL_CONNECT_TIMEOUT_MS) || 8000)
+      }));
       
       // Тестируем подключение
       const testConn = await pool.getConnection();
-      await testConn.ping();
-      testConn.release();
+      try { await testConn.ping(); } finally { testConn.release(); }
       console.log('✅ MySQL pool created and tested successfully');
     } catch (error) {
+      const failedPool = pool; pool = null;
+      if (failedPool) void failedPool.end().catch(() => {});
       console.error('❌ Failed to create MySQL pool:', error.message);
       console.error('Error details:', error);
       return null;
@@ -129,8 +132,6 @@ async function initDb() {
       return false;
     }
     
-    console.log('📋 Running database migrations...');
-    await runMigrations(pool);
     console.log('📋 Creating/verifying compatibility tables if not exists...');
 
     await pool.query(`CREATE TABLE IF NOT EXISTS app_users (
@@ -151,7 +152,7 @@ async function initDb() {
       display_number VARCHAR(128) PRIMARY KEY,
       place_name TEXT,
       address TEXT,
-      city VARCHAR(128) NOT NULL DEFAULT 'Москва',
+      city VARCHAR(128) NOT NULL DEFAULT '76663cd1-710b-490f-aabc-997660fee3f7',
       vending_type TEXT,
       cells_total VARCHAR(64),
       last_disconnection VARCHAR(128),
@@ -186,7 +187,7 @@ async function initDb() {
 
     const [nrpCityColumns] = await pool.query("SHOW COLUMNS FROM nrp_records LIKE 'city'");
     if (!nrpCityColumns.length) {
-      await pool.query("ALTER TABLE nrp_records ADD COLUMN city VARCHAR(128) NOT NULL DEFAULT 'Москва' AFTER address");
+      await pool.query("ALTER TABLE nrp_records ADD COLUMN city VARCHAR(128) NOT NULL DEFAULT '76663cd1-710b-490f-aabc-997660fee3f7' AFTER address");
     }
 
     const [nrpProcessingStatusColumns] = await pool.query("SHOW COLUMNS FROM nrp_records LIKE 'processing_status'");
@@ -266,6 +267,10 @@ async function initDb() {
       mover_fixed_max INT NOT NULL DEFAULT 15,
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;`);
+
+    // Legacy base tables must exist before migrations add their indexes/columns.
+    console.log('📋 Running database migrations...');
+    await runMigrations(pool);
 
     const [auditChangesColumns] = await pool.query("SHOW COLUMNS FROM audit_logs LIKE 'changes_json'");
     if (!auditChangesColumns.length) {

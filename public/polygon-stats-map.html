@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head>
+<head><meta name="site-release" content="296d1f0bcf3889c4"><script defer src="/site-update.js?v=ff44df1ab5fe"></script><script src="/franchisees.js?v=7acc3090a447"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Публичная карта аппаратов</title>
-  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/style.css?v=151fc4381990">
 </head>
 <body data-page="polygon-stats-map-public">
   <main class="public-polygon-map-page">
@@ -12,19 +12,31 @@
       <div>
         <p class="public-map-kicker">Общедоступная карта</p>
         <h1>Карта аппаратов по состоянию</h1>
-        <p>Выберите город, полигон и состояние аппаратов. Для фильтра «Не в сети > 24ч без NRP» показываем аппараты, которые не в сети больше 24 часов и которых нет в базе NRP на сайте.</p>
+        <p id="publicPolygonMapIntro">Выберите франшизу, полигон и приоритет, затем состояние аппаратов. Высокий и средний приоритет: более 3 часов без связи. Низкий, незначительный и «Все»: более 24 часов. Фильтр «НРП» включает все такие аппараты, в том числе уже внесённые в базу NRP.</p>
       </div>
       <span id="publicPolygonMapStatus" class="nrp-table-status" role="status" aria-live="polite">Загружаем...</span>
     </section>
+    <p id="publicMapFreshness" role="status" aria-live="polite"></p>
     <section class="public-polygon-map-card public-polygon-map-controls">
-      <label class="app-field">Город
-        <select id="publicPolygonMapCity" class="app-mobile-select"><option value="Москва">Москва</option></select>
+      <label class="app-field">Франшиза
+        <select id="publicPolygonMapCity" class="app-mobile-select"><option value="76663cd1-710b-490f-aabc-997660fee3f7">Бери Заряд МСК!</option></select>
       </label>
       <label class="app-field">Полигон
         <select id="publicPolygonMapPolygon" class="app-mobile-select"><option value="Катки">Катки</option></select>
       </label>
-      <label class="app-field">Фильтр
-        <select id="publicPolygonMapState" class="app-mobile-select">
+      <label class="app-field">Приоритет
+        <select id="publicPolygonMapPriority" class="app-mobile-select">
+          <option value="" selected>Выберите приоритет</option>
+          <option value="all">Все</option>
+          <option value="high">Высокий</option>
+          <option value="medium">Средний</option>
+          <option value="low">Низкий</option>
+          <option value="minor">Незначительный</option>
+        </select>
+      </label>
+      <label id="publicPolygonMapStateField" class="app-field" hidden>Состояние
+        <select id="publicPolygonMapState" class="app-mobile-select" disabled>
+          <option value="nrp">НРП</option>
           <option value="offline">Не в сети &gt; 24ч без NRP</option>
           <option value="vobler">Воблер</option>
           <option value="sim">Замена СИМ</option>
@@ -35,16 +47,18 @@
           <option value="all">Все аппараты</option>
         </select>
       </label>
-      <button id="publicPolygonMapRefresh" class="nrp-btn" type="button">Обновить карту</button>
+      <button id="publicPolygonMapRefresh" class="nrp-btn" type="button" disabled>Обновить карту</button>
       <span id="publicPolygonMapCount" class="polygon-stats-counter">0 аппаратов</span>
+      <span id="publicPolygonMapPriorityHint" class="public-map-priority-hint">Сначала выберите приоритет.</span>
     </section>
     <section class="public-polygon-map-card">
       <div id="publicPolygonMap" class="public-polygon-map" role="img" aria-label="Публичная карта аппаратов"></div>
-      <div class="polygon-stats-map-legend"><span><i class="is-empty"></i>Пустые</span><span><i class="is-full"></i>Полные</span><span><i class="is-partial"></i>Частично</span><span><i class="is-offline"></i>Не в сети &gt; 24ч без NRP</span><span><i class="is-offline-closed"></i>Не в сети, заведение закрыто</span><span><i class="is-vobler"></i>Воблер</span><span><i class="is-sim"></i>Замена СИМ</span></div>
+      <div class="polygon-stats-map-legend"><span><i class="is-empty"></i>Пустые</span><span><i class="is-full"></i>Полные</span><span><i class="is-partial"></i>Частично</span><span><i class="is-offline"></i><span id="publicPolygonMapOfflineLegend">Не в сети &gt; 24ч</span></span><span><i class="is-offline-closed"></i>Не в сети, заведение закрыто</span><span><i class="is-vobler"></i>Воблер</span><span><i class="is-sim"></i>Замена СИМ</span></div>
     </section>
   </main>
 <script src="https://api-maps.yandex.ru/2.1/?apikey=af322294-4703-4231-9453-02793a8f897c&lang=ru_RU" type="text/javascript"></script>
-<script src="/apiClient.js"></script>
-<script src="/polygon-stats-map.js"></script>
+<script src="/apiClient.js?v=803650fc2a16"></script>
+<script src="/polygon-stats-map.js?v=3c88df7f5996"></script>
 </body>
 </html>
+

@@ -1,16 +1,22 @@
+const { offlineInfo, parseOfflineHours, refreshOfflineRows } = require('./vendingOffline');
+const { normalizePriority, priorityLabel } = require('./vendingPriority');
+const { franchiseeNameResolver, franchiseeName, resolveFranchiseeId, franchiseeIdForDataDir } = require('./franchiseDirectory');
 const fs = require('fs');
 const path = require('path');
 const { parseCsvFile } = require('./csvService');
 const { pickLatestVendingsFile, describeVendingsSource } = require('./vendingsFileService');
 
 const indexCache = new Map();
+const sourceIndexes = new Map();
 
 function normalizeText(value) {
   return String(value || '').trim();
 }
 
 function normalizeNumber(value) {
-  const parsed = Number(String(value || '').trim().replace(',', '.'));
+  const raw = String(value ?? '').trim().replace(',', '.');
+  if (!raw) return Number.NaN;
+  const parsed = Number(raw);
   return Number.isFinite(parsed) ? parsed : Number.NaN;
 }
 
@@ -30,45 +36,11 @@ function calculateDustPercent(totalCells, freeCells, explicitValue = '') {
 }
 
 function findHeaderIndex(headers, patterns, fallback = -1) {
-  const normalized = (headers || []).map((value) => normalizeText(value).toLowerCase());
+  const normalized = (headers || []).map((value) => normalizeText(value).toLowerCase().replace(/_/g, ''));
   const idx = normalized.findIndex((value) => patterns.some((pattern) => pattern.test(value)));
   return idx >= 0 ? idx : fallback;
 }
 
-function parseDateMs(value) {
-  const text = normalizeText(value);
-  if (!text) return Number.NaN;
-  const parsed = Date.parse(text);
-  return Number.isFinite(parsed) ? parsed : Number.NaN;
-}
-
-function parseDisconnections(value) {
-  const text = normalizeText(value);
-  if (!text) return [];
-  try {
-    const parsed = JSON.parse(text);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch (_error) {
-    return [];
-  }
-}
-
-function currentDisconnectionMs(value) {
-  const openEvents = parseDisconnections(value)
-    .filter((item) => item && item.disconnection_time && !item.connection_time)
-    .map((item) => parseDateMs(item.disconnection_time))
-    .filter(Number.isFinite);
-  return openEvents.length ? Math.max(...openEvents) : Number.NaN;
-}
-
-function offlineInfo(status, disconnectionsValue, now = new Date()) {
-  if (normalizeText(status).toLowerCase() !== 'not_responding') return { offlineSince: '', offlineHours: null, isOfflineOver24h: false };
-  const sinceMs = currentDisconnectionMs(disconnectionsValue);
-  const nowMs = now instanceof Date ? now.getTime() : Date.now();
-  if (!Number.isFinite(sinceMs) || !Number.isFinite(nowMs) || nowMs < sinceMs) return { offlineSince: '', offlineHours: null, isOfflineOver24h: false };
-  const offlineHours = Math.round(((nowMs - sinceMs) / (60 * 60 * 1000)) * 10) / 10;
-  return { offlineSince: new Date(sinceMs).toISOString(), offlineHours, isOfflineOver24h: offlineHours > 24 };
-}
 
 function isTruthyHidden(value) {
   return /^(true|1|yes|да)$/i.test(normalizeText(value));
@@ -76,46 +48,63 @@ function isTruthyHidden(value) {
 
 function sourceCacheKey(filePath) {
   const stat = fs.statSync(filePath);
-  return JSON.stringify({ filePath: path.resolve(filePath), size: stat.size, mtimeMs: stat.mtimeMs });
+  return JSON.stringify({ filePath: path.resolve(filePath), ino: stat.ino, size: stat.size, mtimeMs: stat.mtimeMs, ctimeMs: stat.ctimeMs });
 }
 
 function mapVendingsRows(parsed, { now = new Date() } = {}) {
+  const lookupFranchiseeName = franchiseeNameResolver();
   const headers = parsed.headers || [];
+  const franchiseeIdIdx = findHeaderIndex(headers, [/^franchiseeid$/], -1);
+  const idIdx = findHeaderIndex(headers, [/^id$/], -1);
+  const locationIdIdx = findHeaderIndex(headers, [/^locationid$/], -1);
+  const deletedAtIdx = findHeaderIndex(headers, [/^deletedat$/], -1);
+  const priorityIdx = findHeaderIndex(headers, [/^(?:priority|priorities|priorityname|vendingpriority|locationpriority)$/, /приоритет/], -1);
+  const offlineHoursIdx = findHeaderIndex(headers, [/^offlinehours$/], -1);
+  const offlineSinceIdx = findHeaderIndex(headers, [/^offlinesince$/, /^disconnectedat$/, /^lastdisconnection(?:time|at)?$/, /^disconnectiontime$/], -1);
   const rows = parsed.rows || [];
-  const displayIdx = findHeaderIndex(headers, [/displaynumber/, /display_number/, /номер.*аппарат/, /^id.*вендинг/, /^machine/], 2);
-  const placeIdx = findHeaderIndex(headers, [/^placename$/, /place_name/, /location.*name/, /локац/, /назван/], 1);
+  const displayIdx = findHeaderIndex(headers, [/displaynumber/, /display_number/, /номер.*аппарат/, /^id.*вендинг/, /^machine/], -1);
+  const placeIdx = findHeaderIndex(headers, [/^locationname$/], -1) >= 0
+    ? findHeaderIndex(headers, [/^locationname$/], -1) : findHeaderIndex(headers, [/^placename$/, /place_name/, /location.*name/, /локац/, /назван/], -1);
   const addressIdx = findHeaderIndex(headers, [/^address$/, /адрес/, /location.*address/], -1);
   const nameIdx = findHeaderIndex(headers, [/^name$/, /^title$/, /display.*name/, /machine.*name/, /название/], -1);
   const vendingTypeIdx = findHeaderIndex(headers, [/^vendingtype$/, /vending_type/, /тип.*вендинг/, /тип.*аппарат/], -1);
-  const statusIdx = findHeaderIndex(headers, [/^status$/, /статус/], 8);
-  const latIdx = findHeaderIndex(headers, [/locationlatitude/, /latitude/, /широт/], 20);
-  const lonIdx = findHeaderIndex(headers, [/locationlongitude/, /longitude/, /долгот/], 21);
-  const totalIdx = findHeaderIndex(headers, [/cellstotal/, /cells total/, /всего.*ячеек/, /total.*cell/], 4);
-  const freeIdx = findHeaderIndex(headers, [/freecellscount/, /free cells count/, /пуст.*ячеек/, /свободн.*ячеек/, /free.*cell/], 5);
+  const statusIdx = findHeaderIndex(headers, [/^status$/, /статус/], -1);
+  const latIdx = findHeaderIndex(headers, [/^latitude$/], -1) >= 0
+    ? findHeaderIndex(headers, [/^latitude$/], -1) : findHeaderIndex(headers, [/locationlatitude/, /latitude/, /широт/], -1);
+  const lonIdx = findHeaderIndex(headers, [/^longitude$/], -1) >= 0
+    ? findHeaderIndex(headers, [/^longitude$/], -1) : findHeaderIndex(headers, [/locationlongitude/, /longitude/, /долгот/], -1);
+  const totalIdx = findHeaderIndex(headers, [/^cellstotal$/, /cells total/, /всего.*ячеек/, /total.*cell/], -1);
+  const freeIdx = findHeaderIndex(headers, [/freecellscount/, /free cells count/, /пуст.*ячеек/, /свободн.*ячеек/, /free.*cell/], -1);
   const dustIdx = findHeaderIndex(headers, [/запыл/, /dust/, /fill.*percent/, /filled.*percent/, /occupancy.*percent/, /процент.*заполн/], -1);
   const disconnectionsIdx = findHeaderIndex(headers, [/^disconnections$/, /отключ/, /disconnect/], -1);
   const openTimeIdx = findHeaderIndex(headers, [/locationopentime/, /open.*time/, /время.*откры/, /открыт.*с/], -1);
   const closeTimeIdx = findHeaderIndex(headers, [/locationclosetime/, /close.*time/, /время.*закры/, /закрыт.*в|до/], -1);
   const hiddenIdx = findHeaderIndex(headers, [/^hidden$/, /скрыт/], -1);
-  const franchiseeIdx = findHeaderIndex(headers, [/^franchiseename$/, /franchisee.*name/, /франчайз/, /партнер/], -1);
 
   return rows.map((row) => {
     const cells = row.values || [];
     const totalCells = normalizeNumber(cells[totalIdx]);
     const freeCells = normalizeNumber(cells[freeIdx]);
     const status = normalizeText(cells[statusIdx]).toLowerCase();
-    const offline = offlineInfo(status, disconnectionsIdx >= 0 ? cells[disconnectionsIdx] : '', now);
+    const offline = offlineInfo(status, disconnectionsIdx >= 0 ? cells[disconnectionsIdx] : '', now, cells[offlineSinceIdx], cells[offlineHoursIdx]);
     const dustPercent = calculateDustPercent(totalCells, freeCells, dustIdx >= 0 ? cells[dustIdx] : '');
     const displayNumber = normalizeText(cells[displayIdx]);
     return {
       key: displayNumber.toLowerCase(),
       rawText: [cells[displayIdx], cells[placeIdx], cells[addressIdx], cells[nameIdx], cells[vendingTypeIdx]].map(normalizeText).filter(Boolean).join(' '),
       displayNumber,
+      id: normalizeText(cells[idIdx]),
+      locationId: normalizeText(cells[locationIdIdx]),
+      franchiseeId: resolveFranchiseeId(cells[franchiseeIdIdx]),
+      priority: normalizePriority(cells[priorityIdx]),
+      priorityLabel: priorityLabel(cells[priorityIdx]),
+      priorityRaw: normalizeText(cells[priorityIdx]),
+      deletedAt: normalizeText(cells[deletedAtIdx]),
       placeName: normalizeText(cells[placeIdx]),
       address: addressIdx >= 0 ? normalizeText(cells[addressIdx]) : '',
       name: nameIdx >= 0 && nameIdx !== placeIdx ? normalizeText(cells[nameIdx]) : '',
       vendingType: vendingTypeIdx >= 0 ? normalizeText(cells[vendingTypeIdx]) : '',
-      franchiseeName: franchiseeIdx >= 0 ? normalizeText(cells[franchiseeIdx]) : '',
+      franchiseeName: lookupFranchiseeName(cells[franchiseeIdIdx]),
       locationOpenTime: openTimeIdx >= 0 ? normalizeText(cells[openTimeIdx]) : '',
       locationCloseTime: closeTimeIdx >= 0 ? normalizeText(cells[closeTimeIdx]) : '',
       status,
@@ -126,6 +115,7 @@ function mapVendingsRows(parsed, { now = new Date() } = {}) {
       dustPercent: Number.isFinite(dustPercent) ? dustPercent : null,
       isEmpty: Number.isFinite(dustPercent) && dustPercent === 0,
       isFull: Number.isFinite(dustPercent) && dustPercent === 100,
+      offlineHoursReported: parseOfflineHours(cells[offlineHoursIdx]),
       offlineSince: offline.offlineSince,
       offlineHours: offline.offlineHours,
       isOfflineOver24h: offline.isOfflineOver24h,
@@ -150,6 +140,7 @@ function buildVendingsIndexFromFile(filePath, options = {}) {
       sourcePath: filePath,
       mtimeMs: stat.mtimeMs,
       size: stat.size,
+      hasFranchiseeIdColumn: parsed.headers.some((header) => String(header).toLowerCase().replace(/_/g, '') === 'franchiseeid'),
       rows: rows.length,
       indexedRows: byDisplayNumber.size,
       indexedAt: new Date().toISOString(),
@@ -158,14 +149,61 @@ function buildVendingsIndexFromFile(filePath, options = {}) {
   };
 }
 
+function installPreparedVendingsIndex(filePath, payload) {
+  const stat = fs.statSync(filePath);
+  const source = {
+    ...payload,
+    source: { file: path.basename(filePath), fullPath: filePath, mtimeMs: stat.mtimeMs, size: stat.size },
+    metadata: { ...payload.metadata, sourceFile: path.basename(filePath), sourcePath: filePath, mtimeMs: stat.mtimeMs, size: stat.size },
+    byDisplayNumber: new Map(payload.rows.filter(row => row.key).map(row => [row.key, row]))
+  };
+  const sourceKey = sourceCacheKey(filePath);
+  sourceIndexes.set(sourceKey, source);
+  while (sourceIndexes.size > 2) sourceIndexes.delete(sourceIndexes.keys().next().value);
+  return source;
+}
+
 function getVendingsIndex(dataDir, options = {}) {
   const selected = pickLatestVendingsFile(dataDir);
   if (!selected || !fs.existsSync(selected.fullPath)) return { source: null, rows: [], byDisplayNumber: new Map(), metadata: { rows: 0, indexedRows: 0, error: 'Файл vendings.csv не найден' } };
-  const key = sourceCacheKey(selected.fullPath);
-  if (!options.force && indexCache.has(key)) return indexCache.get(key);
-  const index = buildVendingsIndexFromFile(selected.fullPath, options);
-  indexCache.clear();
+  const franchiseeId = resolveFranchiseeId(options.franchiseeId || franchiseeIdForDataDir(dataDir));
+  const sourceKey = sourceCacheKey(selected.fullPath);
+  const key = sourceKey + ':' + franchiseeId;
+  if (!options.force && indexCache.has(key)) {
+    const cached = indexCache.get(key);
+    refreshOfflineRows(cached.rows, options.now);
+    return cached;
+  }
+  let source = sourceIndexes.get(sourceKey);
+  if (!source || options.force) {
+    source = buildVendingsIndexFromFile(selected.fullPath, options);
+    sourceIndexes.set(sourceKey, source);
+    if (options.force) for (const cacheKey of indexCache.keys()) if (cacheKey.startsWith(sourceKey + ':')) indexCache.delete(cacheKey);
+    while (sourceIndexes.size > 4) sourceIndexes.delete(sourceIndexes.keys().next().value);
+  }
+  if (franchiseeId && !source.metadata.hasFranchiseeIdColumn) {
+    const error = new Error('В vending отсутствует franchisee_id. Загрузите новую выгрузку с ID франшизы.');
+    error.status = 422;
+    throw error;
+  }
+  const index = { ...source, rows: source.rows, metadata: { ...source.metadata } };
+  if (!source.byFranchisee) {
+    source.byFranchisee = new Map();
+    for (const row of source.rows) {
+      if (row.deletedAt) continue;
+      const group = source.byFranchisee.get(row.franchiseeId) || [];
+      group.push(row); source.byFranchisee.set(row.franchiseeId, group);
+    }
+  }
+  index.rows = franchiseeId ? (source.byFranchisee.get(franchiseeId) || []) : source.rows.filter(row => !row.deletedAt);
+  refreshOfflineRows(index.rows, options.now);
+  index.byDisplayNumber = new Map(index.rows.filter((row) => row.key).map((row) => [row.key, row]));
+  index.metadata.rows = index.rows.length;
+  index.metadata.indexedRows = index.byDisplayNumber.size;
+  index.metadata.franchiseeId = franchiseeId;
+  index.byId = new Map(index.rows.filter((row) => row.id).map((row) => [row.id, row]));
   indexCache.set(key, index);
+  while (indexCache.size > 32) indexCache.delete(indexCache.keys().next().value);
   return index;
 }
 
@@ -184,8 +222,11 @@ function vendingsIndexDiagnostics(dataDir) {
 
 module.exports = {
   buildVendingsIndexFromFile,
+  installPreparedVendingsIndex,
+  hasVendingsSourceIndex: filePath => sourceIndexes.has(sourceCacheKey(filePath)),
   getVendingsIndex,
   rebuildVendingsIndex,
   vendingsIndexDiagnostics,
   mapVendingsRows
 };
+

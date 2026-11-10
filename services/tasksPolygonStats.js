@@ -1,22 +1,20 @@
 const fs = require('fs');
 const path = require('path');
-const { parseCsvFile } = require('./csvService');
+const { parseCsvFileCached: parseCsvFile } = require('./csvService');
 const { getVendingsIndex } = require('./vendingsIndexService');
 const { cityFolderCode, listCities, resolveCity } = require('./cityDirectory');
 const { listPolygonFiles, readPolygon, pointInPolygonGeometry } = require('./heatmapService');
 
 const DEFAULT_DATA_DIR = path.join(__dirname, '../data');
 const DEFAULT_POLYGONS_DIR = path.join(DEFAULT_DATA_DIR, 'polygons');
-const DEFAULT_CITY = 'Москва';
+const DEFAULT_CITY = '76663cd1-710b-490f-aabc-997660fee3f7';
 
 function normalizeText(value = '') {
   const text = String(value ?? '').trim();
   return text === '<nil>' ? '' : text;
 }
 
-function normalizeNumberKey(value = '') {
-  return String(value || '').trim().replace(/\.0+$/, '').replace(/\D+/g, '').replace(/^0+(?=\d)/, '') || String(value || '').trim().toLowerCase();
-}
+const { normalizeStationKey: normalizeNumberKey } = require('./stationKey');
 
 function findHeaderIndex(headers, patterns, fallback = -1) {
   const normalized = (headers || []).map((value) => String(value || '').trim().toLowerCase());
@@ -69,6 +67,7 @@ function cityPolygonsDir(polygonsDir = DEFAULT_POLYGONS_DIR, dataDir = DEFAULT_D
 function buildVendingsLookup(vendings) {
   const lookup = new Map();
   (vendings.rows || []).forEach((row) => {
+    if (row.id) lookup.set(normalizeNumberKey(row.id), row);
     const rawKey = String(row.displayNumber || '').trim().toLowerCase();
     const numberKey = normalizeNumberKey(row.displayNumber);
     if (rawKey && !lookup.has(rawKey)) lookup.set(rawKey, row);
@@ -152,3 +151,4 @@ function buildTasksPolygonStats({ dataDir = DEFAULT_DATA_DIR, polygonsDir = DEFA
 }
 
 module.exports = { buildTasksPolygonStats, parseOpenTasks, taskAgeDays, taskCsvPath };
+

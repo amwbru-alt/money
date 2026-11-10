@@ -1,3 +1,4 @@
+const { franchiseeName } = require('../services/franchiseDirectory');
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
@@ -87,7 +88,7 @@ function rowToZone(row) {
         name: row.name,
         shortName: getShortZoneName(row.name),
         roleType: row.role_type,
-        city: row.city || 'Москва',
+        city: cityKey(row.city || '76663cd1-710b-490f-aabc-997660fee3f7'),
         isActive: Boolean(row.is_active),
         source: 'db'
     };
@@ -99,7 +100,7 @@ function defaultZones(roleType) {
         name: normalizeZone(name),
         shortName: getShortZoneName(name),
         roleType,
-        city: 'Москва',
+        city: '76663cd1-710b-490f-aabc-997660fee3f7',
         isActive: true,
         source: 'seed'
     }));
@@ -114,17 +115,17 @@ function flattenRows(rows) {
 }
 
 function normalizeCityFilter(value) {
-    return String(value || '').trim();
+    return cityKey(value);
 }
 
 function cityScopeLabel(scope = []) {
-    return Array.isArray(scope) && scope.length ? scope.join(', ') : 'Все города';
+    return Array.isArray(scope) && scope.length ? scope.map(franchiseeName).join(', ') : 'Все франшизы';
 }
 
 function scheduleCityMeta(req, scope = cityScopeFromRequest(req)) {
     const cityFilter = normalizeCityFilter(req.query.city);
     const safeScope = Array.isArray(scope) ? scope : [];
-    return { cityScope: safeScope, cityScopeLabel: cityFilter || cityScopeLabel(safeScope), cityFilter };
+    return { cityScope: safeScope, cityScopeLabel: cityFilter ? franchiseeName(cityFilter) : cityScopeLabel(safeScope), cityFilter };
 }
 
 function recordBookingsCityScopeDenied(req, city, route = req.route?.path || req.path || req.originalUrl || 'unknown') {
@@ -151,13 +152,24 @@ function cityScopeFromRequest(req) {
 function zoneCityAllowed(zone, cityScope = []) {
     if (!Array.isArray(cityScope) || !cityScope.length) return true;
     const allowed = new Set(cityScope.map(cityKey));
-    return allowed.has(cityKey(zone.city || 'Москва'));
+    return allowed.has(cityKey(zone.city || '76663cd1-710b-490f-aabc-997660fee3f7'));
 }
 
 function addCityScopeWhere(where, params, cityScope = []) {
     if (!Array.isArray(cityScope) || !cityScope.length) return;
-    where.push(`city IN (${cityScope.map(() => '?').join(', ')})`);
-    params.push(...cityScope);
+    // Read the three explicit historical city values until installation data
+    // has been migrated. API identities and permission checks remain UUIDs.
+    const historical = new Map([
+        ['76663cd1-710b-490f-aabc-997660fee3f7', 'Москва'],
+        ['77058ee0-dccc-4341-96bd-0d2f13951df4', 'Санкт-Петербург'],
+        ['d6292266-0163-443d-ba68-ae5250b15fe2', 'Сочи']
+    ]);
+    const values = [...new Set(cityScope.flatMap(value => {
+        const id = cityKey(value);
+        return [id, historical.get(id)].filter(Boolean);
+    }))];
+    where.push(`city IN (${values.map(() => '?').join(', ')})`);
+    params.push(...values);
 }
 
 async function ensureScheduleZoneTable(pool) {
@@ -166,7 +178,7 @@ async function ensureScheduleZoneTable(pool) {
         name VARCHAR(255) NOT NULL,
         normalized_name VARCHAR(255) NOT NULL UNIQUE,
         role_type VARCHAR(32) NOT NULL DEFAULT 'engineer',
-        city VARCHAR(128) NOT NULL DEFAULT 'Москва',
+        city VARCHAR(128) NOT NULL DEFAULT '76663cd1-710b-490f-aabc-997660fee3f7',
         is_active TINYINT(1) NOT NULL DEFAULT 1,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -178,12 +190,12 @@ async function ensureScheduleZoneTable(pool) {
     const [zoneColumns] = await pool.query('SHOW COLUMNS FROM schedule_zones');
     const existingZoneColumns = new Set(zoneColumns.map((column) => column.Field));
     if (!existingZoneColumns.has('city')) {
-        await pool.query("ALTER TABLE schedule_zones ADD COLUMN city VARCHAR(128) NOT NULL DEFAULT 'Москва' AFTER role_type");
+        await pool.query("ALTER TABLE schedule_zones ADD COLUMN city VARCHAR(128) NOT NULL DEFAULT '76663cd1-710b-490f-aabc-997660fee3f7' AFTER role_type");
     }
 
     const zoneRows = Object.entries(ZONES_BY_ROLE).flatMap(([roleType, zones]) => zones.map((zone) => {
         const normalizedZone = normalizeZone(zone);
-        return [normalizedZone, normalizeWorkerName(normalizedZone), roleType, 'Москва'];
+        return [normalizedZone, normalizeWorkerName(normalizedZone), roleType, '76663cd1-710b-490f-aabc-997660fee3f7'];
     }));
     if (zoneRows.length) {
         await pool.query(
@@ -194,9 +206,19 @@ async function ensureScheduleZoneTable(pool) {
     }
 }
 
+const scheduleTablePromises = new WeakMap();
 async function ensureScheduleTables() {
     const pool = await getPool();
     if (!pool) return null;
+    let ready = scheduleTablePromises.get(pool);
+    if (!ready) {
+        ready = initializeScheduleTables(pool).catch(error => { scheduleTablePromises.delete(pool); throw error; });
+        scheduleTablePromises.set(pool, ready);
+    }
+    await ready;
+    return pool;
+}
+async function initializeScheduleTables(pool) {
 
     await ensureScheduleZoneTable(pool);
 
@@ -399,12 +421,18 @@ async function resolveBookingsCsvPath(app) {
         }
 
         if (remoteUrl) {
-            const newestRemoteUrl = await findNewestRemoteWorkshiftsFile(remoteUrl);
-            if (newestRemoteUrl) {
-                const remotePath = await downloadRemoteWorkshiftsFile(newestRemoteUrl, app);
-                rememberCsvSource(app, { source: 'remote', label: 'Удаленный workshifts CSV', path: remotePath, remoteUrl: newestRemoteUrl });
-                return remotePath;
+            const cachedPath = app.locals.remoteWorkshiftsMeta?.path || app.locals.lastResolvedCsvPath;
+            const age = Date.now() - (app.locals.remoteWorkshiftsMeta?.checkedAt || 0);
+            if (cachedPath && fs.existsSync(cachedPath)) {
+                if (age > 60000) void require('../services/workshiftsSource').refreshRemoteWorkshifts(app).catch(() => {});
+                rememberCsvSource(app, { source: 'cache', label: 'Последний успешный удалённый график', path: cachedPath, remoteUrl, cachedFrom: 'remote', error: app.locals.lastWorkshiftsSourceError || '' });
+                app.locals.workshiftsSourceStatus.ageSeconds = Math.max(0, Math.round(age / 1000));
+                return cachedPath;
             }
+            const remotePath = await require('../services/workshiftsSource').refreshRemoteWorkshifts(app);
+            rememberCsvSource(app, { source: 'remote', label: 'Удалённый график', path: remotePath, remoteUrl });
+            return remotePath;
+
         }
     } catch (e) {
         console.error('Ошибка поиска workshifts файла:', e.message);
@@ -437,7 +465,7 @@ async function resolveBookingsCsvPath(app) {
 router.get('/source', async (req, res) => {
     try {
         const cityScope = cityScopeFromRequest(req);
-        if (cityScope === null) return res.status(403).json({ error: 'Нет доступа к выбранному городу' });
+        if (cityScope === null) return res.status(403).json({ error: 'Нет доступа к выбранной франшизе' });
         await resolveBookingsCsvPath(req.app);
         res.json({ ...(req.app.locals.workshiftsSourceStatus || { source: 'unknown', file: fileMeta('') }), ...scheduleCityMeta(req, cityScope) });
     } catch (error) {
@@ -494,7 +522,7 @@ router.put('/schedule/day-status', async (req, res) => {
         if (!pool) return res.status(500).json({ error: 'DB not connected' });
         if (status === 'working') {
             const allowedZones = await allowedZoneNames('all', pool, cityScopeForQuery(req.authUser));
-            if (!new Set(allowedZones).has(zoneName)) return res.status(403).json({ error: 'Нет доступа к городу зоны' });
+            if (!new Set(allowedZones).has(zoneName)) return res.status(403).json({ error: 'Нет доступа к франшизе зоны' });
         }
         await pool.query(
             `INSERT INTO schedule_day_statuses (worker_id, work_date, status, start_time, end_time, zone_id, zone_name)
@@ -521,7 +549,7 @@ router.get('/schedule/range', async (req, res) => {
         const zoneDateSet = new Set(zoneDates);
         const csvDateSet = new Set([...dates, ...zoneDates]);
         const cityScope = cityScopeFromRequest(req);
-        if (cityScope === null) return res.status(403).json({ error: 'Нет доступа к городу расписания' });
+        if (cityScope === null) return res.status(403).json({ error: 'Нет доступа к франшизе расписания' });
         const pool = await ensureScheduleTables();
         const scheduleZones = await listScheduleZones(roleType, pool, cityScope);
         const allowedZones = scheduleZones.map((zone) => normalizeZone(zone.name));
@@ -615,7 +643,7 @@ router.get('/schedule/range', async (req, res) => {
 router.get('/:date', async (req, res) => {
     try {
         const cityScope = cityScopeFromRequest(req);
-        if (cityScope === null) return res.status(403).json({ error: 'Нет доступа к городу расписания' });
+        if (cityScope === null) return res.status(403).json({ error: 'Нет доступа к франшизе расписания' });
         const pool = await ensureScheduleTables();
         const roleType = req.query.roleType === 'engineer' ? 'engineer' : 'courier';
         const [allowedZones, allZoneNames] = await Promise.all([allowedZoneNames(roleType, pool, cityScope), allScheduleZoneNames(pool, cityScope)]);
@@ -643,7 +671,7 @@ router.get('/:date', async (req, res) => {
 router.get('/free-zones/:date', async (req, res) => {
     try {
         const cityScope = cityScopeFromRequest(req);
-        if (cityScope === null) return res.status(403).json({ error: 'Нет доступа к городу расписания' });
+        if (cityScope === null) return res.status(403).json({ error: 'Нет доступа к франшизе расписания' });
         const pool = await ensureScheduleTables();
         const roleType = req.query.roleType === 'engineer' ? 'engineer' : 'courier';
         const [allowedZones, allZoneNames] = await Promise.all([allowedZoneNames(roleType, pool, cityScope), allScheduleZoneNames(pool, cityScope)]);
@@ -671,7 +699,7 @@ router.get('/free-zones/:date', async (req, res) => {
 router.get('/schedule/zones', async (req, res) => {
     try {
         const cityScope = cityScopeFromRequest(req);
-        if (cityScope === null) return res.status(403).json({ error: 'Нет доступа к городу расписания' });
+        if (cityScope === null) return res.status(403).json({ error: 'Нет доступа к франшизе расписания' });
         res.json(await listScheduleZones(req.query.roleType, null, cityScope));
     } catch (error) {
         res.status(500).json({ error: error.message });
@@ -683,11 +711,11 @@ router.post('/schedule/zones', async (req, res) => {
         if (!requireAdmin(req, res)) return;
         const name = normalizeZone(req.body?.name || '');
         const roleType = normalizeRoleType(req.body?.roleType);
-        const city = normalizeCityFilter(req.body?.city) || 'Москва';
+        const city = normalizeCityFilter(req.body?.city) || '76663cd1-710b-490f-aabc-997660fee3f7';
         if (!name) return res.status(400).json({ error: 'Название зоны обязательно' });
         if (!canAccessCity(req.authUser, city)) {
             recordBookingsCityScopeDenied(req, city);
-            return res.status(403).json({ error: 'Нет доступа к городу расписания' });
+            return res.status(403).json({ error: 'Нет доступа к франшизе расписания' });
         }
 
         const pool = await ensureScheduleTables();
@@ -713,10 +741,10 @@ router.delete('/schedule/zones/:id', async (req, res) => {
         const pool = await ensureScheduleTables();
         if (!pool) return res.status(500).json({ error: 'DB not connected' });
         const [rows] = await pool.query('SELECT city FROM schedule_zones WHERE id = ? LIMIT 1', [zoneId]);
-        const city = rows[0]?.city || 'Москва';
+        const city = rows[0]?.city || '76663cd1-710b-490f-aabc-997660fee3f7';
         if (!canAccessCity(req.authUser, city)) {
             recordBookingsCityScopeDenied(req, city);
-            return res.status(403).json({ error: 'Нет доступа к городу расписания' });
+            return res.status(403).json({ error: 'Нет доступа к франшизе расписания' });
         }
         await pool.query('UPDATE schedule_zones SET is_active = 0 WHERE id = ?', [zoneId]);
         res.json({ success: true });
@@ -728,7 +756,7 @@ router.delete('/schedule/zones/:id', async (req, res) => {
 router.get('/zones/all', async (req, res) => {
     try {
         const cityScope = cityScopeFromRequest(req);
-        if (cityScope === null) return res.status(403).json({ error: 'Нет доступа к городу расписания' });
+        if (cityScope === null) return res.status(403).json({ error: 'Нет доступа к франшизе расписания' });
         const roleType = req.query.roleType === 'engineer' ? 'engineer' : 'courier';
         const shortZones = (await listScheduleZones(roleType, null, cityScope)).map((zone) => zone.shortName);
         res.json(shortZones);
@@ -743,3 +771,4 @@ router.allScheduleZoneNames = allScheduleZoneNames;
 router.resolveBookingsCsvPath = resolveBookingsCsvPath;
 router.publicLocationHelpers = { normalizeRoleType, normalizeWorkerName };
 module.exports = router;
+

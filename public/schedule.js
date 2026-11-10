@@ -1,11 +1,12 @@
 const app = document.getElementById('scheduleApp');
-const state = { data: null, loading: false, pendingStatus: null, csvSource: null, selectedDate: null, expandedWorkers: new Set(), cityOptions: ['Москва'] };
+let scheduleRequestSequence = 0, scheduleController = null;
+const state = { data: null, loading: false, pendingStatus: null, csvSource: null, selectedDate: null, expandedWorkers: new Set(), cityOptions: ['76663cd1-710b-490f-aabc-997660fee3f7'] };
 
 async function apiJson(url, options = {}) {
   const method = options.method || 'GET';
   const body = options.body ? JSON.parse(options.body) : undefined;
   const headers = options.headers || {};
-  return apiClient.json(url, { method, body, headers });
+  return apiClient.json(url, { ...options, method, body, headers });
 }
 
 const { todayIso, addDaysIso, mondayOf, daysUntilWeekEnd, formatDay, dayName, escapeHtml, roleLabel, getSlotVisualState } = window.ScheduleUtils;
@@ -42,7 +43,7 @@ function renderShell(){
     <section class="schedule-controls schedule-mobile-actions app-mobile-actions app-mobile-filter-grid app-mobile-sticky" aria-label="Фильтры и действия расписания">
       <div class="schedule-field"><label for="scheduleSearch">Поиск ФИО или полигона</label><input id="scheduleSearch" placeholder="Введите ФИО или название полигона"></div>
       <div class="schedule-field"><label for="scheduleRole">Тип слотов</label><select id="scheduleRole"><option value="engineer" ${initialState.role === 'engineer' ? 'selected' : ''}>Муверы/инженеры</option><option value="courier" ${initialState.role === 'courier' ? 'selected' : ''}>Курьеры</option></select></div>
-      <div class="schedule-field"><label for="scheduleCity">Город</label><select id="scheduleCity" data-initial-city="${escapeHtml(initialState.city)}"><option value="">Все доступные города</option></select></div>
+      <div class="schedule-field"><label for="scheduleCity">Франшиза</label><select id="scheduleCity" data-initial-city="${escapeHtml(initialState.city)}"><option value="">Все доступные франшизы</option></select></div>
       <div class="schedule-field"><label for="scheduleStart">Начало периода</label><input id="scheduleStart" type="date" value="${initialState.start}"></div>
       <button class="schedule-btn" id="scheduleRefresh" type="button">Обновить</button>
       <button class="schedule-btn" id="openWorkerModal" type="button">Добавить работника</button>
@@ -117,26 +118,26 @@ function setScheduleSkeletonVisible(visible){
 async function loadScheduleCities(){
   const select = document.getElementById('scheduleCity');
   if (!select) return;
-  let cities = ['Москва'];
+  let cities = ['76663cd1-710b-490f-aabc-997660fee3f7'];
   try {
     const me = await apiJson('/api/me');
     const user = me?.user || {};
     cities = Array.isArray(user.cityScope) && user.cityScope.length ? user.cityScope : cities;
     if (user.role === 'admin' && !(Array.isArray(user.cityScope) && user.cityScope.length)) {
-      const cityData = await apiJson('/api/settings/cities');
+      const cityData = await apiJson('/api/franchisees').then((data) => ({ cities: data.franchisees.map((row) => ({ ...row, name: row.id })) }));
       cities = (cityData.cities || []).filter((city)=>city.isActive !== false).map((city)=>city.name);
     }
   } catch (_) {}
-  state.cityOptions = [...new Set(cities)];
-  const initialCity = select.dataset.initialCity || select.value || '';
-  select.innerHTML = '<option value="">Все доступные города</option>' + state.cityOptions.map((city)=>`<option value="${escapeHtml(city)}">${escapeHtml(city)}</option>`).join('');
+  state.cityOptions = [...new Set(cities.map(city => window.Franchisees.id(city)))];
+  const initialCity = window.Franchisees.id(select.dataset.initialCity || select.value || '');
+  select.innerHTML = '<option value="">Все доступные франшизы</option>' + state.cityOptions.map((city)=>`<option value="${escapeHtml(city)}">${escapeHtml(window.Franchisees.label(city))}</option>`).join('');
   if (initialCity && state.cityOptions.includes(initialCity)) select.value = initialCity;
 }
 
 function scheduleCityMetaLabel(source){
-  const label = source?.cityScopeLabel || (Array.isArray(source?.cityScope) && source.cityScope.length ? source.cityScope.join(', ') : 'Все доступные города');
-  const filter = source?.cityFilter ? ` · фильтр: ${source.cityFilter}` : '';
-  return ` · город: ${label}${filter}`;
+  const label = source?.cityScopeLabel || (Array.isArray(source?.cityScope) && source.cityScope.length ? source.cityScope.map(window.Franchisees.label).join(', ') : 'Все доступные франшизы');
+  const filter = source?.cityFilter ? ` · фильтр: ${window.Franchisees.label(source.cityFilter)}` : '';
+  return ` · франшиза: ${label}${filter}`;
 }
 
 function formatCsvSource(source){
@@ -144,8 +145,10 @@ function formatCsvSource(source){
   const fileName = source.file?.name || 'файл не найден';
   const labels = { local: 'локальный файл', remote: 'удаленный файл', cache: 'кэш', fallback: 'fallback bookings.csv', loading: 'загрузка', unknown: 'неизвестно' };
   const updated = source.file?.mtime ? ` · обновлен ${new Date(source.file.mtime).toLocaleString('ru-RU')}` : '';
+  const age = Number.isFinite(source.ageSeconds) ? ` · проверено ${Math.max(0, source.ageSeconds)} сек. назад` : '';
   const error = source.error ? ` · ошибка источника: ${source.error}` : '';
-  return `Источник CSV: ${labels[source.source] || source.source} · ${fileName}${updated}${error}${scheduleCityMetaLabel(source)}`;
+  const checked = source.checkedAt ? ` · Последняя успешная проверка: ${new Date(source.checkedAt).toLocaleString('ru-RU')}` : '';
+  return `Источник CSV: ${labels[source.source] || source.source} · ${fileName}${updated}${age}${checked}${error}${scheduleCityMetaLabel(source)}`;
 }
 
 function updateSourceStatus(source){
@@ -164,6 +167,10 @@ function setMobileState({ summary, message, className = 'schedule-empty' } = {})
 }
 
 async function loadSchedule(){
+  const sequence = ++scheduleRequestSequence;
+  state.data = null;
+  if (scheduleController) scheduleController.abort();
+  scheduleController = typeof AbortController === 'function' ? new AbortController() : null;
   const role = document.getElementById('scheduleRole').value;
   const start = document.getElementById('scheduleStart').value || mondayOf(todayIso());
   const city = document.getElementById('scheduleCity')?.value || '';
@@ -181,12 +188,15 @@ async function loadSchedule(){
     const zoneDays = daysUntilWeekEnd(zoneStart);
     const params = new URLSearchParams({ roleType: role, start, days: '7', zonesStart: zoneStart, zonesDays: String(zoneDays) });
     if (city) params.set('city', city);
-    const data = await apiJson(`/api/bookings/schedule/range?${params.toString()}`);
+    const data = await apiJson(`/api/bookings/schedule/range?${params.toString()}`, { signal: scheduleController?.signal });
+    if (sequence !== scheduleRequestSequence) return;
+    if (!Array.isArray(data.dates) || !Array.isArray(data.performers) || !data.stats) throw new Error('Сервер не вернул график. Обновите страницу и проверьте вход в систему.');
     state.data = data;
     state.selectedDate = data.dates.includes(state.selectedDate) ? state.selectedDate : data.dates[0];
-    updateSourceStatus({ ...(data.csvSource || {}), cityScope: data.cityScope, cityScopeLabel: data.cityScopeLabel, cityFilter: data.cityFilter });
+    updateSourceStatus({ ...(data.csvSource || {}), cityScope: data.cityScope, cityScopeLabel: data.cityScopeLabel, cityFilter: data.cityFilter, checkedAt: new Date().toISOString() });
     renderData();
   }catch(err){
+    if (sequence !== scheduleRequestSequence) return;
     UiFeedback.showApiError(err, error);
     error.classList.add('show');
     document.getElementById('scheduleTable').innerHTML = '<tr><td class="schedule-empty">Не удалось загрузить данные</td></tr>';
@@ -196,7 +206,7 @@ async function loadSchedule(){
     setMobileState({ summary: 'Ошибка загрузки расписания', message: source.error || err.message || 'Проверьте источник CSV и повторите загрузку.', className: 'schedule-empty schedule-mobile-error' });
     setScheduleSkeletonVisible(false);
   } finally {
-    if (sourceRetry) sourceRetry.disabled = false;
+    if (sequence === scheduleRequestSequence && sourceRetry) sourceRetry.disabled = false;
   }
 }
 
@@ -295,7 +305,7 @@ function renderPolygonDayCell(row, date, overlaps){
 function buildScheduleTableHtml(data, polygonRows, overlaps){
   const head = `<tr><th>Полигон</th>${data.dates.map((date)=>`<th><span class="schedule-day-head"><span class="schedule-day-name">${escapeHtml(dayName(date))}</span><span class="schedule-day-date">${escapeHtml(formatDay(date))}</span></span></th>`).join('')}</tr>`;
   const rows = polygonRows.map((row)=>`<tr>
-    <td class="schedule-person schedule-zone-cell"><div class="schedule-person-name">${escapeHtml(row.name)}</div><div class="schedule-person-meta">${escapeHtml(row.city || roleLabel(data.roleType))} · ${row.totalSlots} слотов</div></td>
+    <td class="schedule-person schedule-zone-cell"><div class="schedule-person-name">${escapeHtml(row.name)}</div><div class="schedule-person-meta">${escapeHtml(window.Franchisees.label(row.city || roleLabel(data.roleType)))} · ${row.totalSlots} слотов</div></td>
     ${data.dates.map((date)=>renderPolygonDayCell(row, date, overlaps)).join('')}
   </tr>`).join('');
   return head + (rows || `<tr><td colspan="8" class="schedule-empty">По фильтру полигонов никого не найдено</td></tr>`);
@@ -560,3 +570,4 @@ async function saveDayStatus(source){
 
 renderShell();
 loadScheduleCities().finally(() => loadSchedule());
+

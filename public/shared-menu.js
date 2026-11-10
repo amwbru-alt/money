@@ -5,7 +5,7 @@
   const logout = () => apiJson('/api/logout', { method: 'POST' }).catch(() => ({}));
   function cityScopeLabel(user){
     const cities = Array.isArray(user?.cityScope) ? user.cityScope.filter(Boolean) : [];
-    return cities.length ? cities.join(', ') : 'Все города';
+    return cities.length ? cities.map(window.Franchisees.label).join(', ') : 'Все франшизы';
   }
   function renderDesktopMenu(){
     const host = document.getElementById('sharedDesktopSidebar');
@@ -44,10 +44,13 @@
         ['navPolygonStatsDesktop', 'polygon-stats', 'Статистика полигонов', '/polygon-stats', 'stats', false],
         ['navAirPolygonStatsDesktop', 'air-polygon-stats', 'AIR полигоны', '/air-polygon-stats', 'stats', false],
         ['navAirTasksMapDesktop', 'air-tasks-map-public', 'AIR задачи', '/air-tasks-map', 'heatmap', false],
+        ['navOperationStatisticsDesktop', 'operation-statistics', 'Статистика операций', '/operation-statistics', 'stats', false],
         ['navStreetWorkersDesktop', 'street-workers', 'Уличники', '/street-workers', 'availability', false]
       ]},
       { title: 'Администрирование', items: [
-        ['navFormAdminDesktop', 'form-admin', 'Формы', '/report-form-admin', 'forms', false]
+        ['navFormAdminDesktop', 'form-admin', 'Формы', '/report-form-admin', 'forms', false],
+        ['navFormStatisticsDesktop', 'form-statistics', 'Статистика форм', '/report-form-statistics', 'stats', false],
+        ['navUpdatesDesktop', 'updates', 'Обновления', '/updates', 'schedule', false]
       ]}
     ];
     const navItem = ([id, key, label, path, iconName, compact]) => `
@@ -75,3 +78,4 @@
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', renderDesktopMenu); else renderDesktopMenu();
 })();
+

@@ -74,6 +74,15 @@ function confirmAction(text){
   });
 }
 
+function renderPlacementSurvey(row) {
+  const survey = row.formListsSnapshot?.placementSurvey;
+  if (!Array.isArray(survey?.responses) || !survey.responses.length) return '';
+  const photos = survey.photos || {};
+  const photoLinks = [['entrance', 'Фото 1: от входа'], ['station', 'Фото 2: наша станция'], ['competitor', 'Фото 3: конкурент']]
+    .filter(([key]) => typeof photos[key] === 'string' && /^\/uploads\/report-form\/[^/]+$/.test(photos[key]))
+    .map(([key, label]) => `<a href="#" class="photo-link" data-photo="${encodeURIComponent(photos[key])}">${label}</a>`).join(' · ');
+  return `<details class="adm-placement-survey"><summary>Оценка размещения</summary><dl>${survey.responses.map(answer => `<dt>${esc(answer.label)}</dt><dd>${esc(answer.answerLabel)}</dd>`).join('')}</dl>${photoLinks ? `<div class="adm-photos">${photoLinks}</div>` : ''}${photos.competitorInStationPhoto === true ? '<p>Конкурент виден на фото 2</p>' : ''}</details>`;
+}
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]))}
 
 function bindEscClose(isOpen, onClose){
@@ -95,6 +104,7 @@ function toggleConfigError(text){
 
 let currentPage = 1;
 let isLoadingRows = false;
+let rowsRequestSequence = 0, rowsController = null;
 let isSavingConfig = false;
 const SUBMISSION_STATUSES = [
   { value: 'new', label: 'Новая' },
@@ -211,10 +221,10 @@ async function loadCfg(){
   const citySelect = document.getElementById('cityFilter');
   if (citySelect) {
     const [cityData, meData] = await Promise.all([
-      ReportFormApi.requestJson('/api/settings/cities'),
+      ReportFormApi.requestJson('/api/report-form/cities'),
       ReportFormApi.requestJson('/api/me')
     ]);
-    const allowedScope = Array.isArray(meData.data?.user?.cityScope) ? meData.data.user.cityScope : [];
+    const allowedScope = Array.isArray(cityData.data?.cityScope) ? cityData.data.cityScope : [];
     const cities = cityData.ok ? (cityData.data.cities || []) : [];
     const current = citySelect.value;
     const options = cities
@@ -228,7 +238,9 @@ async function loadCfg(){
 }
 
 async function loadRows(){
-  if (isLoadingRows) return;
+  const sequence = ++rowsRequestSequence;
+  if (rowsController) rowsController.abort();
+  rowsController = typeof AbortController === 'function' ? new AbortController() : null;
   setRowsLoadingState(true);
   try {
   const stats = document.getElementById('catStats');
@@ -247,7 +259,9 @@ async function loadRows(){
   const cityFilter = document.getElementById('cityFilter')?.value || '';
   const searchQuery = window.SharedSearch?.normalizeSearchText(q.value) || q.value;
   const p=new URLSearchParams({q:searchQuery,category:cat.value,city:cityFilter,status:statusFilter,from:from.value,to:to.value,limit:String(pageSize),offset:String(offset),sortBy,sortOrder,includeDeleted});
-  const { ok, status, data: d } = await ReportFormApi.requestJson('/api/report-form/submissions?'+p);
+  p.set('statsPeriod', document.getElementById('statsPeriod')?.value || 'all');
+  const { ok, status, data: d } = await ReportFormApi.requestJson('/api/report-form/submissions?'+p, { signal: rowsController?.signal });
+  if (sequence !== rowsRequestSequence) return;
   if (!ok) { setRowsLoadingState(false); throw new Error(d.error || `Ошибка загрузки заявок (${status})`); }
   const items = d.items || [];
   const total = Number(d.total || 0);
@@ -262,9 +276,9 @@ async function loadRows(){
     setRowsLoadingState(false);
     return loadRows();
   }
-  t.innerHTML='<tr><th>Дата</th><th>Статус</th><th>Ответственный</th><th>Заметка</th><th>Город</th><th>ФИО</th><th>Аппарат</th><th>Категория</th><th>В сети</th><th>Описание</th><th>Фото</th><th></th></tr>'+(items.map(r=>`<tr><td>${esc(new Date(r.createdAt).toLocaleString('ru-RU'))}</td><td><select class="adm-select" data-status-id="${r.id}" data-previous-status="${r.status || 'new'}" aria-label="Статус заявки">${statusOptions(r.status || 'new')}</select></td><td>${esc(r.assignee || '—')}</td><td>${esc(r.adminNote || '')}</td><td>${renderCityBadge(r.city)}</td><td>${esc(r.fio)}</td><td>${esc(r.machineNumber)}</td><td>${esc(r.category)}</td><td>${esc(r.online)}</td><td>${esc(r.description)}</td><td class="adm-photos">${(r.photos||[]).map(p=>`<a href="#" class="photo-link" data-photo="${encodeURIComponent(p)}">Фото</a>`).join('')}</td><td><button class="adm-btn adm-btn-light" data-details="${r.id}" data-assignee="${esc(r.assignee || '')}" data-note="${esc(r.adminNote || '')}" type="button">Детали</button><button class="adm-btn adm-btn-danger" data-del="${r.id}" type="button">Удалить</button></td></tr>`).join(''));
+  t.innerHTML='<tr><th>Дата</th><th>Статус</th><th>Ответственный</th><th>Заметка</th><th>Город</th><th>ФИО</th><th>Аппарат</th><th>Категория</th><th>В сети</th><th>Описание</th><th>Фото</th><th></th></tr>'+(items.map(r=>`<tr><td>${esc(new Date(r.createdAt).toLocaleString('ru-RU'))}</td><td><select class="adm-select" data-status-id="${r.id}" data-previous-status="${r.status || 'new'}" aria-label="Статус заявки">${statusOptions(r.status || 'new')}</select></td><td>${esc(r.assignee || '—')}</td><td>${esc(r.adminNote || '')}</td><td>${renderCityBadge(r.city)}</td><td>${esc(r.fio)}</td><td>${esc(r.machineNumber)}</td><td>${esc(r.category)}</td><td>${esc(r.online)}</td><td>${esc(r.description)}${renderPlacementSurvey(r)}</td><td class="adm-photos">${(r.photos||[]).map(p=>`<a href="#" class="photo-link" data-photo="${encodeURIComponent(p)}"><img src="${esc(p)}/preview" alt="Фото" loading="lazy" decoding="async" width="100" height="75" style="object-fit:cover;border-radius:8px"></a>`).join('')}</td><td><button class="adm-btn adm-btn-light" data-details="${r.id}" data-assignee="${esc(r.assignee || '')}" data-note="${esc(r.adminNote || '')}" type="button">Детали</button><button class="adm-btn adm-btn-danger" data-del="${r.id}" type="button">Удалить</button></td></tr>`).join(''));
   if (!items.length) t.innerHTML += `<tr><td colspan="12"><div class="adm-empty">${cityFilter ? `Нет данных по городу ${esc(cityFilter)} и текущим фильтрам` : 'Нет данных по доступным городам и текущим фильтрам'}</div></td></tr>`;
-  renderCategoryStats(items);
+  renderCategoryStats(items, d.categoryCounts);
   t.querySelectorAll('[data-del]').forEach(btn=>btn.addEventListener('click', ()=>deleteSubmission(btn.dataset.del)));
   t.querySelectorAll('[data-details]').forEach(btn=>btn.addEventListener('click', ()=>updateSubmissionDetails(btn.dataset.details, btn.dataset.assignee || '', btn.dataset.note || '')));
   t.querySelectorAll('[data-status-id]').forEach(select=>select.addEventListener('change', ()=>updateSubmissionStatus(select.dataset.statusId, select.value, select)));
@@ -272,6 +286,7 @@ async function loadRows(){
   setRowsLoadingState._isLastPage = items.length < pageSizeSafe2;
   setRowsLoadingState(false);
   } catch (error) {
+    if (sequence !== rowsRequestSequence) return;
     setRowsLoadingState(false);
     const retryBtn = document.getElementById('retryLoad');
     if (retryBtn) retryBtn.hidden = false;
@@ -327,22 +342,20 @@ function filterByStatsPeriod(items){
   return items.filter((row)=> new Date(row.createdAt) >= border);
 }
 
-function renderCategoryStats(items){
-  items = filterByStatsPeriod(items);
+function renderCategoryStats(items, aggregateCounts){
   const container = document.getElementById('catStats');
   if (!container) return;
-  if (!items.length) {
-    container.innerHTML = '<div class="adm-empty">Нет данных для статистики</div>'; 
-    return;
-  }
-
   const totals = new Map();
-  for (const row of items) {
-    const key = String(row.category || 'Без категории').trim() || 'Без категории';
-    totals.set(key, (totals.get(key) || 0) + 1);
+  if (aggregateCounts) {
+    for (const [name, count] of Object.entries(aggregateCounts)) totals.set(name, Number(count));
+  } else {
+    for (const row of filterByStatsPeriod(items)) {
+      const key = String(row.category || 'Без категории').trim() || 'Без категории';
+      totals.set(key, (totals.get(key) || 0) + 1);
+    }
   }
-
-  const totalCount = items.length;
+  const totalCount = [...totals.values()].reduce((sum, value) => sum + value, 0);
+  if (!totalCount) { container.innerHTML = '<div class="adm-empty">Нет данных для статистики</div>'; return; }
   const sortMode = document.getElementById('statsSort')?.value || 'count';
   const rows = [...totals.entries()].sort((a,b)=> sortMode === 'name' ? String(a[0]).localeCompare(String(b[0]), 'ru') : b[1]-a[1]);
   container.innerHTML = rows.map(([name,count])=>{
@@ -456,3 +469,4 @@ loadCfg().then(loadRows).catch((e)=>{
   const retryBtn = document.getElementById('retryLoad');
   if (retryBtn) retryBtn.hidden = false;
 });
+

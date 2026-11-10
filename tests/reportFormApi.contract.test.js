@@ -5,6 +5,7 @@ const express = require('express');
 const reportFormDbPath = path.resolve(__dirname, '../services/reportFormDb.js');
 const auditServicePath = path.resolve(__dirname, '../services/auditService.js');
 const auditLogs = [];
+const auditOutbox = [];
 const submissions = [{
   id: 1,
   createdAt: '2026-05-15T10:00:00.000Z',
@@ -54,7 +55,7 @@ require.cache[reportFormDbPath] = {
     isReady: async () => true,
     getConfig: async () => config,
     saveConfig: async () => true,
-    insertSubmission: async (payload) => { submissions.push({ id: submissions.length + 1, status: 'new', ...payload }); return submissions.length; },
+    saveSubmissionDeduplicated: async (payload) => { submissions.push({ id: submissions.length + 1, status: 'new', ...payload }); const result = { submissionId: submissions.length, deduplicated: false, removedCount: 0 }; await require('../services/reportFormBackground').queueSubmissionAudit({ query: async (_sql, params) => { auditOutbox.push(JSON.parse(params[0])); return [{}]; } }, payload, result); return result; },
     listSubmissions: async (filters = {}) => submissions.filter((item) => {
       const city = reportCity(item.city);
       if (Array.isArray(filters.cityScope) && filters.cityScope.length && !filters.cityScope.includes(city)) return false;
@@ -83,6 +84,7 @@ require.cache[auditServicePath] = {
 const { getObservabilitySnapshot } = require('../services/observability');
 const reportFormRouter = require('../routes/reportForm');
 const app = express();
+app.set('trust proxy', 'loopback');
 app.use(express.json());
 app.use((req, _res, next) => { req.authUser = { login: 'forms-manager', role: 'manager', cityScope: ['Москва'] }; next(); });
 app.use('/api', reportFormRouter);
@@ -252,6 +254,7 @@ async function requestText(baseUrl, route, options = {}) {
     assert.match(res.data.error, /причину.*не в сети/i);
     assert.ok(auditLogs.some((log) => log.entityType === 'report_form_public_submit' && log.action === 'validation_error' && log.after.reason === 'offline_reason_required'));
 
+    const nextSubmissionId = submissions.length + 1;
     const validSubmitForm = new FormData();
     validSubmitForm.append('city', ' мск ');
     validSubmitForm.append('fio', ' Иван Иванов ');
@@ -259,14 +262,14 @@ async function requestText(baseUrl, route, options = {}) {
     validSubmitForm.append('category', ' NRP ');
     validSubmitForm.append('online', 'Да');
     validSubmitForm.append('description', ' trim check ');
-    validSubmitForm.append('photos', new Blob(['fake jpeg without ext'], { type: 'image/jpeg' }), 'blob');
+    validSubmitForm.append('photos', new Blob([await require('sharp')({ create: { width: 64, height: 64, channels: 3, background: '#fff' } }).jpeg().toBuffer()], { type: 'image/jpeg' }), 'blob');
     res = await request(baseUrl, '/api/public/report-form/submit', { method: 'POST', body: validSubmitForm, headers: { 'x-forwarded-for': '198.51.100.4' } });
     assert.strictEqual(res.status, 200);
     assert.strictEqual(res.data.city, 'Москва');
-    assert.strictEqual(res.data.submissionId, 1);
-    assert.ok(auditLogs.some((log) => log.entityType === 'report_form_public_submit' && log.action === 'accepted' && log.after.city === 'Москва' && log.after.machineNumber === 'A-099'));
-    assert.ok(submissions.some((item) => item.machineNumber === 'A-099' && item.formListsSnapshot.selectedCity === 'Москва' && item.formListsSnapshot.selectedCategory === 'NRP'));
-    res = await request(baseUrl, '/api/public/report-form/status/1');
+    assert.strictEqual(res.data.submissionId, nextSubmissionId);
+    assert.ok(auditOutbox.some((log) => log.entityType === 'report_form_public_submit' && log.action === 'accepted' && log.after.city === 'Москва' && log.after.machineNumber === 'a-099'));
+    assert.ok(submissions.some((item) => item.machineNumber === 'a-099' && item.formListsSnapshot.selectedCity === 'Москва' && item.formListsSnapshot.selectedCategory === 'NRP'));
+    res = await request(baseUrl, '/api/public/report-form/status/' + nextSubmissionId);
     assert.strictEqual(res.status, 200);
     assert.strictEqual(res.data.submission.statusLabel, 'Новая');
 
@@ -278,10 +281,10 @@ async function requestText(baseUrl, route, options = {}) {
     validOfflineReasonForm.append('online', 'Нет');
     validOfflineReasonForm.append('offlineReason', 'Сломана розетка');
     validOfflineReasonForm.append('description', 'Нужна проверка электрики');
-    validOfflineReasonForm.append('photos', new Blob(['fake jpeg'], { type: 'image/jpeg' }), 'photo.jpg');
+    validOfflineReasonForm.append('photos', new Blob([await require('sharp')({ create: { width: 64, height: 64, channels: 3, background: '#fff' } }).jpeg().toBuffer()], { type: 'image/jpeg' }), 'photo.jpg');
     res = await request(baseUrl, '/api/public/report-form/submit', { method: 'POST', body: validOfflineReasonForm, headers: { 'x-forwarded-for': '198.51.100.31' } });
     assert.strictEqual(res.status, 200);
-    assert.ok(submissions.some((item) => item.machineNumber === 'A-100' && item.online === 'Нет' && item.description.includes('Причина не в сети: Сломана розетка') && item.description.includes('Нужна проверка электрики')));
+    assert.ok(submissions.some((item) => item.machineNumber === 'a-100' && item.online === 'Нет' && item.description.includes('Причина не в сети: Сломана розетка') && item.description.includes('Нужна проверка электрики')));
 
     const invalidFileForm = new FormData();
     invalidFileForm.append('city', 'Москва');
@@ -294,13 +297,13 @@ async function requestText(baseUrl, route, options = {}) {
     assert.strictEqual(res.status, 400);
     assert.match(res.data.error, /только изображения/i);
 
-    for (let i = 0; i < 10; i += 1) {
-      res = await request(baseUrl, '/api/public/report-form/submit', { method: 'POST', body: {}, headers: { 'x-forwarded-for': '203.0.113.10' } });
+    for (let i = 0; i < 40; i += 1) {
+      res = await request(baseUrl, '/api/public/report-form/submit', { method: 'POST', body: {}, headers: { Cookie: 'report_form_client=' + 'a'.repeat(32) } });
       assert.strictEqual(res.status, 400);
     }
-    res = await request(baseUrl, '/api/public/report-form/submit', { method: 'POST', body: {}, headers: { 'x-forwarded-for': '203.0.113.10' } });
+    res = await request(baseUrl, '/api/public/report-form/submit', { method: 'POST', body: {}, headers: { Cookie: 'report_form_client=' + 'a'.repeat(32) } });
     assert.strictEqual(res.status, 429);
-    assert.match(res.data.error, /Слишком много попыток/);
+    assert.match(res.data.error, /Слишком много запросов/);
     assert.ok(Number(res.headers.get('retry-after')) > 0);
   } finally {
     server.close();
@@ -311,3 +314,4 @@ async function requestText(baseUrl, route, options = {}) {
   console.error(error);
   process.exit(1);
 });
+

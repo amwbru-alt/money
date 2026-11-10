@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head>
+<head><meta name="site-release" content="296d1f0bcf3889c4"><script defer src="/site-update.js?v=ff44df1ab5fe"></script><script src="/franchisees.js?v=7acc3090a447"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Тепловая карта операций</title>
-  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/style.css?v=151fc4381990" />
   <script src="https://api-maps.yandex.ru/2.1/?apikey=af322294-4703-4231-9453-02793a8f897c&lang=ru_RU" type="text/javascript"></script>
 </head>
 <body data-page="heatmap">
@@ -14,7 +14,7 @@
   <div class="heatmap-card">
     <h2 class="heatmap-title">Тепловая карта по операциям аппаратов</h2>
     <div class="heatmap-toolbar">
-      <select id="heatmapCitySelect" class="heatmap-control" aria-label="Город"></select>
+      <select id="heatmapCitySelect" class="heatmap-control" aria-label="Франшиза"></select>
       <select id="fileSelect" class="heatmap-control" aria-label="Файл операций"></select>
       <select id="modeSelect" class="heatmap-control" aria-label="Режим карты"><option value="points">Точки</option><option value="heat">Heat</option></select>
       <select id="polygonSelect" class="heatmap-control" aria-label="Полигон"><option value="">Все полигоны</option></select>
@@ -29,7 +29,7 @@
         <option value="not_visited">Не посещены</option>
       </select>
       <button id="saveMapBtn" class="nrp-btn heatmap-btn" type="button">Сохранить скрин</button>
-      <button id="downloadGeoJsonBtn" class="nrp-btn heatmap-btn" type="button">Скачать GeoJSON</button><span id="heatmapExportCityScopeStatus" class="heatmap-status finance-city-scope-muted" role="status" aria-live="polite">Экспорт: город загружается...</span>
+      <button id="downloadGeoJsonBtn" class="nrp-btn heatmap-btn" type="button">Скачать GeoJSON</button><span id="heatmapExportCityScopeStatus" class="heatmap-status finance-city-scope-muted" role="status" aria-live="polite">Экспорт: франшиза загружается...</span>
       <button id="resetMapBtn" class="nrp-btn heatmap-btn" type="button">Сбросить вид</button>
       <button id="retryHeatmapBtn" class="nrp-btn heatmap-btn is-hidden" type="button">Повторить загрузку</button>
     </div>
@@ -38,7 +38,7 @@
       <label class="heatmap-control">vendings CSV<input id="vendingsUploadInput" type="file" accept=".csv,text/csv"></label>
       <button id="uploadHeatmapFilesBtn" class="nrp-btn heatmap-btn" type="button">Загрузить свежие файлы</button>
     </div>
-    <div id="heatmapCityScopeStatus" class="heatmap-status finance-city-scope-muted" role="status" aria-live="polite">Города: загружаем...</div>
+    <div id="heatmapCityScopeStatus" class="heatmap-status finance-city-scope-muted" role="status" aria-live="polite">Франшизы: загружаем...</div>
     <div id="meta" class="heatmap-status" role="status" aria-live="polite">Загрузка...</div>
     <div class="heatmap-explainer">
       <strong>Как читать сводку:</strong>
@@ -63,9 +63,10 @@
   <div id="heatmapMap"></div>
 </div>
 </main></div></div>
-<script src="/apiClient.js"></script>
-<script src="/local-storage.js"></script>
-<script src="/heatmap.js"></script>
+<script src="/apiClient.js?v=803650fc2a16"></script>
+<script src="/local-storage.js?v=7fff7fe03c8d"></script>
+<script src="/heatmap.js?v=b86153a49be7"></script>
 
-<script src="/shared-menu.js"></script><script src="/shared-mobile-menu.js"></script>
+<script src="/shared-menu.js?v=161848d1584a"></script><script src="/shared-mobile-menu.js?v=6e2c0c5eb367"></script>
 </body></html>
+

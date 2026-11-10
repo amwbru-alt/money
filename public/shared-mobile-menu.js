@@ -9,6 +9,7 @@
       { page: 'polygon-stats', label: 'Полигоны', path: '/polygon-stats', icon: '▥' },
       { page: 'air-polygon-stats', label: 'AIR полигоны', path: '/air-polygon-stats', icon: '▧' },
       { page: 'air-tasks-map-public', label: 'AIR задачи', path: '/air-tasks-map', icon: '◎' },
+      { page: 'operation-statistics', label: 'Статистика операций', path: '/operation-statistics', icon: '📈' },
       { page: 'street-workers', label: 'Уличники', path: '/street-workers', icon: '☷' },
     ] },
     { title: 'Управление', items: [
@@ -18,6 +19,8 @@
     { title: 'Система', items: [
       { page: 'settings', label: 'Настройки', path: '/settings', icon: '⚙' },
       { page: 'form-admin', label: 'Формы', path: '/report-form-admin', icon: '📝' },
+      { page: 'form-statistics', label: 'Статистика форм', path: '/report-form-statistics', icon: '📊' },
+      { page: 'updates', label: 'Обновления', path: '/updates', icon: '↻' },
     ] },
   ];
   const ITEMS = MENU_GROUPS.flatMap((group) => group.items);
@@ -26,7 +29,7 @@
   const apiJson = (url, options = {}) => window.apiClient.json(url, options);
   const getCurrentUser = () => apiJson('/api/me').catch(() => ({ user: null }));
   const logout = () => apiJson('/api/logout', { method: 'POST' }).catch(() => ({}));
-  const cityScopeLabel = (user) => { const cities = Array.isArray(user?.cityScope) ? user.cityScope.filter(Boolean) : []; return cities.length ? cities.join(', ') : 'Все города'; };
+  const cityScopeLabel = (user) => { const cities = Array.isArray(user?.cityScope) ? user.cityScope.filter(Boolean) : []; return cities.length ? cities.map(window.Franchisees.label).join(', ') : 'Все франшизы'; };
 
   function currentPage(){
     const dataPage = document.body?.dataset?.page;
@@ -232,3 +235,4 @@
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', bindSharedMobileMenu); else bindSharedMobileMenu();
   window.SharedMobileMenu={bind:bindSharedMobileMenu,closeAll};
 })();
+

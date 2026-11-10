@@ -9,12 +9,17 @@ const { initDb, hasConfig } = require('./services/db');
 const { logAudit } = require('./services/auditService');
 const { prewarmPolygonStatsVendingsCache, recordPolygonStatsMonthlyAverageAsync, recordPolygonStatsSnapshotAsync } = require('./services/polygonStatsService');
 const { listCities } = require('./services/cityDirectory');
+const { vendingsSourceDir } = require('./services/vendingsFileService');
 const { requestIdMiddleware, recordLoginFailure: recordFailedLoginMetric, recordLoginRateLimited } = require('./services/observability');
 const { sendHealth, sendReady } = require('./services/healthService');
 const { findActiveUser, verifyCredentials, seedAuthUsersFromConfig, changeOwnPassword, canManageUsers, canMutateData, canAccessModule, canExportCsv, canDeleteRecords } = require('./services/authService');
 const { isPublicPageAsset, isPublicApiPath, isActionAuthBypassPath, moduleForPath } = require('./config/accessRoutes');
 
 const app = express();
+if (process.env.TRUST_PROXY) app.set('trust proxy', process.env.TRUST_PROXY.split(',').map(value => value.trim()).filter(Boolean));
+// Compress text/JSON responses across all routes, including authenticated pages.
+app.use(require('compression')({ threshold: 1024 }));
+app.use((req, res, next) => { const status = res.status.bind(res); res.status = code => { if (code === 503) res.set('Retry-After', '5'); return status(code); }; next(); });
 const PORT = parseInt(process.env.PORT || '443', 10);
 const DOMAIN = process.env.DOMAIN || 'sv-bz.ru';
 const HOST = process.env.HOST || '0.0.0.0';
@@ -26,7 +31,7 @@ const LOGIN_RATE_LIMIT_WINDOW_MS = Number(process.env.LOGIN_RATE_LIMIT_WINDOW_MS
 const LOGIN_RATE_LIMIT_MAX = Number(process.env.LOGIN_RATE_LIMIT_MAX || 5);
 const SECURE_COOKIES = IS_PRODUCTION || process.env.SECURE_COOKIES === 'true';
 const BASIC_AUTH_ENABLED = process.env.BASIC_AUTH_ENABLED !== 'false';
-const loginAttempts = new Map();
+const loginAttempts = new (require('./services/boundedRateMap').BoundedRateMap)();
 
 const MAX_SAFE_TIMEOUT_MS = 0x7fffffff;
 
@@ -91,7 +96,7 @@ function parseCookies(req) {
 
 
 function getClientIp(req) {
-    return String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '')
+    return String(req.ip || req.socket?.remoteAddress || '')
         .split(',')[0]
         .trim() || 'unknown';
 }
@@ -198,6 +203,7 @@ async function requirePageAuth(req, res, next) {
     const openPaths = ['/login', '/api/login'];
     if (isPublicApiPath(req.path)) return next();
     if (openPaths.includes(req.path) || isPublicPageAsset(req.path)) return next();
+    if (/^\/[a-zA-Z0-9_-]+\.(?:js|css)$/.test(req.path)) return next();
     if (req.path.startsWith('/api/')) return next();
     try {
         const user = await getSessionUser(req);
@@ -383,17 +389,18 @@ function startPolygonStatsVendingsWatcher(targetApp = app) {
     if (!dataDir || targetApp.locals.polygonStatsVendingsWatcherStarted) return null;
     targetApp.locals.polygonStatsVendingsWatcherStarted = true;
     const queue = createVendingsPrewarmQueue(async () => {
-        const result = prewarmPolygonStatsVendingsCache(dataDir);
+        const result = await require('./services/vendingsPreparedService').ensurePreparedVendings(dataDir);
         if (result) console.log(`📦 Vendings cache warmed: ${result.vendingsFile}, rows: ${result.rows}`);
     });
     targetApp.locals.polygonStatsVendingsPrewarmQueue = queue;
     const prewarm = () => queue.run();
     prewarm();
-    if (!fs.existsSync(dataDir)) return null;
+    const sourceDir = vendingsSourceDir(dataDir);
+    if (!fs.existsSync(sourceDir)) return null;
     let timer = null;
     try {
-        const watcher = fs.watch(dataDir, (_eventType, fileName) => {
-            if (!/^vendings(?: \(\d+\))?\.csv$/i.test(String(fileName || ''))) return;
+        const watcher = fs.watch(sourceDir, (_eventType, fileName) => {
+            if (!/^vendings?(?: \(\d+\))?\.csv$/i.test(String(fileName || ''))) return;
             clearTimeout(timer);
             timer = setTimeout(prewarm, 1500);
         });
@@ -472,13 +479,23 @@ function scheduleMonthlyPolygonStatsAverage(targetApp = app) {
 app.disable('x-powered-by');
 app.use(requestIdMiddleware);
 app.use(securityHeaders);
+app.use('/api/public/client-metrics', express.json({ limit: '4kb' }));
 app.use(express.json({ limit: '1mb' }));
+app.post('/api/public/client-metrics', require('./services/clientTelemetry').receive);
+app.get('/api/public/site-version', require('./services/siteRelease').sendSiteVersion);
 app.get('/health', sendHealth);
 app.get('/ready', sendReady);
 app.use(requirePageAuth);
 app.use('/uploads', requireUploadAccess, express.static(path.join(process.cwd(), 'uploads')));
-app.use(express.static('public'));
-app.use('/api', requireAuthForActions);
+const assetVersions = require('./config/assetVersions.json');
+app.use('/operation-upload.html', requireAdminPage);
+app.use(express.static('public', { setHeaders(res, file) {
+    const name = path.basename(file), version = assetVersions[name];
+    if (version) res.setHeader('Cache-Control', res.req.query.v === version ? 'public, max-age=31536000, immutable' : 'public, max-age=0, must-revalidate');
+    else if (file.endsWith('.html')) res.setHeader('Cache-Control', 'private, no-store');
+} }));
+app.use('/api', (_req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); }, requireAuthForActions);
+app.use('/api/operation-statistics', require('./routes/operationStatistics'));
 
 app.post('/api/login', async (req, res) => {
     try {
@@ -576,6 +593,7 @@ app.get('/polygon-stats', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'polygon-stats.html'));
 });
 
+app.use('/polygon-stats-map', require('./routes/franchiseMaps'));
 app.get('/polygon-stats-map', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'polygon-stats-map.html'));
 });
@@ -594,6 +612,7 @@ app.get('/polygon-machine-filter', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'polygon-machine-filter.html'));
 });
 
+app.get('/vending-upload', (req, res) => res.sendFile(path.join(__dirname, 'public', 'vending-upload.html')));
 app.get('/report-form', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'report-form.html'));
 });
@@ -603,8 +622,26 @@ app.get('/street-workers', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'street-workers.html'));
 });
 
+app.get('/operation-statistics', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'operation-statistics.html')));
+app.get('/operation-upload', requireAdminPage, (_req, res) => res.sendFile(path.join(__dirname, 'public', 'operation-upload.html')));
+app.get('/operation-upload.html', requireAdminPage, (_req, res) => res.sendFile(path.join(__dirname, 'public', 'operation-upload.html')));
+
+app.get('/report-form-statistics', (_req, res) => res.sendFile(path.join(__dirname, 'public', 'report-form-statistics.html')));
+
 app.get('/report-form-admin', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'report-form-admin.html'));
+});
+
+app.get('/uploads/report-form/:filename/preview', requireUploadAccess, async (req, res) => {
+    try {
+        const file = await require('./services/reportPhotoPreview').reportPhotoPreview(path.join(process.cwd(), 'uploads/report-form'), req.params.filename);
+        res.set('Cache-Control', 'private, max-age=300').sendFile(file, { dotfiles: 'allow' });
+    } catch (error) { res.status(error.code === 'ENOENT' ? 404 : error.status || 415).end(); }
+});
+
+app.get('/updates', (req, res) => {
+    res.set('Cache-Control', 'no-cache');
+    res.sendFile(path.join(__dirname, 'public', 'updates.html'));
 });
 
 async function startServer() {
@@ -622,6 +659,10 @@ async function startServer() {
         }
     }
 
+    require('./services/operationImportService').startImportWorker();
+    require('./services/workshiftsSource').startRemoteWorkshiftsRefresh(app);
+    require('./services/reportFormDuplicateFiles').startDuplicatePhotoCleanup();
+    require('./services/reportResumableUploads').startUploadCleanup();
     startPolygonStatsVendingsWatcher(app);
     scheduleDailyPolygonStatsCapture(app);
     scheduleMonthlyPolygonStatsAverage(app);
@@ -668,3 +709,4 @@ if (require.main === module) {
 }
 
 module.exports = { app, startServer, signAuth, verifyAuthToken, moduleForPath, isTrustedRequestOrigin, MAX_SAFE_TIMEOUT_MS, setManagedTimeout, createVendingsPrewarmQueue, millisecondsUntilNextDailyRun, millisecondsUntilNextMonthlyRun, runScheduledForActiveCities, startPolygonStatsVendingsWatcher, scheduleDailyPolygonStatsCapture, scheduleMonthlyPolygonStatsAverage, capturePolygonStatsForApp, capturePolygonStatsForAllCities, capturePolygonStatsMonthlyAverageForApp, capturePolygonStatsMonthlyAverageForAllCities };
+

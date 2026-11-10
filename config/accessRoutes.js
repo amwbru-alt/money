@@ -1,8 +1,15 @@
 const PUBLIC_PAGE_ASSET_PATHS = new Set([
+  '/vending-upload',
+  '/vending-upload.html',
+  '/vending-upload.js',
   '/report-form',
   '/report-form.html',
   '/report-form-api.js',
+  '/report-form-transfer.js',
+  '/report-form-sw.js',
+  '/report-form-compat.js',
   '/apiClient.js',
+  '/franchisees.js',
   '/report-form.js',
   '/polygon-stats-map',
   '/polygon-stats-map.html',
@@ -20,10 +27,12 @@ const PUBLIC_PAGE_ASSET_PATHS = new Set([
 ]);
 
 const PUBLIC_API_PREFIXES = [
+  '/api/public/vending',
   '/api/public/report-form',
 ];
 
 const PUBLIC_API_PATHS = new Set([
+  '/api/public/site-version',
   '/api/polygon-stats/public-map',
   '/api/polygon-stats/polygons',
   '/api/polygon-stats/marker-layers',
@@ -35,6 +44,7 @@ const PUBLIC_API_PATHS = new Set([
 ]);
 
 const ACTION_AUTH_BYPASS_PREFIXES = [
+  '/public/vending',
   '/public/report-form',
   ...PUBLIC_API_PREFIXES,
 ];
@@ -54,6 +64,7 @@ const ACTION_AUTH_BYPASS_PATHS = new Set([
 ]);
 
 const MODULE_RULES = [
+  { module: 'operationStats', prefixes: ['/api/operation-statistics'], paths: ['/operation-statistics', '/operation-statistics.html', '/operation-upload', '/operation-upload.html'] },
   { module: 'reportForms', prefixes: ['/uploads/report-form'] },
   { module: 'nrp', prefixes: ['/api/nrp'], paths: ['/nrp', '/nrp.html'] },
   {
@@ -73,7 +84,7 @@ const MODULE_RULES = [
   { module: 'salary', prefixes: ['/api/salary'], paths: ['/salary', '/salary.html'] },
   { module: 'compensations', prefixes: ['/api/compensations'], paths: ['/compensations', '/compensations.html'] },
   { module: 'redList', prefixes: ['/api/red-list'], paths: ['/red-list', '/red-list.html'] },
-  { module: 'reportForms', prefixes: ['/api/report-form'], paths: ['/report-form-admin', '/report-form-admin.html'] },
+  { module: 'reportForms', prefixes: ['/api/report-form'], paths: ['/report-form-admin', '/report-form-admin.html', '/report-form-statistics', '/report-form-statistics.html'] },
 ];
 
 function normalizePathname(pathname = '') {
@@ -85,7 +96,8 @@ function startsWithAny(pathname, prefixes = []) {
 }
 
 function isPublicPageAsset(pathname) {
-  return PUBLIC_PAGE_ASSET_PATHS.has(normalizePathname(pathname));
+  const normalized = normalizePathname(pathname);
+  return normalized.startsWith('/polygon-stats-map/') || PUBLIC_PAGE_ASSET_PATHS.has(normalized);
 }
 
 function isPublicApiPath(pathname) {
@@ -124,3 +136,4 @@ module.exports = {
   moduleForPath,
   requestPath,
 };
+

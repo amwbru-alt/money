@@ -9,7 +9,7 @@ const { listCities, normalizeCityName } = require('../services/cityDirectory');
 const { cityMeta: buildCityMeta } = require('../services/cityMeta');
 const { recordCityScopeDenied } = require('../services/observability');
 const { findVendor } = require('../services/vendorMap');
-const { readCompensationSettings } = require('../services/compensationSettings');
+const { readCompensationSettingsAsync: readCompensationSettings } = require('../services/compensationSettings');
 
 const router = express.Router();
 
@@ -25,7 +25,7 @@ function auditUser(req) {
 
 function denyCompensationCity(req, city) {
   recordCityScopeDenied({ module: 'compensations', route: req.route?.path || req.path || req.originalUrl || 'unknown', city, user: auditUser(req) });
-  const error = new Error('Нет доступа к городу компенсаций');
+  const error = new Error('Нет доступа к франшизе компенсаций');
   error.status = 403;
   return error;
 }
@@ -68,16 +68,16 @@ function allowedCities(req) {
 }
 
 function defaultCity(req) {
-  return allowedCities(req)[0] || 'Москва';
+  return allowedCities(req)[0] || '76663cd1-710b-490f-aabc-997660fee3f7';
 }
 
 function compensationCityMeta(req, query = {}) {
   const scope = cityScopeForQuery(req.authUser);
   const cityFilter = normalizeName(query.city || '') ? normalizeCompensationCity(query.city) : '';
-  return buildCityMeta({ scope, cityFilter, allCitiesLabel: 'Все города' });
+  return buildCityMeta({ scope, cityFilter, allCitiesLabel: 'Все франшизы' });
 }
 
-function normalizeCompensationCity(value, fallback = 'Москва') {
+function normalizeCompensationCity(value, fallback = '76663cd1-710b-490f-aabc-997660fee3f7') {
   return normalizeCityName(value) || fallback;
 }
 
@@ -128,8 +128,8 @@ function uniqueReasons(...groups) {
   return result;
 }
 
-function reasonOptionsForRequest(req) {
-  const settings = compensationSettings(req);
+async function reasonOptionsForRequest(req) {
+  const settings = await compensationSettings(req);
   const adjustmentReasons = settings.adjustmentReasons || [];
   return {
     compensationReasons: REASONS,
@@ -157,7 +157,7 @@ async function ensureCompensationsTable() {
         specialization VARCHAR(128) NOT NULL,
         amount DECIMAL(12,2) NOT NULL,
         entry_type VARCHAR(32) NOT NULL DEFAULT 'compensation',
-        city VARCHAR(128) NOT NULL DEFAULT 'Москва',
+        city VARCHAR(128) NOT NULL DEFAULT '76663cd1-710b-490f-aabc-997660fee3f7',
         created_by VARCHAR(128) NOT NULL DEFAULT '',
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -177,7 +177,7 @@ async function ensureCompensationsTable() {
       }
       const [cityColumns] = await pool.query("SHOW COLUMNS FROM compensations LIKE 'city'");
       if (!cityColumns.length) {
-        await pool.query("ALTER TABLE compensations ADD COLUMN city VARCHAR(128) NOT NULL DEFAULT 'Москва' AFTER amount");
+        await pool.query("ALTER TABLE compensations ADD COLUMN city VARCHAR(128) NOT NULL DEFAULT '76663cd1-710b-490f-aabc-997660fee3f7' AFTER amount");
       }
       const [typeColumns] = await pool.query("SHOW COLUMNS FROM compensations LIKE 'entry_type'");
       if (!typeColumns.length) {
@@ -256,7 +256,7 @@ function formatCsvMoney(value) {
 }
 
 function buildCompensationsCsv(employees, cityMeta = {}, reasonOptions = REASONS) {
-  const headers = ['applied_city_scope', 'applied_city_filter', 'ФИО', 'Вендинг пользователя', 'Город', 'Роль', 'Тип', ...reasonOptions, 'Итого'];
+  const headers = ['applied_city_scope', 'applied_city_filter', 'ФИО', 'Вендинг пользователя', 'Франшиза', 'Роль', 'Тип', ...reasonOptions, 'Итого'];
   const totals = Object.fromEntries(reasonOptions.map(reason => [reason, 0]));
   let grandTotal = 0;
   const rows = [];
@@ -267,11 +267,11 @@ function buildCompensationsCsv(employees, cityMeta = {}, reasonOptions = REASONS
     }
     grandTotal += employee.totalAmount;
     rows.push([
-      cityMeta.cityScopeLabel || 'Все города',
+      cityMeta.cityScopeLabel || 'Все франшизы',
       cityMeta.cityFilter || '',
       employee.fio,
       findVendor(employee.fio) || '',
-      employee.city || 'Москва',
+      employee.city || '76663cd1-710b-490f-aabc-997660fee3f7',
       employee.specialization,
       employee.entryTypes || ENTRY_TYPES.compensation,
       ...reasonOptions.map(reason => formatCsvMoney(employee.categories[reason] || 0)),
@@ -280,7 +280,7 @@ function buildCompensationsCsv(employees, cityMeta = {}, reasonOptions = REASONS
   }
 
   rows.push([
-    cityMeta.cityScopeLabel || 'Все города',
+    cityMeta.cityScopeLabel || 'Все франшизы',
     cityMeta.cityFilter || '',
     'Итого',
     '',
@@ -295,9 +295,9 @@ function buildCompensationsCsv(employees, cityMeta = {}, reasonOptions = REASONS
 }
 
 
-router.get('/meta', (req, res) => {
+router.get('/meta', async (req, res) => {
   const cityMeta = compensationCityMeta(req, req.query);
-  const { adjustmentReasons, allReasons } = reasonOptionsForRequest(req);
+  const { adjustmentReasons, allReasons } = await reasonOptionsForRequest(req);
   res.json({ reasons: REASONS, adjustmentReasons, reasonOptions: allReasons, entryTypes: ENTRY_TYPES, specializations: SPECIALIZATIONS, cities: allowedCities(req), ...cityMeta });
 });
 
@@ -358,7 +358,7 @@ router.get('/stats', async (req, res) => {
     );
 
     const records = rows.map(mapRecord);
-    const { allReasons } = reasonOptionsForRequest(req);
+    const { allReasons } = await reasonOptionsForRequest(req);
     const daysMap = new Map();
     const reasonMap = new Map();
 
@@ -423,7 +423,7 @@ router.get('/download', async (req, res) => {
     );
 
     const records = rows.map(mapRecord);
-    const { allReasons } = reasonOptionsForRequest(req);
+    const { allReasons } = await reasonOptionsForRequest(req);
     const employees = buildEmployeeCategorySummary(records, allReasons);
     const cityMeta = compensationCityMeta(req, req.query);
     await logAudit({ entityType: 'compensation', entityId: 'download', action: 'export_csv', createdBy: auditUser(req), after: { from, to, records: records.length, employees: employees.length, ...cityMeta } });
@@ -452,7 +452,7 @@ router.post('/', async (req, res) => {
     if (!date || !fio || !reason || !specialization || !Number.isFinite(amount) || amount === 0) {
       return res.status(400).json({ error: 'Дата, ФИО, сумма, причина и специализация обязательны' });
     }
-    const { compensationReasons, adjustmentReasons } = reasonOptionsForRequest(req);
+    const { compensationReasons, adjustmentReasons } = await reasonOptionsForRequest(req);
     const allowedReasons = entryType === 'adjustment' ? adjustmentReasons : compensationReasons;
     if (!allowedReasons.includes(reason)) {
       return res.status(400).json({ error: entryType === 'adjustment' ? 'Некорректная причина корректировки' : 'Некорректная причина компенсации' });
@@ -504,3 +504,4 @@ router.delete('/:id', async (req, res) => {
 });
 
 module.exports = router;
+
